@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MeadowSnap — Cabin, 4x4 & Wildlife Photography</title>
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Shutter Flash -->
+  <div id="shutter-flash"></div>
+
+  <!-- Camera Viewfinder Overlay -->
+  <div id="viewfinder" class="hidden">
+    <div class="vf-vignette"></div>
+    <div class="vf-frame">
+      <div class="vf-corner tl"></div>
+      <div class="vf-corner tr"></div>
+      <div class="vf-corner bl"></div>
+      <div class="vf-corner br"></div>
+      <div class="vf-grid-h1"></div>
+      <div class="vf-grid-h2"></div>
+      <div class="vf-grid-v1"></div>
+      <div class="vf-grid-v2"></div>
+      <div class="vf-reticle" id="vf-reticle">
+        <span class="vf-target-name" id="vf-target-name"></span>
+      </div>
+    </div>
+    <div class="vf-hud-top">
+      <span class="vf-badge">PHOTO ●</span>
+      <span class="vf-badge" id="vf-lens">35mm</span>
+      <span class="vf-badge" id="vf-time-badge">Sunny Noon</span>
+    </div>
+    <div class="vf-hud-bottom">
+      <span>Scroll / +/- : Zoom</span>
+      <span>Left-Click : Snap Photo</span>
+      <span>Right-Click / F : Lower Camera</span>
+    </div>
+  </div>
+
+  <!-- Cozy HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div class="pill">
+        <span>📷</span>
+        <span><strong id="species-count">0</strong> / 20</span>
+      </div>
+      <div class="pill credits-pill">
+        <span>💵</span>
+        <strong id="credits-display">$0</strong>
+      </div>
+      <div class="pill subtle" id="stance-pill">
+        <span id="stance-indicator">Standing</span>
+      </div>
+      <div class="stamina-wrap" title="Stamina">
+        <div class="stamina-fill" id="stamina-fill"></div>
+      </div>
+    </div>
+
+    <div class="hud-top-right">
+      <div class="pill subtle" id="time-pill-top">
+        🌅 <span id="time-label">Sunny Noon</span>
+      </div>
+      <button class="hud-btn" id="btn-guide">
+        📖 Pocket Guide <span class="kbd">Tab</span>
+      </button>
+    </div>
+
+    <!-- Context Interact Prompt -->
+    <div id="interact-prompt" class="hidden">
+      <span class="kbd-e">E</span>
+      <span id="interact-label">Open Laptop</span>
+    </div>
+
+    <!-- Driving HUD -->
+    <div id="driving-hud" class="hidden">
+      <div class="speedo"><strong id="car-speed">0</strong> <span>km/h</span></div>
+      <div class="car-hints">
+        <span><b>WASD</b> Drive</span>
+        <span><b>Space</b> Brake</span>
+        <span><b>Right-Click / F</b> Shoot Out Window</span>
+        <span><b>L</b> Lights (<b id="lights-state">ON</b>)</span>
+        <span><b>V</b> Cam</span>
+        <span><b>E</b> Exit</span>
+      </div>
+    </div>
+
+    <!-- On-Foot Controls Hint -->
+    <div class="hud-bottom-center" id="controls-hint">
+      <span><b>WASD</b> Move</span>
+      <span><b>Shift</b> Sprint</span>
+      <span><b>C</b> Sneak</span>
+      <span><b>Space</b> Jump</span>
+      <span><b>Right-Click / F</b> Camera</span>
+      <span><b>E</b> Interact</span>
+    </div>
+
+    <div id="walk-dot"></div>
+  </div>
+
+  <!-- Polaroid Photo Toast -->
+  <div id="photo-toast" class="hidden">
+    <div class="polaroid">
+      <img id="toast-img" src="" alt="Captured wildlife" />
+      <div class="polaroid-meta">
+        <div class="polaroid-title-row">
+          <span id="toast-species">Red Fox</span>
+          <span id="toast-stars" class="stars">★★★</span>
+        </div>
+        <div id="toast-subtitle" class="polaroid-sub">Sniffing Wildflowers • +$50</div>
+        <div id="toast-new" class="new-badge hidden">NEW SPECIES!</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Windows-Like Cabin Laptop OS -->
+  <div id="laptop-modal" class="modal hidden">
+    <div class="laptop-bezel">
+      <div class="win-desktop">
+        <!-- Desktop Shortcuts -->
+        <div class="win-icons">
+          <button class="win-icon-btn" data-app="photos">
+            <div class="win-ico">🖼️</div>
+            <span>Photos</span>
+          </button>
+          <button class="win-icon-btn" data-app="shop">
+            <div class="win-ico">🛒</div>
+            <span>TrailGear</span>
+          </button>
+          <button class="win-icon-btn" data-app="info">
+            <div class="win-ico">💻</div>
+            <span>This PC</span>
+          </button>
+        </div>
+
+        <!-- Active App Window -->
+        <div class="win-window" id="win-window">
+          <div class="win-titlebar">
+            <div class="win-title" id="win-title">🖼️ Photos — MeadowSnap Field Guide</div>
+            <div class="win-controls">
+              <button class="win-ctrl" id="win-min" title="Minimize">—</button>
+              <button class="win-ctrl" id="win-max" title="Maximize">□</button>
+              <button class="win-ctrl close" id="win-close-app" title="Close App">✕</button>
+            </div>
+          </div>
+          <div class="win-body">
+            <div class="guide-grid" id="laptop-gallery"></div>
+            <div class="shop-grid hidden" id="laptop-shop"></div>
+            <div class="hidden" id="laptop-stats"></div>
+          </div>
+        </div>
+
+        <!-- Start Menu Popup -->
+        <div class="win-start-menu hidden" id="win-start-menu">
+          <div class="start-header">Pinned Apps</div>
+          <div class="start-pinned">
+            <button class="start-app" data-app="photos">🖼️ Photos & Guide</button>
+            <button class="start-app" data-app="shop">🛒 TrailGear Shop</button>
+            <button class="start-app" data-app="info">💻 System Info</button>
+          </div>
+          <div class="start-footer">
+            <span>🌲 Ranger Cabin PC</span>
+            <button class="btn-power" id="btn-close-laptop">⏻ Stand Up</button>
+          </div>
+        </div>
+
+        <!-- Windows Taskbar -->
+        <div class="win-taskbar">
+          <div class="taskbar-left">
+            <span class="tb-stat">💵 <strong id="laptop-credits">$0</strong></span>
+            <span class="tb-stat">📷 <strong id="laptop-discovered">0 / 20</strong></span>
+          </div>
+          <div class="taskbar-center">
+            <button class="tb-btn start-btn" id="btn-win-start" title="Start Menu">⊞</button>
+            <button class="tb-btn app-pin active" data-app="photos" title="Photos">🖼️</button>
+            <button class="tb-btn app-pin" data-app="shop" title="TrailGear Store">🛒</button>
+            <button class="tb-btn app-pin" data-app="info" title="This PC">💻</button>
+          </div>
+          <div class="taskbar-right">
+            <span id="tb-time">Sunny Noon</span>
+            <button class="btn-standup" id="btn-standup-tb">Stand Up</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cabin Rest Modal -->
+  <div id="rest-modal" class="modal hidden">
+    <div class="rest-card">
+      <h2>Rest at the Cabin</h2>
+      <p>Catch your breath, restore full stamina, and choose when to head back out.</p>
+      <div class="rest-options">
+        <button class="rest-btn" data-time="0">🌄 Wake at <b>Morning Mist</b></button>
+        <button class="rest-btn" data-time="1">☀️ Wake at <b>Sunny Noon</b></button>
+        <button class="rest-btn" data-time="2">🌅 Wake at <b>Golden Hour</b></button>
+        <button class="rest-btn" data-time="3">✨ Wake at <b>Firefly Dusk</b></button>
+      </div>
+      <button class="btn-secondary" id="btn-cancel-rest">Never Mind</button>
+    </div>
+  </div>
+
+  <!-- Pocket Field Guide -->
+  <div id="pocket-guide" class="modal hidden">
+    <div class="guide-book">
+      <div class="guide-header">
+        <div>
+          <h2>Pocket Field Guide</h2>
+          <p class="guide-sub">Sit at your Cabin Laptop to view stats and buy gear upgrades</p>
+        </div>
+        <button class="btn-primary" id="btn-close-pocket">Back to Field</button>
+      </div>
+      <div class="guide-grid" id="pocket-grid"></div>
+    </div>
+  </div>
+
+  <!-- Pause / Cursor Lock Overlay -->
+  <div id="pause-overlay" class="modal hidden">
+    <div class="pause-card">
+      <h2>Paused</h2>
+      <p>Cursor released. Click anywhere below to lock cursor to center and resume.</p>
+      <div class="pause-actions">
+        <button class="btn-primary btn-large" id="btn-resume">Resume & Lock Cursor</button>
+        <button class="btn-secondary" id="btn-reset-save">Reset Progress</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Start Screen -->
+  <div id="start-screen" class="modal">
+    <div class="welcome-card">
+      <div class="welcome-badge">Cabin • Ranger 4x4 • 20 Wildlife Species</div>
+      <h1>MeadowSnap</h1>
+      <p class="welcome-desc">
+        Start inside your forest cabin, drive your 4x4 through a living valley with 45+ wild creatures,
+        and even shoot photos right out the driver's window!
+      </p>
+      <div class="welcome-tips">
+        <div class="tip"><span>💻</span><div><b>Cabin Workstation:</b> Press <b>E</b> at your desk to sit down, open the laptop lid, and browse FieldOS 11.</div></div>
+        <div class="tip"><span>🚙</span><div><b>Drive & Shoot:</b> Drive the Ranger 4x4 (<b>E</b>), then press <b>Right-Click</b> or <b>F</b> anytime to shoot out the window!</div></div>
+        <div class="tip"><span>📷</span><div><b>Cursor Lock:</b> Click to lock cursor to center; press <b>ESC</b> anytime to release it.</div></div>
+      </div>
+      <button class="btn-primary btn-large" id="btn-start">Enter Cabin & Lock Cursor</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

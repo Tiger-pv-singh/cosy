@@ -1,0 +1,505 @@
+import * as THREE from 'three';
+import { getSurfaceType, getWalkableHeight, isDeepWater, WORLD_RADIUS } from './world.js';
+
+export function createCar(scene, world) {
+  const carGroup = new THREE.Group();
+  const chassisGroup = new THREE.Group();
+  carGroup.add(chassisGroup);
+
+  const sageMat = new THREE.MeshStandardMaterial({ color: 0x3f5e45, roughness: 0.28, metalness: 0.35 });
+  const creamMat = new THREE.MeshStandardMaterial({ color: 0xede3cf, roughness: 0.42, metalness: 0.1 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e2024, roughness: 0.78, metalness: 0.12 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd8dfe6, roughness: 0.18, metalness: 0.9 });
+  const springMat = new THREE.MeshStandardMaterial({ color: 0xd97228, roughness: 0.35, metalness: 0.4 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x8cc2d9,
+    roughness: 0.08,
+    metalness: 0.32,
+    transparent: true,
+    opacity: 0.65,
+  });
+  const headlightMat = new THREE.MeshStandardMaterial({
+    color: 0xfff6cf,
+    emissive: 0xffe49e,
+    emissiveIntensity: 1.2,
+  });
+  const taillightMat = new THREE.MeshStandardMaterial({
+    color: 0xb82525,
+    emissive: 0x991111,
+    emissiveIntensity: 0.6,
+  });
+
+  // Soft Ground Contact Shadow beneath Chassis
+  const shadowCanvas = document.createElement('canvas');
+  shadowCanvas.width = 64;
+  shadowCanvas.height = 64;
+  const sctx = shadowCanvas.getContext('2d');
+  const grad = sctx.createRadialGradient(32, 32, 8, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(10, 12, 10, 0.52)');
+  grad.addColorStop(1, 'rgba(10, 12, 10, 0)');
+  sctx.fillStyle = grad;
+  sctx.fillRect(0, 0, 64, 64);
+  const contactShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.7, 4.7),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false })
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.04;
+  carGroup.add(contactShadow);
+
+  // Sculpted Lower Chassis & Hood
+  const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.68, 4.18), sageMat);
+  lowerBody.position.y = 0.84;
+  lowerBody.castShadow = true;
+  lowerBody.receiveShadow = true;
+  chassisGroup.add(lowerBody);
+
+  const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.02, 1.45, 14), sageMat);
+  hood.rotation.x = Math.PI / 2;
+  hood.scale.set(1.04, 1.0, 0.28);
+  hood.position.set(0, 1.14, 1.25);
+  hood.castShadow = true;
+  chassisGroup.add(hood);
+
+  // Wheel Fenders
+  for (const fx of [-1.02, 1.02]) {
+    for (const fz of [1.32, -1.32]) {
+      const arch = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.2, 16, 1, false, 0, Math.PI), darkMat);
+      arch.rotation.z = Math.PI / 2;
+      arch.rotation.y = Math.PI / 2;
+      arch.position.set(fx * 0.96, 0.62, fz);
+      chassisGroup.add(arch);
+    }
+  }
+
+  // Front Bumper & Grille
+  const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.24, 0.28), darkMat);
+  bumper.position.set(0, 0.54, 2.12);
+  chassisGroup.add(bumper);
+
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.34, 0.08), chromeMat);
+  grille.position.set(0, 0.9, 2.1);
+  chassisGroup.add(grille);
+
+  // Cabin Top & Windows
+  const cabinTop = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.68, 2.38), creamMat);
+  cabinTop.position.set(0, 1.52, -0.36);
+  cabinTop.castShadow = true;
+  chassisGroup.add(cabinTop);
+
+  for (const mx of [-1.06, 1.06]) {
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.12), darkMat);
+    mirror.position.set(mx, 1.34, 0.66);
+    chassisGroup.add(mirror);
+  }
+
+  const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.54, 0.12), glassMat);
+  windshield.position.set(0, 1.5, 0.84);
+  windshield.rotation.x = -0.22;
+  chassisGroup.add(windshield);
+
+  const sideWin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.44, 1.88), glassMat);
+  sideWin.position.set(0, 1.52, -0.36);
+  chassisGroup.add(sideWin);
+
+  const rack = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.07, 1.84), darkMat);
+  rack.position.set(0, 1.9, -0.36);
+  chassisGroup.add(rack);
+
+  const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.24, 20), darkMat);
+  spare.rotation.x = Math.PI / 2;
+  spare.position.set(0, 1.0, -2.18);
+  chassisGroup.add(spare);
+
+  const spareHub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.26, 16), chromeMat);
+  spareHub.rotation.x = Math.PI / 2;
+  spareHub.position.set(0, 1.0, -2.18);
+  chassisGroup.add(spareHub);
+
+  // Headlights & Taillights
+  const spotLights = [];
+  for (const sx of [-0.74, 0.74]) {
+    const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 16), headlightMat);
+    hl.rotation.x = Math.PI / 2;
+    hl.position.set(sx, 0.9, 2.08);
+    chassisGroup.add(hl);
+
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.1), taillightMat);
+    tl.position.set(sx, 0.93, -2.1);
+    chassisGroup.add(tl);
+
+    const spot = new THREE.SpotLight(0xfff0c2, 3.6, 48, Math.PI / 5, 0.45, 1.2);
+    spot.position.set(sx, 0.96, 2.1);
+    spot.target.position.set(sx, 0.2, 16);
+    chassisGroup.add(spot);
+    chassisGroup.add(spot.target);
+    spotLights.push(spot);
+  }
+
+  // 4-Corner Independent Suspension: Unsteered Carrier (vertical travel + coilover strut) -> Steer Pivot -> Tire
+  const wheelGeo = new THREE.CylinderGeometry(0.43, 0.43, 0.34, 24);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const rimGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.36, 18);
+  rimGeo.rotateZ(Math.PI / 2);
+
+  const wheelCoords = [
+    { x: -1.04, z: 1.32, front: true },
+    { x: 1.04, z: 1.32, front: true },
+    { x: -1.04, z: -1.32, front: false },
+    { x: 1.04, z: -1.32, front: false },
+  ];
+
+  const wheelNodes = [];
+  for (const wc of wheelCoords) {
+    const carrier = new THREE.Group();
+    carrier.position.set(wc.x, 0.43, wc.z);
+
+    // Strut stays attached to unsteered carrier inside the fender!
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.48, 8), springMat);
+    strut.position.set(wc.x > 0 ? -0.22 : 0.22, 0.24, 0);
+    carrier.add(strut);
+
+    const steerPivot = new THREE.Group();
+    carrier.add(steerPivot);
+
+    const wheelMesh = new THREE.Group();
+    const tire = new THREE.Mesh(wheelGeo, darkMat);
+    tire.castShadow = true;
+    const rim = new THREE.Mesh(rimGeo, chromeMat);
+    wheelMesh.add(tire, rim);
+    steerPivot.add(wheelMesh);
+
+    carGroup.add(carrier);
+    wheelNodes.push({
+      carrier,
+      steerPivot,
+      mesh: wheelMesh,
+      strut,
+      localX: wc.x,
+      localZ: wc.z,
+      front: wc.front,
+      offsetY: 0,
+    });
+  }
+
+  // Tire Dust Puff Pool
+  const dustPool = [];
+  const dustMat = new THREE.MeshBasicMaterial({ color: 0xc2ab88, transparent: true, opacity: 0.45 });
+  const dustGeo = new THREE.SphereGeometry(0.22, 7, 6);
+  for (let i = 0; i < 14; i++) {
+    const m = new THREE.Mesh(dustGeo, dustMat);
+    m.visible = false;
+    scene.add(m);
+    dustPool.push({ mesh: m, life: 0, vx: 0, vy: 0, vz: 0 });
+  }
+  let dustTimer = 0;
+
+  const startX = -32;
+  const startZ = 46;
+  carGroup.position.set(startX, getWalkableHeight(startX, startZ), startZ);
+  let heading = Math.PI * 0.5;
+  carGroup.rotation.y = heading;
+  scene.add(carGroup);
+
+  let vx = 0;
+  let vz = 0;
+  let steerAngle = 0;
+  let heave = 0;
+  let heaveVel = 0;
+  let suspPitch = 0;
+  let suspPitchVel = 0;
+  let suspRoll = 0;
+  let suspRollVel = 0;
+  let prevForwardSpeed = 0;
+  let headlightsOn = true;
+
+  const wheelHeights = new Float32Array(4);
+  const carState = {
+    pos: carGroup.position,
+    heading: 0,
+    speedKmh: 0,
+    rawSpeed: 0,
+    rpm: 0.12,
+    headlightsOn: true,
+  };
+
+  function setHeadlights(on) {
+    headlightsOn = on;
+    headlightMat.emissiveIntensity = on ? 1.3 : 0.05;
+    for (const sp of spotLights) {
+      sp.visible = on;
+      sp.intensity = on ? 3.6 : 0;
+    }
+  }
+
+  function isCarBlocked(nx, nz) {
+    if (Math.hypot(nx, nz) > WORLD_RADIUS - 12 || isDeepWater(nx, nz)) return true;
+    // Keep SUV off the narrow pedestrian Pond Dock
+    if (nx >= 20.5 && nx <= 28.0 && nz >= -24.5 && nz <= -18.5) return true;
+
+    for (const c of world.colliders) {
+      const dx = nx - c.x;
+      const dz = nz - c.z;
+      const r = c.r + 1.35;
+      if (dx * dx + dz * dz < r * r) return true;
+    }
+    for (const box of world.wallBoxes) {
+      if (nx > box.minX - 1.4 && nx < box.maxX + 1.4 && nz > box.minZ - 1.4 && nz < box.maxZ + 1.4) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function spawnDust(x, y, z) {
+    for (const d of dustPool) {
+      if (d.life <= 0) {
+        d.life = 0.55;
+        d.mesh.position.set(x, y + 0.15, z);
+        d.mesh.scale.setScalar(0.6);
+        d.mesh.visible = true;
+        d.vx = (Math.random() - 0.5) * 0.8;
+        d.vy = 0.7 + Math.random() * 0.6;
+        d.vz = (Math.random() - 0.5) * 0.8;
+        break;
+      }
+    }
+  }
+
+  function update(dt, input, hasTurboUpgrade) {
+    const { throttle, steer, handbrake, isOccupied } = input;
+
+    // Sleep fast-path when parked and suspension + dust have settled
+    const hasDust = dustPool.some((d) => d.life > 0);
+    if (
+      !isOccupied &&
+      Math.abs(vx) < 0.02 &&
+      Math.abs(vz) < 0.02 &&
+      Math.abs(heave) < 0.002 &&
+      Math.abs(suspPitch) < 0.002 &&
+      Math.abs(suspRoll) < 0.002 &&
+      !hasDust
+    ) {
+      taillightMat.emissiveIntensity = 0.45;
+      carState.heading = heading;
+      carState.speedKmh = 0;
+      carState.rawSpeed = 0;
+      carState.rpm = 0.12;
+      carState.headlightsOn = headlightsOn;
+      return carState;
+    }
+
+    const fwdX = Math.sin(heading);
+    const fwdZ = Math.cos(heading);
+    const rightX = Math.cos(heading);
+    const rightZ = -Math.sin(heading);
+
+    let forwardSpeed = vx * fwdX + vz * fwdZ;
+    let lateralSpeed = vx * rightX + vz * rightZ;
+
+    const maxSpeed = hasTurboUpgrade ? 25.0 : 18.5;
+    const baseAccel = hasTurboUpgrade ? 20.5 : 14.5;
+    const brakeDecel = 25;
+
+    const speedRatio = THREE.MathUtils.clamp(Math.abs(forwardSpeed) / maxSpeed, 0, 1);
+    const torqueCurve = 1.15 - speedRatio * 0.55;
+
+    let accelInput = 0;
+    if (isOccupied) {
+      if (throttle > 0) accelInput = baseAccel * torqueCurve * throttle;
+      else if (throttle < 0) {
+        accelInput = forwardSpeed > 0.8 ? -brakeDecel : baseAccel * 0.6 * throttle;
+      }
+    }
+
+    const isBraking = isOccupied && ((throttle < 0 && forwardSpeed > 0.5) || handbrake);
+    taillightMat.emissiveIntensity = isBraking ? 2.5 : 0.45;
+
+    const cx = carGroup.position.x;
+    const cz = carGroup.position.z;
+    for (let i = 0; i < 4; i++) {
+      const wn = wheelNodes[i];
+      const wx = cx + fwdX * wn.localZ + rightX * wn.localX;
+      const wz = cz + fwdZ * wn.localZ + rightZ * wn.localX;
+      wheelHeights[i] = getWalkableHeight(wx, wz);
+    }
+
+    const avgY = (wheelHeights[0] + wheelHeights[1] + wheelHeights[2] + wheelHeights[3]) * 0.25;
+    const terrainPitch = Math.atan2(
+      (wheelHeights[2] + wheelHeights[3]) * 0.5 - (wheelHeights[0] + wheelHeights[1]) * 0.5,
+      2.64
+    );
+    // Positive roll tilts +X down, -X up; so roll = atan2(posX_Y - negX_Y, trackWidth)
+    const terrainRoll = Math.atan2(
+      (wheelHeights[1] + wheelHeights[3]) * 0.5 - (wheelHeights[0] + wheelHeights[2]) * 0.5,
+      2.08
+    );
+
+    const slopeAccel = Math.sin(terrainPitch) * 7.5;
+    if (!handbrake) forwardSpeed += (accelInput + slopeAccel) * dt;
+    else forwardSpeed += accelInput * 0.25 * dt;
+
+    const surface = getSurfaceType(cx, cz);
+    const surfaceDrag = surface === 'dirt' ? 0.55 : surface === 'grass' ? 0.85 : 0.45;
+    const drag = handbrake ? 7.2 : throttle === 0 || !isOccupied ? 1.85 + surfaceDrag : surfaceDrag;
+    forwardSpeed -= forwardSpeed * Math.min(1, drag * dt);
+    if (Math.abs(forwardSpeed) < 0.06 && throttle === 0 && Math.abs(slopeAccel) < 0.6) forwardSpeed = 0;
+
+    const maxSteerAtSpeed = THREE.MathUtils.lerp(0.62, 0.34, speedRatio);
+    const targetSteer = isOccupied ? steer * maxSteerAtSpeed : 0;
+    steerAngle = THREE.MathUtils.lerp(steerAngle, targetSteer, Math.min(1, dt * 8.5));
+
+    const speedFactor = THREE.MathUtils.clamp(Math.abs(forwardSpeed) / 3.2, 0, 1);
+    const dirSign = forwardSpeed >= -0.05 ? 1 : -1;
+    const turnRate = steerAngle * 2.5 * speedFactor * dirSign;
+    heading += turnRate * dt;
+
+    const baseGrip = surface === 'grass' ? 6.2 : surface === 'dirt' ? 7.2 : 8.8;
+    const grip = handbrake ? 2.2 : hasTurboUpgrade ? baseGrip + 2.0 : baseGrip;
+    lateralSpeed -= lateralSpeed * Math.min(1, grip * dt);
+
+    const newFwdX = Math.sin(heading);
+    const newFwdZ = Math.cos(heading);
+    const newRightX = Math.cos(heading);
+    const newRightZ = -Math.sin(heading);
+
+    vx = newFwdX * forwardSpeed + newRightX * lateralSpeed;
+    vz = newFwdZ * forwardSpeed + newRightZ * lateralSpeed;
+
+    // Axis-separated collision sliding
+    const nextX = cx + vx * dt;
+    const nextZ = cz + vz * dt;
+    let hitWall = false;
+
+    if (!isCarBlocked(nextX, cz)) {
+      carGroup.position.x = nextX;
+    } else {
+      vx *= -0.15;
+      hitWall = true;
+    }
+    if (!isCarBlocked(carGroup.position.x, nextZ)) {
+      carGroup.position.z = nextZ;
+    } else {
+      vz *= -0.15;
+      hitWall = true;
+    }
+    if (hitWall && Math.abs(forwardSpeed) > 2.2) {
+      suspPitchVel += Math.sign(forwardSpeed) * 0.9;
+    }
+
+    // Spring-Damper Chassis Suspension
+    const roadBumpVel = (avgY - carGroup.position.y) / Math.max(dt, 0.001);
+    const longAccel = (forwardSpeed - prevForwardSpeed) / Math.max(dt, 0.001);
+    prevForwardSpeed = forwardSpeed;
+
+    heaveVel += (-75.0 * heave - 11.5 * heaveVel - roadBumpVel * 0.25) * dt;
+    heave = THREE.MathUtils.clamp(heave + heaveVel * dt, -0.18, 0.18);
+
+    const targetPitchForce = -THREE.MathUtils.clamp(longAccel * 0.0065, -0.09, 0.09);
+    suspPitchVel += (62.0 * (targetPitchForce - suspPitch) - 9.5 * suspPitchVel) * dt;
+    suspPitch = THREE.MathUtils.clamp(suspPitch + suspPitchVel * dt, -0.12, 0.12);
+
+    const targetRoll = THREE.MathUtils.clamp(turnRate * Math.abs(forwardSpeed) * 0.0045, -0.11, 0.11);
+    suspRollVel += (68.0 * (targetRoll - suspRoll) - 10.0 * suspRollVel) * dt;
+    suspRoll = THREE.MathUtils.clamp(suspRoll + suspRollVel * dt, -0.14, 0.14);
+
+    carGroup.position.y = THREE.MathUtils.lerp(carGroup.position.y, avgY, Math.min(1, dt * 18));
+    carGroup.rotation.order = 'YXZ';
+    carGroup.rotation.y = heading;
+    carGroup.rotation.x = THREE.MathUtils.lerp(carGroup.rotation.x, terrainPitch, Math.min(1, dt * 12));
+    carGroup.rotation.z = THREE.MathUtils.lerp(carGroup.rotation.z, terrainRoll, Math.min(1, dt * 12));
+
+    chassisGroup.position.y = heave;
+    chassisGroup.rotation.x = suspPitch;
+    chassisGroup.rotation.z = suspRoll;
+
+    const wheelSpin = (forwardSpeed * dt) / 0.43;
+    for (let i = 0; i < 4; i++) {
+      const wn = wheelNodes[i];
+      const deltaGround = THREE.MathUtils.clamp(wheelHeights[i] - avgY, -0.22, 0.22);
+      wn.offsetY = THREE.MathUtils.lerp(wn.offsetY, deltaGround, Math.min(1, dt * 20));
+      wn.carrier.position.y = 0.43 + wn.offsetY;
+      wn.mesh.rotation.x += wheelSpin;
+      if (wn.front) wn.steerPivot.rotation.y = steerAngle;
+
+      const chassisCornerY = 0.85 + heave - wn.localZ * suspPitch + wn.localX * suspRoll;
+      const strutLen = Math.max(0.2, chassisCornerY - (0.43 + wn.offsetY));
+      wn.strut.scale.y = strutLen / 0.48;
+      wn.strut.position.y = strutLen * 0.5;
+    }
+
+    if (isOccupied && (Math.abs(forwardSpeed) > 5.5 || Math.abs(lateralSpeed) > 1.8) && (surface === 'dirt' || surface === 'grass')) {
+      dustTimer -= dt;
+      if (dustTimer <= 0) {
+        dustTimer = 0.06;
+        for (const i of [2, 3]) {
+          const wn = wheelNodes[i];
+          const dx = carGroup.position.x + newFwdX * wn.localZ + newRightX * wn.localX;
+          const dz = carGroup.position.z + newFwdZ * wn.localZ + newRightZ * wn.localX;
+          spawnDust(dx, wheelHeights[i], dz);
+        }
+      }
+    }
+
+    for (const d of dustPool) {
+      if (d.life > 0) {
+        d.life -= dt;
+        d.mesh.position.x += d.vx * dt;
+        d.mesh.position.y += d.vy * dt;
+        d.mesh.position.z += d.vz * dt;
+        d.mesh.scale.addScalar(dt * 1.4);
+        if (d.life <= 0) d.mesh.visible = false;
+      }
+    }
+
+    const gearBand = (Math.abs(forwardSpeed) / maxSpeed) * 2.8;
+    const rpm = THREE.MathUtils.clamp((gearBand % 1) * 0.75 + 0.25, 0.15, 1.0);
+
+    carState.heading = heading;
+    carState.speedKmh = Math.round(Math.abs(forwardSpeed) * 3.6);
+    carState.rawSpeed = Math.abs(forwardSpeed);
+    carState.rpm = Math.abs(forwardSpeed) < 0.4 ? 0.12 : rpm;
+    carState.headlightsOn = headlightsOn;
+    return carState;
+  }
+
+  function getExitPosition(isBlockedFn) {
+    const fwdX = Math.sin(heading);
+    const fwdZ = Math.cos(heading);
+    const leftX = Math.cos(heading);
+    const leftZ = -Math.sin(heading);
+
+    // Check left/right doors, rear/front, and wider radial fallback offsets
+    const candidates = [
+      [leftX * 2.35, leftZ * 2.35],
+      [-leftX * 2.35, -leftZ * 2.35],
+      [-fwdX * 3.1, -fwdZ * 3.1],
+      [fwdX * 3.1, fwdZ * 3.1],
+    ];
+    for (let r = 2.6; r <= 4.2; r += 0.8) {
+      for (let a = 0; a < 8; a++) {
+        const ang = (a / 8) * Math.PI * 2;
+        candidates.push([Math.cos(ang) * r, Math.sin(ang) * r]);
+      }
+    }
+
+    for (const [ox, oz] of candidates) {
+      const ex = carGroup.position.x + ox;
+      const ez = carGroup.position.z + oz;
+      if (!isBlockedFn || !isBlockedFn(ex, ez)) {
+        return new THREE.Vector3(ex, getWalkableHeight(ex, ez), ez);
+      }
+    }
+    return new THREE.Vector3(carGroup.position.x, getWalkableHeight(carGroup.position.x, carGroup.position.z), carGroup.position.z);
+  }
+
+  return {
+    carGroup,
+    update,
+    setHeadlights,
+    getExitPosition,
+    get headlightsOn() {
+      return headlightsOn;
+    },
+  };
+}
