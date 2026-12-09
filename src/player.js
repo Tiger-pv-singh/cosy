@@ -122,13 +122,22 @@ export function createPlayer(camera, world, wildlife, car) {
     carFirstPerson = !carFirstPerson;
   }
 
-  function adjustZoom(delta, maxZoom) {
+  function adjustZoom(delta, gearOrMaxZoom) {
     if (!isAiming) return;
-    zoomLevel = THREE.MathUtils.clamp(zoomLevel + delta, 1, maxZoom);
+    const minMm = gearOrMaxZoom?.minMm || 24;
+    const maxMm = gearOrMaxZoom?.maxMm || 105;
+    const maxZ = maxMm / minMm;
+    zoomLevel = THREE.MathUtils.clamp(zoomLevel + delta * (maxZ - 1) * 0.22, 1, maxZ);
   }
 
-  function getFocalLengthMm() {
-    return Math.round(35 + (zoomLevel - 1) * 43);
+  function getFocalLengthMm(gear) {
+    const minMm = gear?.minMm || 24;
+    const maxMm = gear?.maxMm || 105;
+    return Math.round(THREE.MathUtils.clamp(minMm * zoomLevel, minMm, maxMm));
+  }
+
+  function getAimFov(focalMm) {
+    return THREE.MathUtils.clamp(baseFov * (42 / Math.max(24, focalMm)), 4.8, 76);
   }
 
   function onMouseMove(dx, dy) {
@@ -314,7 +323,8 @@ export function createPlayer(camera, world, wildlife, car) {
         camera.position.copy(tmpLocalPt);
         camera.rotation.order = 'YXZ';
         camera.rotation.set(pitch, yaw, 0);
-        setFovSmooth(baseFov / zoomLevel, dt, 10);
+        const fMm = getFocalLengthMm(gear);
+        setFovSmooth(getAimFov(fMm), dt, 10);
       } else if (carFirstPerson) {
         tmpLocalPt.set(0, 1.72, 0.35);
         car.carGroup.localToWorld(tmpLocalPt);
@@ -360,8 +370,8 @@ export function createPlayer(camera, world, wildlife, car) {
       playerState.stamina = stamina;
       playerState.surface = getSurfaceType(carState.pos.x, carState.pos.z);
       playerState.nearby = getNearbyInteractable();
-      playerState.focalMm = getFocalLengthMm();
-      playerState.targetAnimal = isAiming ? findCenteredAnimal() : null;
+      playerState.focalMm = getFocalLengthMm(gear);
+      playerState.targetAnimal = isAiming ? findCenteredAnimal(gear.afBonus || 0) : null;
       return playerState;
     }
 
@@ -416,8 +426,9 @@ export function createPlayer(camera, world, wildlife, car) {
       grounded = false;
     }
 
+    const fMm = getFocalLengthMm(gear);
     const bobOffset = isMoving && grounded && !isAiming ? Math.sin(bobPhase) * (isSprinting ? 0.065 : 0.035) : 0;
-    const swayAmt = isAiming ? (zoomLevel - 1) * (gear.fullFrame ? 0.0014 : 0.0028) : 0;
+    const swayAmt = isAiming ? Math.max(0, fMm / 120 - 0.35) * 0.0014 * (gear.swayMult || 1.0) : 0;
     const swayYaw = Math.sin(elapsed * 1.9) * swayAmt;
     const swayPitch = Math.cos(elapsed * 1.4) * swayAmt;
 
@@ -425,7 +436,7 @@ export function createPlayer(camera, world, wildlife, car) {
     camera.rotation.order = 'YXZ';
     camera.rotation.set(pitch + swayPitch, yaw + swayYaw, 0);
 
-    const targetFov = isAiming ? baseFov / zoomLevel : isSprinting && isMoving ? 74 : baseFov;
+    const targetFov = isAiming ? getAimFov(fMm) : isSprinting && isMoving ? 74 : baseFov;
     setFovSmooth(targetFov, dt, 10);
     camera.updateMatrixWorld();
 
@@ -439,12 +450,12 @@ export function createPlayer(camera, world, wildlife, car) {
     playerState.stamina = stamina;
     playerState.surface = getSurfaceType(playerPos.x, playerPos.z);
     playerState.nearby = getNearbyInteractable();
-    playerState.focalMm = getFocalLengthMm();
-    playerState.targetAnimal = isAiming ? findCenteredAnimal() : null;
+    playerState.focalMm = fMm;
+    playerState.targetAnimal = isAiming ? findCenteredAnimal(gear.afBonus || 0) : null;
     return playerState;
   }
 
-  function findCenteredAnimal() {
+  function findCenteredAnimal(afBonus = 0) {
     let best = null;
     let bestScore = Infinity;
 
@@ -452,13 +463,13 @@ export function createPlayer(camera, world, wildlife, car) {
       tmpCenter.copy(a.group.position);
       tmpCenter.y += a.centerOffset;
       const dist = camera.position.distanceTo(tmpCenter);
-      if (dist > 120) continue;
+      if (dist > 140) continue;
 
       const ndc = tmpCenter.project(camera);
       if (!Number.isFinite(ndc.z) || ndc.z > 1 || ndc.z < -1) continue;
       const screenDist = Math.hypot(ndc.x, ndc.y);
 
-      if (screenDist < 0.24 && screenDist < bestScore) {
+      if (screenDist < 0.24 + afBonus && screenDist < bestScore) {
         bestScore = screenDist;
         best = { animal: a, dist, screenDist };
       }
@@ -483,14 +494,15 @@ export function createPlayer(camera, world, wildlife, car) {
       if (Math.abs(ndc.x) > 0.72 || Math.abs(ndc.y) > 0.72) continue;
 
       const centerScore = Math.max(0, 1 - screenDist / 0.7) * 120;
-      const apparentDist = dist / zoomLevel;
+      const fMm = getFocalLengthMm(gear);
+      const apparentDist = dist / Math.max(0.6, fMm / 42);
       let sizeScore = 0;
       if (apparentDist < 3.5) sizeScore = 95;
       else if (apparentDist < 10) sizeScore = 135;
       else if (apparentDist < 20) sizeScore = 85;
       else sizeScore = 40;
 
-      let bonus = 30;
+      let bonus = 30 + (gear.sharpnessBonus || 0);
       if (
         a.behaviorLabel.includes('Looking') ||
         a.behaviorLabel.includes('Dipping') ||
@@ -513,7 +525,7 @@ export function createPlayer(camera, world, wildlife, car) {
         bestPoints = total;
         const stars = total >= 275 ? 3 : total >= 180 ? 2 : 1;
         const starMult = stars === 3 ? 1.85 : stars === 2 ? 1.35 : 1.0;
-        const sensorMult = gear.fullFrame ? 1.3 : 1.0;
+        const sensorMult = gear.payoutMult || (gear.fullFrame ? 1.3 : 1.0);
         const payout = Math.round(a.basePay * starMult * sensorMult);
 
         best = {

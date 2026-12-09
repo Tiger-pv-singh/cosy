@@ -52,23 +52,48 @@ function mat(color, roughness = 0.78) {
   return new THREE.MeshStandardMaterial({ color, roughness });
 }
 
-const EYE_MAT = new THREE.MeshStandardMaterial({ color: 0x151311, roughness: 0.12, metalness: 0.1 });
+const EYE_MAT = new THREE.MeshStandardMaterial({ color: 0x11100e, roughness: 0.06, metalness: 0.15 });
+const EYE_RING_MAT = new THREE.MeshStandardMaterial({ color: 0xe6decb, roughness: 0.65 });
+const EYE_GLINT_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
 function addEyes(parent, xOffset, y, z, radius = 0.028) {
   for (const s of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 8), EYE_MAT);
+    const ring = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.18, 10, 8), EYE_RING_MAT);
+    ring.scale.set(1.0, 1.0, 0.72);
+    ring.position.set(s * xOffset, y, z - radius * 0.18);
+    parent.add(ring);
+
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 10), EYE_MAT);
     eye.position.set(s * xOffset, y, z);
     parent.add(eye);
+
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.28, 6, 6), EYE_GLINT_MAT);
+    glint.position.set(s * (xOffset + radius * 0.22), y + radius * 0.32, z + radius * 0.78);
+    parent.add(glint);
   }
 }
 
-function makeLegPivot(lx, height, lz, rTop, rBot, legMat) {
+function makeLegPivot(lx, height, lz, rTop, rBot, legMat, pawMat = legMat) {
   const pivot = new THREE.Group();
   pivot.position.set(lx, height, lz);
-  const leg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, height, 10), legMat);
-  leg.position.y = -height * 0.5;
-  leg.castShadow = true;
-  pivot.add(leg);
+
+  const upperH = height * 0.52;
+  const lowerH = height * 0.48;
+  const thigh = new THREE.Mesh(new THREE.CylinderGeometry(rTop * 1.25, rTop * 0.85, upperH, 10), legMat);
+  thigh.position.y = -upperH * 0.5;
+  thigh.castShadow = true;
+  pivot.add(thigh);
+
+  const shin = new THREE.Mesh(new THREE.CylinderGeometry(rTop * 0.8, rBot, lowerH, 10), legMat);
+  shin.position.y = -upperH - lowerH * 0.5;
+  shin.castShadow = true;
+  pivot.add(shin);
+
+  const paw = new THREE.Mesh(new THREE.SphereGeometry(rBot * 1.28, 8, 6), pawMat);
+  paw.scale.set(1.0, 0.55, 1.35);
+  paw.position.set(0, -height + rBot * 0.35, rBot * 0.35);
+  pivot.add(paw);
+
   return pivot;
 }
 
@@ -76,19 +101,36 @@ function makeWingPivot(side, shoulderX, shoulderY, shoulderZ, span, chord, wingM
   const pivot = new THREE.Group();
   pivot.position.set(side * shoulderX, shoulderY, shoulderZ);
 
-  const innerSpan = span * 0.56;
-  const outerSpan = span * 0.44;
+  const innerSpan = span * 0.52;
+  const outerSpan = span * 0.48;
 
-  const inner = new THREE.Mesh(new THREE.BoxGeometry(innerSpan, 0.032, chord), wingMat);
-  inner.position.set(side * innerSpan * 0.5, 0, -0.02);
+  // Rounded leading-edge wing covert
+  const covert = new THREE.Mesh(new THREE.CapsuleGeometry(chord * 0.16, innerSpan * 0.85, 6, 10), wingMat);
+  covert.rotation.z = Math.PI / 2;
+  covert.scale.set(0.32, 1.0, 1.45);
+  covert.position.set(side * innerSpan * 0.46, 0.008, chord * 0.12);
+  covert.castShadow = true;
+  pivot.add(covert);
+
+  // Secondary flight feathers
+  const inner = new THREE.Mesh(new THREE.BoxGeometry(innerSpan, 0.026, chord * 0.78), wingMat);
+  inner.position.set(side * innerSpan * 0.48, 0, -chord * 0.14);
   inner.castShadow = true;
   pivot.add(inner);
 
-  const outer = new THREE.Mesh(new THREE.BoxGeometry(outerSpan, 0.024, chord * 0.68), tipMat);
-  outer.position.set(side * (innerSpan + outerSpan * 0.46), 0, -0.06);
-  outer.rotation.y = -side * 0.24;
-  outer.castShadow = true;
-  pivot.add(outer);
+  // Tapered primary feather fan (3 overlapping feathers)
+  for (let f = 0; f < 3; f++) {
+    const fLen = outerSpan * (1.0 - f * 0.16);
+    const feather = new THREE.Mesh(new THREE.BoxGeometry(fLen, 0.018, chord * (0.28 - f * 0.04)), tipMat);
+    feather.position.set(
+      side * (innerSpan * 0.88 + fLen * 0.46),
+      -f * 0.003,
+      -chord * (0.04 + f * 0.16)
+    );
+    feather.rotation.y = -side * (0.14 + f * 0.14);
+    feather.castShadow = true;
+    pivot.add(feather);
+  }
 
   return pivot;
 }
@@ -131,9 +173,21 @@ function buildFox(furHex = 0xd15d24, earScale = 1.0) {
     ear.position.set(s * 0.1, 0.18 * earScale, -0.02);
     ear.rotation.z = -s * 0.15;
     headGroup.add(ear);
+
+    const innerEar = new THREE.Mesh(new THREE.ConeGeometry(0.036 * earScale, 0.12 * earScale, 8), cream);
+    innerEar.position.set(s * 0.1, 0.17 * earScale, 0.01);
+    innerEar.rotation.z = -s * 0.15;
+    headGroup.add(innerEar);
   }
   addEyes(headGroup, 0.1, 0.04, 0.14);
   g.add(headGroup);
+
+  for (const s of [-1, 1]) {
+    const haunch = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), orange);
+    haunch.scale.set(0.7, 1.05, 1.15);
+    haunch.position.set(s * 0.09, 0.39, -0.25);
+    g.add(haunch);
+  }
 
   const tailGroup = new THREE.Group();
   tailGroup.position.set(0, 0.46, -0.36);
@@ -180,6 +234,20 @@ function buildDeer() {
   head.position.set(0, 0.52, 0.24);
   head.castShadow = true;
   neckGroup.add(head);
+
+  const muzzle = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.2, 10), tan);
+  muzzle.rotation.x = Math.PI / 2;
+  muzzle.position.set(0, 0.49, 0.42);
+  neckGroup.add(muzzle);
+
+  const deerNose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), dark);
+  deerNose.position.set(0, 0.49, 0.52);
+  neckGroup.add(deerNose);
+
+  const chestPatch = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), cream);
+  chestPatch.scale.set(0.75, 0.9, 1.05);
+  chestPatch.position.set(0, 0.88, 0.42);
+  g.add(chestPatch);
 
   for (const s of [-1, 1]) {
     const ear = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 10), tan);
@@ -913,10 +981,16 @@ function buildLongWader({
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.1, 0.23);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.056, neckHeight, 10), bodyMat);
-  neck.position.set(0, neckHeight * 0.45, 0.03);
-  neck.rotation.x = billStyle === 'hooked' ? 0.18 : 0.1;
-  headGroup.add(neck);
+  // Articulated 2-segment S-curve neck
+  const lowerNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.06, neckHeight * 0.56, 10), bodyMat);
+  lowerNeck.position.set(0, neckHeight * 0.24, 0.05);
+  lowerNeck.rotation.x = billStyle === 'hooked' ? 0.28 : 0.18;
+  headGroup.add(lowerNeck);
+
+  const upperNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, neckHeight * 0.52, 10), bodyMat);
+  upperNeck.position.set(0, neckHeight * 0.68, billStyle === 'hooked' ? 0.11 : 0.07);
+  upperNeck.rotation.x = billStyle === 'hooked' ? -0.14 : -0.05;
+  headGroup.add(upperNeck);
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), bodyMat);
   head.scale.set(0.85, 0.85, 1.25);

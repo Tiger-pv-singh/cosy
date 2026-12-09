@@ -157,20 +157,41 @@ function loadSave() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const ownedGear = Array.isArray(parsed.ownedGear) ? parsed.ownedGear.filter((g) => typeof g === 'string') : [];
+      const ownedBodies = Array.isArray(parsed.ownedBodies) ? parsed.ownedBodies : ['canmon_r70'];
+      const ownedLenses = Array.isArray(parsed.ownedLenses) ? parsed.ownedLenses : ['canmon_24_105'];
+      if (ownedGear.includes('fullFrame') && !ownedBodies.includes('somy_a7c')) ownedBodies.push('somy_a7c');
+      if (ownedGear.includes('lens200') && !ownedLenses.includes('nikom_70_200')) ownedLenses.push('nikom_70_200');
+      if (ownedGear.includes('lens400') && !ownedLenses.includes('somy_100_400')) ownedLenses.push('somy_100_400');
+
       return {
         credits: Math.max(0, Math.round(Number(parsed.credits) || 0)),
-        ownedGear: Array.isArray(parsed.ownedGear) ? parsed.ownedGear.filter((g) => typeof g === 'string') : [],
+        ownedGear,
+        ownedBodies,
+        ownedLenses,
+        equippedBody: typeof parsed.equippedBody === 'string' ? parsed.equippedBody : 'canmon_r70',
+        equippedLens: typeof parsed.equippedLens === 'string' ? parsed.equippedLens : 'canmon_24_105',
+        cameraFinish: typeof parsed.cameraFinish === 'string' ? parsed.cameraFinish : 'canmon_black',
         album: sanitizeAlbum(parsed.album),
       };
     }
   } catch {
     // ignore
   }
-  return { credits: 0, ownedGear: [], album: {} };
+  return {
+    credits: 0,
+    ownedGear: [],
+    ownedBodies: ['canmon_r70'],
+    ownedLenses: ['canmon_24_105'],
+    equippedBody: 'canmon_r70',
+    equippedLens: 'canmon_24_105',
+    cameraFinish: 'canmon_black',
+    album: {},
+  };
 }
 
 let saveState = loadSave();
-let cachedGear = computeGearStats(saveState.ownedGear);
+let cachedGear = computeGearStats(saveState);
 
 function persistSave() {
   try {
@@ -343,12 +364,58 @@ function refreshLaptopUI() {
       if (saveState.credits >= item.price && !saveState.ownedGear.includes(item.id)) {
         saveState.credits -= item.price;
         saveState.ownedGear.push(item.id);
-        cachedGear = computeGearStats(saveState.ownedGear);
+        cachedGear = computeGearStats(saveState);
         persistSave();
         updateHudStats();
         audio.playPurchaseChime();
         refreshLaptopUI();
       }
+    },
+    onBuyBody: (body) => {
+      if (saveState.credits >= body.price && !saveState.ownedBodies.includes(body.id)) {
+        saveState.credits -= body.price;
+        saveState.ownedBodies.push(body.id);
+        saveState.equippedBody = body.id;
+        cachedGear = computeGearStats(saveState);
+        persistSave();
+        updateHudStats();
+        audio.playPurchaseChime();
+        refreshLaptopUI();
+      }
+    },
+    onEquipBody: (bodyId) => {
+      if (saveState.ownedBodies.includes(bodyId)) {
+        saveState.equippedBody = bodyId;
+        cachedGear = computeGearStats(saveState);
+        persistSave();
+        refreshLaptopUI();
+      }
+    },
+    onBuyLens: (lens) => {
+      if (saveState.credits >= lens.price && !saveState.ownedLenses.includes(lens.id)) {
+        saveState.credits -= lens.price;
+        saveState.ownedLenses.push(lens.id);
+        saveState.equippedLens = lens.id;
+        cachedGear = computeGearStats(saveState);
+        persistSave();
+        updateHudStats();
+        audio.playPurchaseChime();
+        refreshLaptopUI();
+      }
+    },
+    onEquipLens: (lensId) => {
+      if (saveState.ownedLenses.includes(lensId)) {
+        saveState.equippedLens = lensId;
+        cachedGear = computeGearStats(saveState);
+        persistSave();
+        refreshLaptopUI();
+      }
+    },
+    onSelectFinish: (finishId) => {
+      saveState.cameraFinish = finishId;
+      cachedGear = computeGearStats(saveState);
+      persistSave();
+      refreshLaptopUI();
     },
   });
 }
@@ -535,8 +602,17 @@ pauseOverlay.addEventListener('click', (e) => {
 });
 
 btnResetSave.addEventListener('click', () => {
-  saveState = { credits: 0, ownedGear: [], album: {} };
-  cachedGear = computeGearStats(saveState.ownedGear);
+  saveState = {
+    credits: 0,
+    ownedGear: [],
+    ownedBodies: ['canmon_r70'],
+    ownedLenses: ['canmon_24_105'],
+    equippedBody: 'canmon_r70',
+    equippedLens: 'canmon_24_105',
+    cameraFinish: 'canmon_black',
+    album: {},
+  };
+  cachedGear = computeGearStats(saveState);
   persistSave();
   updateHudStats();
   lockCursor();
@@ -619,7 +695,7 @@ window.addEventListener(
   'wheel',
   (e) => {
     if (isAiming && !activeModal) {
-      player.adjustZoom(e.deltaY < 0 ? 0.45 : -0.45, cachedGear.maxZoom);
+      player.adjustZoom(e.deltaY < 0 ? 1 : -1, cachedGear);
     }
   },
   { passive: true }
@@ -653,9 +729,9 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyV' && player.isDriving) {
     player.toggleCarCam();
   } else if ((e.code === 'Equal' || e.code === 'NumpadAdd') && isAiming) {
-    player.adjustZoom(0.45, cachedGear.maxZoom);
+    player.adjustZoom(1, cachedGear);
   } else if ((e.code === 'Minus' || e.code === 'NumpadSubtract') && isAiming) {
-    player.adjustZoom(-0.45, cachedGear.maxZoom);
+    player.adjustZoom(-1, cachedGear);
   }
 });
 
@@ -766,7 +842,7 @@ function animate() {
   }
 
   if (pState.isAiming) {
-    const lensStr = `${pState.focalMm}mm`;
+    const lensStr = `${cachedGear.body.name} • ${pState.focalMm}mm ${cachedGear.aperture}`;
     if (lensStr !== lastLensText) {
       lastLensText = lensStr;
       vfLens.textContent = lensStr;

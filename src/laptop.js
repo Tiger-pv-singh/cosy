@@ -1,21 +1,120 @@
 import { SPECIES_CATALOG } from './wildlife.js';
 import { BIOMES } from './world.js';
 
-export const GEAR_SHOP_ITEMS = [
+export const CAMERA_BODIES = [
   {
-    id: 'lens200',
-    name: '200mm Telephoto Lens',
-    category: 'Optics',
+    id: 'canmon_r70',
+    name: 'Canmon EOS R70',
+    brand: 'Canmon',
+    sensor: '24MP APS-C',
+    price: 0,
+    payoutMult: 1.0,
+    swayMult: 1.0,
+    afBonus: 0.0,
+    desc: 'Reliable starter mirrorless body with crisp Dual-Pixel autofocus.',
+  },
+  {
+    id: 'somy_a7c',
+    name: 'Somy Alpha A7C II',
+    brand: 'Somy',
+    sensor: '33MP Full-Frame',
+    price: 260,
+    payoutMult: 1.18,
+    swayMult: 0.72,
+    afBonus: 0.04,
+    desc: 'Full-frame mirrorless with 5-axis IBIS (+18% photo pay, steadier aim).',
+  },
+  {
+    id: 'nikom_z8',
+    name: 'Nikom Z8 Pro',
+    brand: 'Nikom',
+    sensor: '45MP Stacked CMOS',
+    price: 480,
+    payoutMult: 1.34,
+    swayMult: 0.52,
+    afBonus: 0.08,
+    desc: 'Pro stacked-sensor wildlife body with wide AF lock (+34% photo pay).',
+  },
+  {
+    id: 'canmon_r1',
+    name: 'Canmon EOS R1 Mark II',
+    brand: 'Canmon',
+    sensor: 'Flagship Full-Frame',
+    price: 750,
+    payoutMult: 1.52,
+    swayMult: 0.32,
+    afBonus: 0.12,
+    desc: 'Flagship field body with rock-solid stabilization & instant subject tracking (+52% pay).',
+  },
+];
+
+export const CAMERA_LENSES = [
+  {
+    id: 'canmon_24_105',
+    name: 'Canmon RF 24-105mm f/4L',
+    shortName: '24-105mm f/4L',
+    brand: 'Canmon',
+    minMm: 24,
+    maxMm: 105,
+    aperture: 'f/4',
+    price: 0,
+    sharpnessBonus: 0,
+    ringColor: '#c92a2a',
+    barrelHex: '#1f2226',
+    desc: 'Versatile weather-sealed kit zoom for cabin scenes & tame trail wildlife.',
+  },
+  {
+    id: 'nikom_70_200',
+    name: 'Nikom Z 70-200mm f/2.8 VR',
+    shortName: '70-200mm f/2.8',
+    brand: 'Nikom',
+    minMm: 70,
+    maxMm: 200,
+    aperture: 'f/2.8',
     price: 240,
-    desc: 'Reach shy pond & forest animals cleanly from afar (up to 215mm zoom).',
+    sharpnessBonus: 18,
+    ringColor: '#d4a72c',
+    barrelHex: '#25282e',
+    desc: 'Fast f/2.8 telephoto zoom for crisp portraits & creamy background separation (+18 pts).',
   },
   {
-    id: 'lens400',
-    name: '400mm Wildlife Prime',
-    category: 'Optics',
-    price: 580,
-    desc: 'Pro-grade telephoto reach for high pine Owls, Hawks & Eagles (up to 400mm).',
+    id: 'somy_100_400',
+    name: 'Somy FE 100-400mm f/4.5 GM',
+    shortName: '100-400mm GM',
+    brand: 'Somy',
+    minMm: 100,
+    maxMm: 400,
+    aperture: 'f/4.5',
+    price: 520,
+    sharpnessBonus: 32,
+    ringColor: '#e06d24',
+    barrelHex: '#d9d5cc',
+    desc: 'G-Master wildlife telephoto reaching wary flamingos, wolves & hawks (+32 pts).',
   },
+  {
+    id: 'canmon_600',
+    name: 'Canmon RF 600mm f/4L IS',
+    shortName: '600mm f/4L IS',
+    brand: 'Canmon',
+    minMm: 200,
+    maxMm: 600,
+    aperture: 'f/4',
+    price: 880,
+    sharpnessBonus: 48,
+    ringColor: '#c92a2a',
+    barrelHex: '#ebe7de',
+    desc: 'Iconic white-barrel super-telephoto prime for soaring ospreys & distant khawr birds (+48 pts).',
+  },
+];
+
+export const CAMERA_FINISHES = [
+  { id: 'canmon_black', name: 'Canmon Black', bodyHex: '#1b1d21', accentHex: '#c92a2a' },
+  { id: 'safari_tan', name: 'Dhofar Tan', bodyHex: '#bfa982', accentHex: '#4f3f2c' },
+  { id: 'forest_olive', name: 'Pinewood Olive', bodyHex: '#425940', accentHex: '#c29b48' },
+  { id: 'silver_retro', name: 'Silver Classic', bodyHex: '#c9cfd6', accentHex: '#20242a' },
+];
+
+export const GEAR_SHOP_ITEMS = [
   {
     id: 'softBoots',
     name: 'Moss-Soft Trail Boots',
@@ -28,40 +127,48 @@ export const GEAR_SHOP_ITEMS = [
     name: 'Woodland Ghillie Cloak',
     category: 'Stealth',
     price: 480,
-    desc: 'Blends into brush & timber, reducing spook distance by 55%.',
-  },
-  {
-    id: 'fullFrame',
-    name: 'Full-Frame Camera Body',
-    category: 'Camera',
-    price: 360,
-    desc: 'Steadies telephoto breathing sway and boosts photo payouts by +30%.',
+    desc: 'Blends into reeds & timber, reducing spook distance by 55%.',
   },
   {
     id: 'turboTires',
     name: '4x4 All-Terrain Kit',
     category: 'Vehicle',
     price: 420,
-    desc: 'Upgrades your Ranger 4x4 with higher top speed, torque, and gravel grip.',
+    desc: 'Upgrades your Ranger 4x4 with higher top speed, torque, and sand/gravel grip.',
   },
 ];
 
-export function computeGearStats(ownedIds) {
-  const owned = new Set(ownedIds);
-  let maxZoom = 2.2;
-  if (owned.has('lens400')) maxZoom = 9.5;
-  else if (owned.has('lens200')) maxZoom = 5.2;
+export function computeGearStats(stateOrIds) {
+  const isObj = stateOrIds && !Array.isArray(stateOrIds);
+  const ownedGear = new Set(isObj ? stateOrIds.ownedGear || [] : stateOrIds || []);
+
+  const bodyId = isObj && stateOrIds.equippedBody ? stateOrIds.equippedBody : 'canmon_r70';
+  const lensId = isObj && stateOrIds.equippedLens ? stateOrIds.equippedLens : 'canmon_24_105';
+  const finishId = isObj && stateOrIds.cameraFinish ? stateOrIds.cameraFinish : 'canmon_black';
+
+  const body = CAMERA_BODIES.find((b) => b.id === bodyId) || CAMERA_BODIES[0];
+  const lens = CAMERA_LENSES.find((l) => l.id === lensId) || CAMERA_LENSES[0];
+  const finish = CAMERA_FINISHES.find((f) => f.id === finishId) || CAMERA_FINISHES[0];
 
   let stealthMult = 1.0;
-  if (owned.has('ghillie')) stealthMult = 0.45;
-  else if (owned.has('softBoots')) stealthMult = 0.7;
+  if (ownedGear.has('ghillie')) stealthMult = 0.45;
+  else if (ownedGear.has('softBoots')) stealthMult = 0.7;
 
   return {
-    maxZoom,
+    body,
+    lens,
+    finish,
+    minMm: lens.minMm,
+    maxMm: lens.maxMm,
+    aperture: lens.aperture,
+    payoutMult: body.payoutMult,
+    swayMult: body.swayMult,
+    afBonus: body.afBonus,
+    sharpnessBonus: lens.sharpnessBonus,
     stealthMult,
-    fullFrame: owned.has('fullFrame'),
-    turboTires: owned.has('turboTires'),
-    lensLabel: owned.has('lens400') ? '400mm Prime' : owned.has('lens200') ? '200mm Telephoto' : '85mm Kit Lens',
+    fullFrame: body.payoutMult > 1.0,
+    turboTires: ownedGear.has('turboTires'),
+    lensLabel: `${body.name} • ${lens.shortName}`,
   };
 }
 
@@ -125,8 +232,13 @@ export function renderLaptopContent({
   windowTitleEl,
   onBuy,
   onSelectBiome,
+  onBuyBody,
+  onEquipBody,
+  onBuyLens,
+  onEquipLens,
+  onSelectFinish,
 }) {
-  const stats = computeGearStats(state.ownedGear);
+  const stats = computeGearStats(state);
   creditsEl.textContent = `$${state.credits}`;
   discoveredEl.textContent = `${Object.keys(state.album).length} / ${SPECIES_CATALOG.length}`;
 
@@ -197,53 +309,164 @@ export function renderLaptopContent({
       locationsEl.appendChild(card);
     }
   } else if (activeApp === 'shop') {
-    windowTitleEl.textContent = '🛒 TrailGear Store — Camera & 4x4 Upgrades';
+    windowTitleEl.textContent = '📷 TrailGear Studio — Cameras, Lenses & Custom Rig';
     shopEl.classList.remove('hidden');
     shopEl.innerHTML = '';
 
-    const ownedSet = new Set(state.ownedGear);
+    // 1. Live Camera Rig Preview & Finish Customizer
+    const rigPanel = document.createElement('div');
+    rigPanel.className = 'rig-panel';
 
+    const rigVisual = document.createElement('div');
+    rigVisual.className = 'rig-visual';
+    rigVisual.innerHTML = `
+      <div class="rig-cam-body" style="background:${stats.finish.bodyHex}; border-bottom: 4px solid ${stats.finish.accentHex}">
+        <div class="rig-viewfinder" style="background:${stats.finish.bodyHex}"></div>
+        <div class="rig-shutter" style="background:${stats.finish.accentHex}"></div>
+      </div>
+      <div class="rig-cam-lens" style="background:${stats.lens.barrelHex}; border-left: 5px solid ${stats.lens.ringColor}">
+        <div class="rig-glass"></div>
+      </div>
+    `;
+
+    const rigInfo = document.createElement('div');
+    rigInfo.className = 'rig-info';
+    rigInfo.innerHTML = `
+      <div class="rig-kicker">Active Camera Rig</div>
+      <div class="rig-title">${stats.body.name} + ${stats.lens.shortName}</div>
+      <div class="rig-specs">${stats.body.sensor} • ${stats.lens.minMm}–${stats.lens.maxMm}mm ${stats.lens.aperture} • Payout ${Math.round(stats.payoutMult * 100)}% • Sway ${Math.round(stats.swayMult * 100)}%</div>
+    `;
+
+    const finishRow = document.createElement('div');
+    finishRow.className = 'rig-finishes';
+    const finLabel = document.createElement('span');
+    finLabel.textContent = 'Finish:';
+    finishRow.appendChild(finLabel);
+    for (const fin of CAMERA_FINISHES) {
+      const sw = document.createElement('button');
+      sw.className = `finish-swatch ${fin.id === stats.finish.id ? 'active' : ''}`;
+      sw.title = fin.name;
+      sw.style.background = `linear-gradient(135deg, ${fin.bodyHex} 60%, ${fin.accentHex} 60%)`;
+      sw.addEventListener('click', () => onSelectFinish?.(fin.id));
+      finishRow.appendChild(sw);
+    }
+    rigInfo.appendChild(finishRow);
+    rigPanel.append(rigVisual, rigInfo);
+    shopEl.appendChild(rigPanel);
+
+    const addSectionTitle = (txt) => {
+      const h = document.createElement('div');
+      h.className = 'shop-section-title';
+      h.textContent = txt;
+      shopEl.appendChild(h);
+    };
+
+    const ownedBodies = new Set(state.ownedBodies || ['canmon_r70']);
+    const ownedLenses = new Set(state.ownedLenses || ['canmon_24_105']);
+    const ownedGear = new Set(state.ownedGear || []);
+
+    const makeRigCard = ({ cat, title, desc, price, owned, equipped, canAfford, onBuyClick, onEquipClick }) => {
+      const card = document.createElement('div');
+      card.className = `shop-card ${equipped ? 'equipped-card' : owned ? 'owned' : ''}`;
+
+      const cEl = document.createElement('div');
+      cEl.className = 'shop-cat';
+      cEl.textContent = cat;
+
+      const tEl = document.createElement('div');
+      tEl.className = 'shop-title';
+      tEl.textContent = title;
+
+      const dEl = document.createElement('div');
+      dEl.className = 'shop-desc';
+      dEl.textContent = desc;
+
+      const footer = document.createElement('div');
+      footer.className = 'shop-footer';
+
+      const pEl = document.createElement('span');
+      pEl.className = 'shop-price';
+      pEl.textContent = equipped ? 'Equipped' : owned ? 'Owned' : `$${price}`;
+
+      const btn = document.createElement('button');
+      if (equipped) {
+        btn.className = 'btn-owned';
+        btn.disabled = true;
+        btn.textContent = '✓ Active';
+      } else if (owned) {
+        btn.className = 'btn-secondary';
+        btn.textContent = 'Equip';
+        btn.addEventListener('click', onEquipClick);
+      } else {
+        btn.className = 'btn-primary';
+        btn.disabled = !canAfford;
+        btn.textContent = canAfford ? 'Buy' : 'Need $';
+        if (canAfford) btn.addEventListener('click', onBuyClick);
+      }
+
+      footer.append(pEl, btn);
+      card.append(cEl, tEl, dEl, footer);
+      shopEl.appendChild(card);
+    };
+
+    addSectionTitle('📸 Camera Bodies');
+    for (const b of CAMERA_BODIES) {
+      makeRigCard({
+        cat: `${b.brand} • ${b.sensor}`,
+        title: b.name,
+        desc: b.desc,
+        price: b.price,
+        owned: ownedBodies.has(b.id),
+        equipped: state.equippedBody === b.id,
+        canAfford: state.credits >= b.price,
+        onBuyClick: () => onBuyBody?.(b),
+        onEquipClick: () => onEquipBody?.(b.id),
+      });
+    }
+
+    addSectionTitle('🔭 Wildlife Lenses');
+    for (const l of CAMERA_LENSES) {
+      makeRigCard({
+        cat: `${l.brand} • ${l.minMm}–${l.maxMm}mm ${l.aperture}`,
+        title: l.name,
+        desc: l.desc,
+        price: l.price,
+        owned: ownedLenses.has(l.id),
+        equipped: state.equippedLens === l.id,
+        canAfford: state.credits >= l.price,
+        onBuyClick: () => onBuyLens?.(l),
+        onEquipClick: () => onEquipLens?.(l.id),
+      });
+    }
+
+    addSectionTitle('🥾 Stealth & 4x4 Upgrades');
     for (const item of GEAR_SHOP_ITEMS) {
-      const owned = ownedSet.has(item.id);
-      const superseded =
-        (item.id === 'lens200' && ownedSet.has('lens400')) ||
-        (item.id === 'softBoots' && ownedSet.has('ghillie'));
+      const owned = ownedGear.has(item.id);
+      const superseded = item.id === 'softBoots' && ownedGear.has('ghillie');
       const isUnlocked = owned || superseded;
       const canAfford = state.credits >= item.price;
 
       const card = document.createElement('div');
       card.className = `shop-card ${isUnlocked ? 'owned' : ''}`;
-
-      const cat = document.createElement('div');
-      cat.className = 'shop-cat';
-      cat.textContent = item.category;
-
-      const title = document.createElement('div');
-      title.className = 'shop-title';
-      title.textContent = item.name;
-
-      const desc = document.createElement('div');
-      desc.className = 'shop-desc';
-      desc.textContent = item.desc;
-
+      card.innerHTML = `
+        <div class="shop-cat">${item.category}</div>
+        <div class="shop-title">${item.name}</div>
+        <div class="shop-desc">${item.desc}</div>
+      `;
       const footer = document.createElement('div');
       footer.className = 'shop-footer';
-
       const price = document.createElement('span');
       price.className = 'shop-price';
       price.textContent = owned ? 'Owned' : superseded ? 'Superseded' : `$${item.price}`;
-
       const btn = document.createElement('button');
       btn.className = isUnlocked ? 'btn-owned' : 'btn-primary';
       btn.disabled = isUnlocked || !canAfford;
       btn.textContent = owned ? 'Equipped' : superseded ? 'Higher Tier Active' : canAfford ? 'Buy Upgrade' : 'Need $';
-
       if (!isUnlocked && canAfford) {
         btn.addEventListener('click', () => onBuy(item));
       }
-
       footer.append(price, btn);
-      card.append(cat, title, desc, footer);
+      card.appendChild(footer);
       shopEl.appendChild(card);
     }
   } else if (activeApp === 'info') {
@@ -257,7 +480,8 @@ export function renderLaptopContent({
     grid.className = 'sys-grid';
     const rows = [
       ['Operating System', 'FieldOS 11 Pro (Cabin Edition)'],
-      ['Active Optics', stats.lensLabel],
+      ['Camera Body', `${stats.body.name} (${stats.body.sensor})`],
+      ['Mounted Lens', `${stats.lens.name} (${stats.lens.minMm}–${stats.lens.maxMm}mm)`],
       ['Stealth Rating', `${Math.round((1 - stats.stealthMult) * 100)}% Noise Reduction`],
       ['Species Logged', `${discovered} / ${SPECIES_CATALOG.length} Species`],
       ['Total Score', `${totalPts} pts`],
