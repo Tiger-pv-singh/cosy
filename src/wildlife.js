@@ -97,38 +97,62 @@ function makeLegPivot(lx, height, lz, rTop, rBot, legMat, pawMat = legMat) {
   return pivot;
 }
 
+function makeBirdBodyGeo(radius = 0.2, length = 0.56) {
+  const pts = [];
+  const steps = 14;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps; // 0 = tail tip (-Z), 1 = chest front (+Z)
+    const y = (t - 0.48) * length;
+    // Smooth avian teardrop: narrow tail taper, plump chest, rounded front
+    const r = radius * Math.sin(Math.pow(t, 0.72) * Math.PI) * (0.72 + 0.36 * t);
+    pts.push(new THREE.Vector2(Math.max(0.002, r), y));
+  }
+  const geo = new THREE.LatheGeometry(pts, 16);
+  geo.rotateX(Math.PI / 2);
+  return geo;
+}
+
+function makeTailFan(width, length, matRef) {
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(width * 0.55, length, 10), matRef);
+  tail.rotation.x = -Math.PI / 2;
+  tail.scale.set(1.0, 1.0, 0.22);
+  return tail;
+}
+
 function makeWingPivot(side, shoulderX, shoulderY, shoulderZ, span, chord, wingMat, tipMat = wingMat) {
   const pivot = new THREE.Group();
   pivot.position.set(side * shoulderX, shoulderY, shoulderZ);
 
-  const innerSpan = span * 0.52;
-  const outerSpan = span * 0.48;
+  const innerSpan = span * 0.56;
+  const outerSpan = span * 0.44;
 
-  // Rounded leading-edge wing covert
-  const covert = new THREE.Mesh(new THREE.CapsuleGeometry(chord * 0.16, innerSpan * 0.85, 6, 10), wingMat);
-  covert.rotation.z = Math.PI / 2;
-  covert.scale.set(0.32, 1.0, 1.45);
-  covert.position.set(side * innerSpan * 0.46, 0.008, chord * 0.12);
-  covert.castShadow = true;
-  pivot.add(covert);
-
-  // Secondary flight feathers
-  const inner = new THREE.Mesh(new THREE.BoxGeometry(innerSpan, 0.026, chord * 0.78), wingMat);
-  inner.position.set(side * innerSpan * 0.48, 0, -chord * 0.14);
+  // Smooth sculpted inner airfoil (no blocky rectangles)
+  const inner = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), wingMat);
+  inner.scale.set(innerSpan, 0.055, chord * 0.92);
+  inner.position.set(side * innerSpan * 0.46, 0.005, -chord * 0.08);
   inner.castShadow = true;
   pivot.add(inner);
 
-  // Tapered primary feather fan (3 overlapping feathers)
+  // Swept sculpted outer wing blade
+  const outer = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), tipMat);
+  outer.scale.set(outerSpan, 0.036, chord * 0.62);
+  outer.position.set(side * (innerSpan * 0.88 + outerSpan * 0.42), -0.002, -chord * 0.18);
+  outer.rotation.y = -side * 0.22;
+  outer.castShadow = true;
+  pivot.add(outer);
+
+  // Tapered primary flight feather tips
   for (let f = 0; f < 3; f++) {
-    const fLen = outerSpan * (1.0 - f * 0.16);
-    const feather = new THREE.Mesh(new THREE.BoxGeometry(fLen, 0.018, chord * (0.28 - f * 0.04)), tipMat);
+    const fLen = outerSpan * (0.48 - f * 0.08);
+    const feather = new THREE.Mesh(new THREE.ConeGeometry(chord * 0.085, fLen, 6), tipMat);
+    feather.rotation.z = -side * Math.PI * 0.5;
+    feather.rotation.y = -side * (0.18 + f * 0.14);
+    feather.scale.set(0.35, 1.0, 1.0);
     feather.position.set(
-      side * (innerSpan * 0.88 + fLen * 0.46),
-      -f * 0.003,
-      -chord * (0.04 + f * 0.16)
+      side * (innerSpan + outerSpan * (0.72 - f * 0.1)),
+      -0.004,
+      -chord * (0.12 + f * 0.13)
     );
-    feather.rotation.y = -side * (0.14 + f * 0.14);
-    feather.castShadow = true;
     pivot.add(feather);
   }
 
@@ -598,25 +622,30 @@ function buildHeron(bodyHex = 0x7c8e9e, tipHex = 0x3a4552, headHex = 0xf2efe8) {
   bodyTiltGroup.position.set(0, 0.76, 0);
   g.add(bodyTiltGroup);
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), slate);
-  body.scale.set(0.8, 0.85, 1.48);
+  const body = new THREE.Mesh(makeBirdBodyGeo(0.2, 0.62), slate);
   body.castShadow = true;
   bodyTiltGroup.add(body);
 
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 0.26), wingTip);
-  tail.position.set(0, -0.02, -0.36);
+  const tail = makeTailFan(0.22, 0.28, wingTip);
+  tail.position.set(0, -0.02, -0.38);
   bodyTiltGroup.add(tail);
 
-  // Broad Articulated Crane/Heron Wings
-  const leftWing = makeWingPivot(-1, 0.14, 0.08, 0.02, 0.92, 0.34, slate, wingTip);
-  const rightWing = makeWingPivot(1, 0.14, 0.08, 0.02, 0.92, 0.34, slate, wingTip);
+  // Broad Articulated Crane/Heron Wings (tucked neatly along flanks initially)
+  const leftWing = makeWingPivot(-1, 0.13, 0.07, 0.04, 0.88, 0.3, slate, wingTip);
+  const rightWing = makeWingPivot(1, 0.13, 0.07, 0.04, 0.88, 0.3, slate, wingTip);
+  leftWing.rotation.set(0, -1.28, 0.22);
+  rightWing.rotation.set(0, 1.28, -0.22);
   bodyTiltGroup.add(leftWing, rightWing);
 
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.1, 0.24);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.065, 0.54, 10), slate);
-  neck.position.set(0, 0.24, 0.02);
-  neck.rotation.x = 0.12;
+  const neckCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, 0.18, 0.06),
+    new THREE.Vector3(0, 0.36, -0.01),
+    new THREE.Vector3(0, 0.5, 0.06),
+  ]);
+  const neck = new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 12, 0.044, 10, false), slate);
   headGroup.add(neck);
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), white);
@@ -965,32 +994,40 @@ function buildLongWader({
   bodyTiltGroup.position.set(0, legHeight, 0);
   g.add(bodyTiltGroup);
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), bodyMat);
-  body.scale.set(0.82, 0.82, 1.48);
+  const body = new THREE.Mesh(makeBirdBodyGeo(0.19, 0.58), bodyMat);
   body.castShadow = true;
   bodyTiltGroup.add(body);
 
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.25), tipMat);
-  tail.position.set(0, -0.02, -0.34);
+  const tail = makeTailFan(0.2, 0.26, tipMat);
+  tail.position.set(0, -0.02, -0.36);
   bodyTiltGroup.add(tail);
 
-  const leftWing = makeWingPivot(-1, 0.14, 0.07, 0.02, 0.96, 0.34, bodyMat, tipMat);
-  const rightWing = makeWingPivot(1, 0.14, 0.07, 0.02, 0.96, 0.34, bodyMat, tipMat);
+  const leftWing = makeWingPivot(-1, 0.13, 0.06, 0.04, 0.9, 0.3, bodyMat, tipMat);
+  const rightWing = makeWingPivot(1, 0.13, 0.06, 0.04, 0.9, 0.3, bodyMat, tipMat);
+  leftWing.rotation.set(0, -1.28, 0.22);
+  rightWing.rotation.set(0, 1.28, -0.22);
   bodyTiltGroup.add(leftWing, rightWing);
 
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.1, 0.23);
 
-  // Articulated 2-segment S-curve neck
-  const lowerNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.06, neckHeight * 0.56, 10), bodyMat);
-  lowerNeck.position.set(0, neckHeight * 0.24, 0.05);
-  lowerNeck.rotation.x = billStyle === 'hooked' ? 0.28 : 0.18;
-  headGroup.add(lowerNeck);
-
-  const upperNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, neckHeight * 0.52, 10), bodyMat);
-  upperNeck.position.set(0, neckHeight * 0.68, billStyle === 'hooked' ? 0.11 : 0.07);
-  upperNeck.rotation.x = billStyle === 'hooked' ? -0.14 : -0.05;
-  headGroup.add(upperNeck);
+  // Smooth organic S-curve TubeGeometry neck
+  const neckCurve =
+    billStyle === 'hooked'
+      ? new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0, neckHeight * 0.32, 0.09),
+          new THREE.Vector3(0, neckHeight * 0.68, -0.02),
+          new THREE.Vector3(0, neckHeight * 0.92, 0.08),
+        ])
+      : new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0, neckHeight * 0.35, 0.06),
+          new THREE.Vector3(0, neckHeight * 0.7, 0.02),
+          new THREE.Vector3(0, neckHeight * 0.92, 0.08),
+        ]);
+  const neckTube = new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 14, 0.036, 10, false), bodyMat);
+  headGroup.add(neckTube);
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), bodyMat);
   head.scale.set(0.85, 0.85, 1.25);
@@ -1346,6 +1383,10 @@ export function createWildlife(scene, world) {
     );
     const startYaw = Math.random() * Math.PI * 2;
     if (!extra.stationary) built.group.rotation.y = startYaw;
+    if (!extra.soaring && built.leftWing && built.rightWing) {
+      built.leftWing.rotation.set(0, -1.28, 0.22);
+      built.rightWing.rotation.set(0, 1.28, -0.22);
+    }
     wildlifeRoot.add(built.group);
 
     animals.push({
@@ -1414,10 +1455,10 @@ export function createWildlife(scene, world) {
     // KHOR AL DAHARIZ (SALALAH, OMAN) — REALISTIC SPACED WILDLIFE
     // ==========================================================
     const usedWaderSpots = [];
-    const pickSpacedWader = (minX = -52, maxX = 52, minSep = 16) => {
+    const pickSpacedWader = (minX = -42, maxX = 32, minSep = 14) => {
       const inRange = wadingPool.filter((w) => w.x >= minX && w.x <= maxX);
       const pool = inRange.length > 0 ? inRange : wadingPool;
-      for (let attempt = 0; attempt < 40; attempt++) {
+      for (let attempt = 0; attempt < 50; attempt++) {
         const cand = pool[Math.floor(Math.random() * pool.length)];
         const tooClose = usedWaderSpots.some((u) => Math.hypot(u.x - cand.x, u.z - cand.z) < minSep);
         if (!tooClose) {
@@ -1425,9 +1466,22 @@ export function createWildlife(scene, world) {
           return cand;
         }
       }
-      const fallback = pool[Math.floor(Math.random() * pool.length)];
-      usedWaderSpots.push(fallback);
-      return fallback;
+      // Deterministic max-min-distance scan across entire wadingPool so birds NEVER stack!
+      let bestCand = wadingPool[0];
+      let bestMinDist = -1;
+      for (const cand of wadingPool) {
+        let minD = Infinity;
+        for (const u of usedWaderSpots) {
+          const d = Math.hypot(u.x - cand.x, u.z - cand.z);
+          if (d < minD) minD = d;
+        }
+        if (minD > bestMinDist) {
+          bestMinDist = minD;
+          bestCand = cand;
+        }
+      }
+      usedWaderSpots.push(bestCand);
+      return bestCand;
     };
 
     // 1. Small trio of Greater Flamingos filtering in the central khawr shoals ("Flamingo salalah")
@@ -1834,8 +1888,10 @@ export function createWildlife(scene, world) {
         a.headGroup.position.set(0, 0.1, 0.24);
       }
       if (a.leftWing && a.rightWing) {
-        a.leftWing.rotation.z = THREE.MathUtils.lerp(a.leftWing.rotation.z, 1.25, Math.min(1, dt * 8));
-        a.rightWing.rotation.z = THREE.MathUtils.lerp(a.rightWing.rotation.z, -1.25, Math.min(1, dt * 8));
+        a.leftWing.rotation.y = THREE.MathUtils.lerp(a.leftWing.rotation.y, -1.28, Math.min(1, dt * 8));
+        a.rightWing.rotation.y = THREE.MathUtils.lerp(a.rightWing.rotation.y, 1.28, Math.min(1, dt * 8));
+        a.leftWing.rotation.z = THREE.MathUtils.lerp(a.leftWing.rotation.z, 0.22, Math.min(1, dt * 8));
+        a.rightWing.rotation.z = THREE.MathUtils.lerp(a.rightWing.rotation.z, -0.22, Math.min(1, dt * 8));
       }
 
       a.hopTimer -= dt;
@@ -1891,6 +1947,8 @@ export function createWildlife(scene, world) {
           const flapSpeed = isLargeBird ? 7.4 : 18.5;
           const flapAmp = isLargeBird ? 0.58 : 0.72;
           const flap = Math.sin(elapsed * flapSpeed + a.phase) * flapAmp;
+          a.leftWing.rotation.y = THREE.MathUtils.lerp(a.leftWing.rotation.y, 0, Math.min(1, dt * 10));
+          a.rightWing.rotation.y = THREE.MathUtils.lerp(a.rightWing.rotation.y, 0, Math.min(1, dt * 10));
           a.leftWing.rotation.z = flap;
           a.rightWing.rotation.z = -flap;
         }
@@ -1957,6 +2015,8 @@ export function createWildlife(scene, world) {
           if (a.leftWing && a.rightWing) {
             const flapSpeed = isLargeBird ? 6.5 : 15.0;
             const flap = Math.sin(elapsed * flapSpeed + a.phase) * 0.42;
+            a.leftWing.rotation.y = THREE.MathUtils.lerp(a.leftWing.rotation.y, 0, Math.min(1, dt * 8));
+            a.rightWing.rotation.y = THREE.MathUtils.lerp(a.rightWing.rotation.y, 0, Math.min(1, dt * 8));
             a.leftWing.rotation.z = flap;
             a.rightWing.rotation.z = -flap;
           }
@@ -1985,6 +2045,8 @@ export function createWildlife(scene, world) {
           const cycle = (elapsed * 0.45 + a.phase) % 1;
           const flapSpeed = isLargeBird ? 6.8 : 16.0;
           const flap = cycle < 0.55 ? Math.sin(elapsed * flapSpeed + a.phase) * 0.48 : 0.08;
+          a.leftWing.rotation.y = 0;
+          a.rightWing.rotation.y = 0;
           a.leftWing.rotation.z = flap;
           a.rightWing.rotation.z = -flap;
         }
@@ -2185,8 +2247,10 @@ export function createWildlife(scene, world) {
         a.group.rotation.z = THREE.MathUtils.lerp(a.group.rotation.z, 0, Math.min(1, dt * 8));
 
         if (a.leftWing && a.rightWing && (a.shorebird || a.speciesId === 'gull')) {
-          a.leftWing.rotation.z = THREE.MathUtils.lerp(a.leftWing.rotation.z, 1.25, Math.min(1, dt * 8));
-          a.rightWing.rotation.z = THREE.MathUtils.lerp(a.rightWing.rotation.z, -1.25, Math.min(1, dt * 8));
+          a.leftWing.rotation.y = THREE.MathUtils.lerp(a.leftWing.rotation.y, -1.28, Math.min(1, dt * 8));
+          a.rightWing.rotation.y = THREE.MathUtils.lerp(a.rightWing.rotation.y, 1.28, Math.min(1, dt * 8));
+          a.leftWing.rotation.z = THREE.MathUtils.lerp(a.leftWing.rotation.z, 0.22, Math.min(1, dt * 8));
+          a.rightWing.rotation.z = THREE.MathUtils.lerp(a.rightWing.rotation.z, -0.22, Math.min(1, dt * 8));
         }
 
         if (a.speciesId === 'deer' || a.speciesId === 'moose') {

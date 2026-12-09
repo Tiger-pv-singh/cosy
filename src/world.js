@@ -693,8 +693,8 @@ export function createWorld(scene, biomeId = 'valley') {
       const rz = -74 + rand() * 98;
       const lf = getDaharizLagoonFactor(rx, rz);
       const ry = getTerrainHeight(rx, rz);
-      const isWestWall = rx < -36 && rx > -48;
-      const isMarshRim = lf >= 0.88 && lf < 1.18 && ry > WATER_LEVEL - 0.35 && ry < 0.45;
+      const isWestWall = rx < -39 && rx > -48;
+      const isMarshRim = lf >= 0.96 && lf < 1.2 && ry > WATER_LEVEL - 0.25 && ry < 0.45;
       if (!isWestWall && !isMarshRim) continue;
       rDummy.position.set(rx, ry, rz);
       rDummy.rotation.set((rand() - 0.5) * 0.22, rand() * Math.PI * 2, (rand() - 0.5) * 0.22);
@@ -747,12 +747,13 @@ export function createWorld(scene, biomeId = 'valley') {
       colliders.push({ x: rx, z: rz, r: s * 0.85 });
     }
 
-    // 7. Collect shallow wading spots across the lagoon shoals & flat sandbar spots for shorebirds/gulls
-    for (let i = 0; i < 900; i++) {
-      const wx = -42 + rand() * 72;
-      const wz = -64 + rand() * 82;
+    // 7. Collect shallow wading spots across open lagoon shoals (excluding island bushes & deep center)
+    for (let i = 0; i < 1400; i++) {
+      const wx = -41 + rand() * 70;
+      const wz = -62 + rand() * 78;
+      if (Math.hypot(wx - -18, wz - -14) < 6.5 || Math.hypot(wx - -25, wz - -42) < 6.5) continue;
       const wy = getTerrainHeight(wx, wz);
-      if (wy > WATER_LEVEL - 0.28 && wy < WATER_LEVEL + 0.06) {
+      if (wy > WATER_LEVEL - 0.36 && wy < WATER_LEVEL + 0.04) {
         wadingSpots.push(new THREE.Vector3(wx, wy, wz));
       }
     }
