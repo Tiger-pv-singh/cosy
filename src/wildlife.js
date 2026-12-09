@@ -1303,72 +1303,84 @@ export function createWildlife(scene, world) {
 
   if (isDahariz) {
     // ==========================================================
-    // KHOR AL DAHARIZ (SALALAH, OMAN) — REALISTIC COASTAL WILDLIFE
+    // KHOR AL DAHARIZ (SALALAH, OMAN) — REALISTIC SPACED WILDLIFE
     // ==========================================================
-    const pickWaderSpawn = (offsetIdx) =>
-      wadingPool[offsetIdx % wadingPool.length] || new THREE.Vector3(-6, WATER_LEVEL - 0.2, -3);
+    const usedWaderSpots = [];
+    const pickSpacedWader = (minX = -52, maxX = 52, minSep = 16) => {
+      const inRange = wadingPool.filter((w) => w.x >= minX && w.x <= maxX);
+      const pool = inRange.length > 0 ? inRange : wadingPool;
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const cand = pool[Math.floor(Math.random() * pool.length)];
+        const tooClose = usedWaderSpots.some((u) => Math.hypot(u.x - cand.x, u.z - cand.z) < minSep);
+        if (!tooClose) {
+          usedWaderSpots.push(cand);
+          return cand;
+        }
+      }
+      const fallback = pool[Math.floor(Math.random() * pool.length)];
+      usedWaderSpots.push(fallback);
+      return fallback;
+    };
 
-    // 1. Flocks of Greater Flamingos filtering the central khawr shallows
-    for (let i = 0; i < 6; i++) {
-      const wp = pickWaderSpawn(i * 7 + 3);
-      spawnAnimal('flamingo', wp.x, wp.z, {
-        fixedPos: new THREE.Vector3(wp.x, WATER_LEVEL - 0.24, wp.z),
+    // 1. Small trio of Greater Flamingos filtering in the eastern lagoon bend
+    const flamAnchor = pickSpacedWader(8, 38, 18);
+    for (let i = 0; i < 3; i++) {
+      const fx = flamAnchor.x + (i - 1) * 2.6;
+      const fz = flamAnchor.z + ((i % 2) - 0.5) * 1.8;
+      spawnAnimal('flamingo', fx, fz, {
+        fixedPos: new THREE.Vector3(fx, WATER_LEVEL - 0.24, fz),
         wader: true,
-        speed: 0.72,
-        spookRadius: 10.0,
+        speed: 0.7,
+        spookRadius: 10.5,
         defaultBehavior: 'Filtering Shallow Khawr',
       });
     }
 
-    // 2. Eurasian Spoonbills sweeping their bills side to side
-    for (let i = 0; i < 4; i++) {
-      const wp = pickWaderSpawn(i * 11 + 19);
-      spawnAnimal('spoonbill', wp.x, wp.z, {
-        fixedPos: new THREE.Vector3(wp.x, WATER_LEVEL - 0.22, wp.z),
-        wader: true,
-        speed: 0.78,
-        spookRadius: 9.0,
-        defaultBehavior: 'Sweeping Bill in Mudflats',
-      });
-    }
+    // 2. Solitary Eurasian Spoonbill in western reed shallows
+    const spoonPos = pickSpacedWader(-48, -24, 18);
+    spawnAnimal('spoonbill', spoonPos.x, spoonPos.z, {
+      fixedPos: new THREE.Vector3(spoonPos.x, WATER_LEVEL - 0.22, spoonPos.z),
+      wader: true,
+      speed: 0.75,
+      spookRadius: 9.0,
+      defaultBehavior: 'Sweeping Bill in Mudflats',
+    });
 
-    // 3. Glossy Ibises probing mudflats and mangrove margins
-    for (let i = 0; i < 4; i++) {
-      const wp = pickWaderSpawn(i * 13 + 31);
-      spawnAnimal('ibis', wp.x, wp.z, {
-        fixedPos: new THREE.Vector3(wp.x, WATER_LEVEL - 0.16, wp.z),
+    // 3. Pair of Glossy Ibises probing mudflats in central-south reeds
+    const ibisAnchor = pickSpacedWader(-14, 12, 18);
+    for (let i = 0; i < 2; i++) {
+      const ix = ibisAnchor.x + i * 2.4;
+      const iz = ibisAnchor.z + i * 1.1;
+      spawnAnimal('ibis', ix, iz, {
+        fixedPos: new THREE.Vector3(ix, WATER_LEVEL - 0.16, iz),
         wader: true,
-        speed: 0.9,
+        speed: 0.88,
         spookRadius: 7.5,
         defaultBehavior: 'Probing Mudflats',
       });
     }
 
-    // 4. Great White Egrets & Grey Herons
-    for (let i = 0; i < 4; i++) {
-      const wp = pickWaderSpawn(i * 9 + 41);
-      spawnAnimal('egret', wp.x, wp.z, {
-        fixedPos: new THREE.Vector3(wp.x, WATER_LEVEL - 0.22, wp.z),
-        wader: true,
-        speed: 0.68,
-        spookRadius: 8.5,
-        defaultBehavior: 'Stalking Lagoon Shallows',
-      });
-    }
-    for (let i = 0; i < 3; i++) {
-      const wp = pickWaderSpawn(i * 17 + 53);
-      spawnAnimal('greyheron', wp.x, wp.z, {
-        fixedPos: new THREE.Vector3(wp.x, WATER_LEVEL - 0.24, wp.z),
-        wader: true,
-        speed: 0.62,
-        spookRadius: 8.5,
-        defaultBehavior: 'Standing Poised in Reeds',
-      });
-    }
+    // 4. Solitary Great White Egret & Grey Heron spaced along opposite banks
+    const egretPos = pickSpacedWader(-36, 0, 18);
+    spawnAnimal('egret', egretPos.x, egretPos.z, {
+      fixedPos: new THREE.Vector3(egretPos.x, WATER_LEVEL - 0.22, egretPos.z),
+      wader: true,
+      speed: 0.68,
+      spookRadius: 8.5,
+      defaultBehavior: 'Stalking Lagoon Shallows',
+    });
+    const heronPos = pickSpacedWader(20, 50, 18);
+    spawnAnimal('greyheron', heronPos.x, heronPos.z, {
+      fixedPos: new THREE.Vector3(heronPos.x, WATER_LEVEL - 0.24, heronPos.z),
+      wader: true,
+      speed: 0.62,
+      spookRadius: 8.5,
+      defaultBehavior: 'Standing Poised in Reeds',
+    });
 
-    // 5. Kentish Plovers darting along Dahariz Beach & surf line
-    for (let i = 0; i < 5; i++) {
-      const sp = shorePool[(i * 9) % shorePool.length];
+    // 5. Pair of Kentish Plovers scurrying far down on Dahariz Beach surf
+    for (let i = 0; i < 2; i++) {
+      const sp = shorePool[(i * 27) % shorePool.length];
       spawnAnimal('plover', sp.x, sp.z, {
         fixedPos: sp.clone(),
         shorebird: true,
@@ -1378,71 +1390,42 @@ export function createWildlife(scene, world) {
       });
     }
 
-    // 6. Slender-billed Gulls floating on khawr + soaring above surf
-    for (let i = 0; i < 4; i++) {
-      const gx = -20 + i * 13;
-      const gz = -4 + (i % 2) * 5;
-      spawnAnimal('gull', gx, gz, {
-        fixedPos: new THREE.Vector3(gx, WATER_LEVEL - 0.03, gz),
-        speed: 1.05,
-        spookRadius: 7.5,
-        defaultBehavior: 'Floating on Lagoon',
-      });
-    }
-    spawnAnimal('gull', 10, 32, {
-      fixedPos: new THREE.Vector3(10, 14, 32),
+    // 6. Two Slender-billed Gulls (one drifting in khawr, one gliding over Arabian Sea)
+    spawnAnimal('gull', 4, -2, {
+      fixedPos: new THREE.Vector3(4, WATER_LEVEL - 0.03, -2),
+      speed: 1.0,
+      spookRadius: 7.5,
+      defaultBehavior: 'Floating on Lagoon',
+    });
+    spawnAnimal('gull', 14, 34, {
+      fixedPos: new THREE.Vector3(14, 15, 34),
       soaring: true,
-      soarCenter: new THREE.Vector3(6, 14, 32),
-      soarRadius: 24,
+      soarCenter: new THREE.Vector3(10, 15, 34),
+      soarRadius: 26,
       defaultBehavior: 'Gliding Over Dahariz Surf',
     });
 
-    // 7. Caspian Terns (soaring + perched on coastal boulders)
-    spawnAnimal('tern', -12, 24, {
-      fixedPos: new THREE.Vector3(-12, 16, 24),
+    // 7. Caspian Tern soaring along the coast
+    spawnAnimal('tern', -16, 26, {
+      fixedPos: new THREE.Vector3(-16, 17, 26),
       soaring: true,
-      soarCenter: new THREE.Vector3(-10, 16, 24),
-      soarRadius: 28,
+      soarCenter: new THREE.Vector3(-12, 17, 26),
+      soarRadius: 30,
       defaultBehavior: 'Scanning Lagoon for Mullet',
     });
-    const daharizRocks = world.perches.filter((p) => p.type === 'rock');
-    if (daharizRocks.length > 0) {
-      const p = daharizRocks[0];
-      spawnAnimal('tern', p.pos.x, p.pos.z, {
-        fixedPos: p.pos.clone(),
-        stationary: true,
-        perchedBird: true,
-        perchTypes: ['rock', 'mangrove'],
-        spookRadius: 6.5,
-        defaultBehavior: 'Resting on Coastal Stone',
-      });
-    }
 
-    // 8. Osprey perched on palm crown + Osprey soaring high over the khawr
-    const palmPerches = world.perches.filter((p) => p.type === 'palm' || p.type === 'mangrove');
-    if (palmPerches.length > 0) {
-      const pp = palmPerches[0];
-      spawnAnimal('osprey', pp.pos.x, pp.pos.z, {
-        fixedPos: pp.pos.clone(),
-        stationary: true,
-        perchedBird: true,
-        perchTypes: ['palm', 'mangrove'],
-        spookRadius: 8.0,
-        defaultBehavior: 'Scanning Khawr from Palm',
-      });
-    }
+    // 8. Osprey soaring high over the khawr
     spawnAnimal('osprey', 0, -2, {
-      fixedPos: new THREE.Vector3(0, 23, -2),
+      fixedPos: new THREE.Vector3(0, 24, -2),
       soaring: true,
-      soarCenter: new THREE.Vector3(0, 23, -2),
-      soarRadius: 34,
+      soarCenter: new THREE.Vector3(0, 24, -2),
+      soarRadius: 36,
       defaultBehavior: 'Circling High Above Lagoon',
     });
 
-    // 9. Arabian Red Foxes roaming the palm groves & sandy dunes
-    spawnAnimal('arabianfox', -38, -28, { speed: 2.45, spookRadius: 10.5, defaultBehavior: 'Prowling Coastal Palms' });
-    spawnAnimal('arabianfox', 36, 18, { speed: 2.45, spookRadius: 10.5, defaultBehavior: 'Trotting Along Dunes' });
-    spawnAnimal('arabianfox', 18, -36, { speed: 2.45, spookRadius: 10.5, defaultBehavior: 'Sniffing Desert Scrub' });
+    // 9. Two Arabian Red Foxes roaming the palm groves & northern dunes
+    spawnAnimal('arabianfox', -42, -28, { speed: 2.45, spookRadius: 10.5, defaultBehavior: 'Prowling Coastal Palms' });
+    spawnAnimal('arabianfox', 40, 18, { speed: 2.45, spookRadius: 10.5, defaultBehavior: 'Trotting Along Dunes' });
   } else {
     // ==========================================================
     // PINEWOOD VALLEY — FULL ROAMING ECOSYSTEM (20 SPECIES)
@@ -1641,14 +1624,14 @@ export function createWildlife(scene, world) {
 
   function pickWaterTarget(currentPos) {
     if (isDahariz) {
-      for (let i = 0; i < 14; i++) {
-        const nx = -36 + Math.random() * 72;
-        const nz = -14 + Math.random() * 20;
+      for (let i = 0; i < 16; i++) {
+        const nx = -50 + Math.random() * 100;
+        const nz = -16 + Math.random() * 24;
         if (getTerrainHeight(nx, nz) < WATER_LEVEL - 0.12) {
           return new THREE.Vector3(nx, WATER_LEVEL - 0.03, nz);
         }
       }
-      return new THREE.Vector3(-4 + (Math.random() - 0.5) * 20, WATER_LEVEL - 0.03, -3 + (Math.random() - 0.5) * 8);
+      return new THREE.Vector3(-4 + (Math.random() - 0.5) * 32, WATER_LEVEL - 0.03, -4 + (Math.random() - 0.5) * 8);
     }
     const a = Math.random() * Math.PI * 2;
     const r = 1.8 + Math.random() * (POND_RADIUS - 4.0);
