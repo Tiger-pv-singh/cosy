@@ -27,7 +27,7 @@ export const BIOMES = [
     name: 'Khor Al Dahariz',
     subtitle: 'Salalah Coastal Lagoon, Mangroves & Arabian Sea',
     location: 'Salalah, Dhofar, Oman',
-    speciesCount: 10,
+    speciesCount: 15,
     description:
       'Protected coastal khawr in Salalah where freshwater wadis meet the Arabian Sea—framed by mangroves, swaying coconut palms, a sandy beach bar, and flocks of flamingos and migratory shorebirds.',
     spawnPos: new THREE.Vector3(-21, 0.78 + 1.72, -16.5),
@@ -59,15 +59,13 @@ export const VALLEY_ROAD_POINTS = [
   new THREE.Vector2(-34, -42),
 ];
 
-// Coastal road & Dahariz Beach Corniche wrapping north bank -> east -> beachfront promenade
+// Coastal road & Dahariz Beach Corniche with bridge crossing the khawr at x = 36
 export const DAHARIZ_ROAD_POINTS = [
   new THREE.Vector2(-56, -34),
   new THREE.Vector2(-22, -34),
   new THREE.Vector2(14, -32),
-  new THREE.Vector2(48, -24),
-  new THREE.Vector2(58, -2),
-  new THREE.Vector2(54, 20),
-  new THREE.Vector2(36, 27), // Paved Dahariz Beach road between lagoon & Arabian Sea
+  new THREE.Vector2(36, -26),
+  new THREE.Vector2(36, 27), // Crosses Concrete Khawr Bridge directly onto Dahariz Beach Road
   new THREE.Vector2(0, 28),
   new THREE.Vector2(-38, 27),
   new THREE.Vector2(-62, 24),
@@ -302,6 +300,10 @@ export function getWalkableHeight(x, z) {
     if (x >= -24.4 && x <= -17.6 && z >= -26.0 && z <= -14.0) {
       return Math.max(ground, 0.78);
     }
+    // Concrete Khawr Road Bridge at x: 32.4..39.6, z: -18..16
+    if (x >= 32.4 && x <= 39.6 && z >= -18.0 && z <= 16.0) {
+      return Math.max(ground, 1.35);
+    }
     return ground;
   }
 
@@ -324,6 +326,7 @@ export function getWalkableHeight(x, z) {
 export function isDeepWater(x, z) {
   if (activeBiomeId === 'dahariz') {
     if (x >= -24.5 && x <= -17.5 && z >= -26.0 && z <= -14.0) return false;
+    if (x >= 32.4 && x <= 39.6 && z >= -18.0 && z <= 16.0) return false;
     return getTerrainHeight(x, z) < WATER_LEVEL - 0.16;
   }
   if (x >= -17.2 && x <= -10.8 && z >= 11.2 && z <= 20.8) return false;
@@ -772,6 +775,99 @@ export function createWorld(scene, biomeId = 'valley') {
       addCoconutPalm(px, pz, 0.85 + rand() * 0.4);
     }
 
+    // 3b. Concrete Khawr Road Bridge (x = 36, spanning z = -18..16) linking inland road to Dahariz Beach
+    const concreteMat = new THREE.MeshStandardMaterial({ color: 0xe8e2d5, roughness: 0.85 });
+    const asphaltDeckMat = new THREE.MeshStandardMaterial({ color: 0x45494e, roughness: 0.92 });
+    const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.36, 34.4), asphaltDeckMat);
+    bridgeDeck.position.set(36, 1.18, -1.0);
+    bridgeDeck.castShadow = true;
+    bridgeDeck.receiveShadow = true;
+    worldRoot.add(bridgeDeck);
+
+    for (const bx of [32.6, 39.4]) {
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.72, 34.4), concreteMat);
+      parapet.position.set(bx, 1.72, -1.0);
+      parapet.castShadow = true;
+      worldRoot.add(parapet);
+      wallBoxes.push({ minX: bx - 0.2, maxX: bx + 0.2, minZ: -18.2, maxZ: 16.2 });
+      perches.push({ pos: new THREE.Vector3(bx, 2.09, -8), type: 'fence' });
+      perches.push({ pos: new THREE.Vector3(bx, 2.09, 4), type: 'fence' });
+    }
+    for (const pz of [-13, -4, 5, 13]) {
+      for (const px of [33.5, 38.5]) {
+        const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 2.6, 10), concreteMat);
+        pier.position.set(px, -0.1, pz);
+        worldRoot.add(pier);
+      }
+    }
+
+    // 3c. Salalah Enclosed Coconut & Banana Farm Plot (NW bank) + Roadside Coconut-Water Stall
+    const farmWallMat = new THREE.MeshStandardMaterial({ color: 0xd9ceb8, roughness: 0.92 });
+    const bananaMat = new THREE.MeshStandardMaterial({ color: 0x4e8a33, roughness: 0.74, side: THREE.DoubleSide });
+    const addFarmWall = (x, z, w, d) => {
+      const fy = getTerrainHeight(x, z);
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 1.05, d), farmWallMat);
+      wall.position.set(x, fy + 0.45, z);
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      worldRoot.add(wall);
+      wallBoxes.push({ minX: x - w * 0.5, maxX: x + w * 0.5, minZ: z - d * 0.5, maxZ: z + d * 0.5 });
+      perches.push({ pos: new THREE.Vector3(x, fy + 0.98, z), type: 'fence' });
+    };
+    addFarmWall(-50, -39, 24, 0.35);
+    addFarmWall(-62, -46, 0.35, 14);
+    addFarmWall(-38, -46, 0.35, 14);
+    for (let bx = -58; bx <= -42; bx += 5) {
+      for (let bz = -50; bz <= -42; bz += 4.5) {
+        const by = getTerrainHeight(bx, bz);
+        const bg = new THREE.Group();
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.4, 7), bananaMat);
+        stem.position.y = 0.7;
+        bg.add(stem);
+        for (let l = 0; l < 6; l++) {
+          const la = (l / 6) * Math.PI * 2;
+          const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 1.4), bananaMat);
+          leaf.position.set(Math.sin(la) * 0.65, 1.38, Math.cos(la) * 0.65);
+          leaf.rotation.y = la;
+          leaf.rotation.x = 0.38;
+          bg.add(leaf);
+        }
+        bg.position.set(bx, by, bz);
+        worldRoot.add(bg);
+        colliders.push({ x: bx, z: bz, r: 0.45 });
+      }
+    }
+
+    // Roadside Salalah Fresh Coconut & Fruit Stall near Dahariz Beach Road
+    const syStall = getTerrainHeight(-28, 24.4);
+    const stall = new THREE.Group();
+    const stallCounter = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.95, 1.3), deckMat);
+    stallCounter.position.y = 0.48;
+    stall.add(stallCounter);
+    for (const sx of [-1.45, 1.45]) {
+      for (const sz of [-0.55, 0.55]) {
+        const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 6), darkWoodMat);
+        sp.position.set(sx, 1.15, sz);
+        stall.add(sp);
+      }
+    }
+    const awning = new THREE.Mesh(
+      new THREE.BoxGeometry(3.6, 0.12, 1.9),
+      new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.85 })
+    );
+    awning.position.set(0, 2.32, 0.1);
+    awning.rotation.x = 0.18;
+    stall.add(awning);
+    const greenNutMat = new THREE.MeshStandardMaterial({ color: 0x6ba341, roughness: 0.65 });
+    for (let c = 0; c < 6; c++) {
+      const nut = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), greenNutMat);
+      nut.position.set(-0.9 + c * 0.35, 1.06, 0.25);
+      stall.add(nut);
+    }
+    stall.position.set(-28, syStall, 24.4);
+    worldRoot.add(stall);
+    colliders.push({ x: -28, z: 24.4, r: 1.9 });
+
     // 4. Mangrove Patches (Avicennia marina) with layered organic foliage along shallow lagoon margins
     const mangroveLeafMat = new THREE.MeshStandardMaterial({ color: 0x457435, roughness: 0.85 });
     const rootMat = new THREE.MeshStandardMaterial({ color: 0x5c4732, roughness: 0.9 });
@@ -887,11 +983,12 @@ export function createWorld(scene, biomeId = 'valley') {
       if (s > 0.85) perches.push({ pos: new THREE.Vector3(rx, ry + s * 0.82, rz), type: 'rock' });
     }
 
-    // Collect shallow wading spots spread across the full 110m winding khawr (away from immediate pier spawn)
+    // Collect shallow wading spots spread across the full 110m winding khawr (away from immediate pier spawn & bridge)
     for (let i = 0; i < 650; i++) {
       const wx = -54 + rand() * 108;
       const wz = -22 + rand() * 34;
       if (Math.hypot(wx - -21, wz - -16.5) < 14) continue;
+      if (wx >= 31 && wx <= 41) continue;
       const wy = getTerrainHeight(wx, wz);
       if (wy > WATER_LEVEL - 0.25 && wy < WATER_LEVEL + 0.08) {
         wadingSpots.push(new THREE.Vector3(wx, wy, wz));

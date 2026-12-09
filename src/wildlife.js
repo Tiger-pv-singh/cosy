@@ -30,15 +30,20 @@ export const SPECIES_CATALOG = [
   { id: 'turtle', biome: 'valley', name: 'Painted Turtle', rarity: 'Uncommon', basePay: 30, description: 'Sunbather resting on the warm flat stones of Mirror Pond.' },
   { id: 'frog', biome: 'valley', name: 'Bullfrog', rarity: 'Common', basePay: 22, description: 'Emerald pond dweller perched atop floating lily pads.' },
 
-  // Khor Al Dahariz, Salalah, Oman (10 Species)
+  // Khor Al Dahariz, Salalah, Oman (15 Species)
   { id: 'flamingo', biome: 'dahariz', name: 'Greater Flamingo', rarity: 'Rare', basePay: 76, description: 'Iconic rose-pink wader filtering shrimp in the shallow Salalah lagoon.' },
   { id: 'spoonbill', biome: 'dahariz', name: 'Eurasian Spoonbill', rarity: 'Rare', basePay: 74, description: 'Snow-white khawr visitor sweeping its flat spoon-shaped bill side to side.' },
   { id: 'ibis', biome: 'dahariz', name: 'Glossy Ibis', rarity: 'Uncommon', basePay: 48, description: 'Bronze-plumaged wader probing tidal mudflats with a curved scimitar bill.' },
   { id: 'egret', biome: 'dahariz', name: 'Great White Egret', rarity: 'Uncommon', basePay: 44, description: 'Luminous white heron poised along the brackish mangroves of Khor Al Dahariz.' },
   { id: 'greyheron', biome: 'dahariz', name: 'Grey Heron', rarity: 'Common', basePay: 36, description: 'Tall coastal stalker watching mullet in the khawr channel and reed beds.' },
+  { id: 'reefheron', biome: 'dahariz', name: 'Western Reef Heron', rarity: 'Uncommon', basePay: 46, description: 'Dark slate-grey coastal heron with yellow feet hunting along khawr reeds.' },
+  { id: 'stilt', biome: 'dahariz', name: 'Black-winged Stilt', rarity: 'Uncommon', basePay: 42, description: 'Sleek black-and-white wader stepping gracefully on impossibly long pink legs.' },
+  { id: 'crabplover', biome: 'dahariz', name: 'Crab-plover', rarity: 'Rare', basePay: 78, description: 'Dhofar coastal specialty in crisp black-and-white with a heavy crab-crushing bill.' },
   { id: 'plover', biome: 'dahariz', name: 'Kentish Plover', rarity: 'Common', basePay: 24, description: 'Quick sand-colored shorebird darting along the surf edge of Dahariz Beach.' },
+  { id: 'shoveler', biome: 'dahariz', name: 'Northern Shoveler', rarity: 'Common', basePay: 28, description: 'Winter-visiting duck with emerald head and broad spatulate bill dabbling in the khawr.' },
   { id: 'gull', biome: 'dahariz', name: 'Slender-billed Gull', rarity: 'Common', basePay: 28, description: 'Graceful rose-breasted coastal gull gliding over the Arabian Sea lagoon.' },
   { id: 'tern', biome: 'dahariz', name: 'Caspian Tern', rarity: 'Uncommon', basePay: 46, description: 'Sleek black-capped seabird with a bright coral-red bill diving over surf.' },
+  { id: 'omanikingfisher', biome: 'dahariz', name: 'White-breasted Kingfisher', rarity: 'Uncommon', basePay: 48, description: 'Electric turquoise and chestnut kingfisher perched on bridge rails and farm walls.' },
   { id: 'osprey', biome: 'dahariz', name: 'Osprey', rarity: 'Rare', basePay: 86, description: 'Coastal fish-hawk with a dark bandit eye-stripe soaring above the khawr.' },
   { id: 'arabianfox', biome: 'dahariz', name: 'Arabian Red Fox', rarity: 'Uncommon', basePay: 54, description: 'Slender sandy-coated fox with oversized ears prowling the coastal palm dunes.' },
 ];
@@ -1133,10 +1138,35 @@ export function createWildlife(scene, world) {
     else if (speciesId === 'raccoon') built = buildRaccoon();
     else if (speciesId === 'squirrel') built = buildSquirrel();
     else if (speciesId === 'rabbit') built = buildRabbit();
-    else if (speciesId === 'duck') built = buildDuck();
+    else if (speciesId === 'duck' || speciesId === 'shoveler') built = buildDuck();
     else if (speciesId === 'swan') built = buildSwan();
     else if (speciesId === 'heron') built = buildHeron();
     else if (speciesId === 'greyheron') built = buildHeron(0x8896a3, 0x3f4752, 0xf2f0eb);
+    else if (speciesId === 'reefheron') built = buildHeron(0x3a434f, 0x222730, 0xdce2e8);
+    else if (speciesId === 'stilt') {
+      built = buildLongWader({
+        bodyHex: 0xf7f6f2,
+        wingTipHex: 0x1c1e22,
+        legHex: 0xf06586,
+        billHex: 0x1c1e22,
+        legHeight: 0.78,
+        neckHeight: 0.36,
+        scale: 0.72,
+        billStyle: 'pointed',
+      });
+    } else if (speciesId === 'crabplover') {
+      built = buildCoastalBird({
+        bodyHex: 0xfaf9f5,
+        backHex: 0x1e2126,
+        billHex: 0x1c1e22,
+        legHex: 0x708294,
+        span: 0.84,
+        scale: 1.0,
+        legHeight: 0.3,
+      });
+    } else if (speciesId === 'omanikingfisher') {
+      built = buildSongbird(0x1697b8, 0xf7f5ef, false);
+    }
     else if (speciesId === 'flamingo') {
       built = buildLongWader({
         bodyHex: 0xf48da6,
@@ -1223,7 +1253,11 @@ export function createWildlife(scene, world) {
     else if (speciesId === 'turtle') built = buildTurtle();
     else built = buildFrog();
 
-    const aquatic = speciesId === 'duck' || speciesId === 'swan' || (speciesId === 'gull' && !extra.soaring && !extra.perched);
+    const aquatic =
+      speciesId === 'duck' ||
+      speciesId === 'swan' ||
+      speciesId === 'shoveler' ||
+      (speciesId === 'gull' && !extra.soaring && !extra.perched);
     let spawnX = x;
     let spawnZ = z;
     if (!extra.fixedPos && !aquatic && !extra.soaring && !extra.wader && !extra.shorebird) {
@@ -1360,7 +1394,7 @@ export function createWildlife(scene, world) {
       });
     }
 
-    // 4. Solitary Great White Egret & Grey Heron spaced along opposite banks
+    // 4. Solitary Great White Egret, Grey Heron, Western Reef Heron & Black-winged Stilt
     const egretPos = pickSpacedWader(-36, 0, 18);
     spawnAnimal('egret', egretPos.x, egretPos.z, {
       fixedPos: new THREE.Vector3(egretPos.x, WATER_LEVEL - 0.22, egretPos.z),
@@ -1369,7 +1403,7 @@ export function createWildlife(scene, world) {
       spookRadius: 8.5,
       defaultBehavior: 'Stalking Lagoon Shallows',
     });
-    const heronPos = pickSpacedWader(20, 50, 18);
+    const heronPos = pickSpacedWader(16, 30, 16);
     spawnAnimal('greyheron', heronPos.x, heronPos.z, {
       fixedPos: new THREE.Vector3(heronPos.x, WATER_LEVEL - 0.24, heronPos.z),
       wader: true,
@@ -1377,8 +1411,24 @@ export function createWildlife(scene, world) {
       spookRadius: 8.5,
       defaultBehavior: 'Standing Poised in Reeds',
     });
+    const reefPos = pickSpacedWader(42, 54, 16);
+    spawnAnimal('reefheron', reefPos.x, reefPos.z, {
+      fixedPos: new THREE.Vector3(reefPos.x, WATER_LEVEL - 0.22, reefPos.z),
+      wader: true,
+      speed: 0.65,
+      spookRadius: 8.5,
+      defaultBehavior: 'Hunting Along East Reeds',
+    });
+    const stiltPos = pickSpacedWader(-52, -30, 14);
+    spawnAnimal('stilt', stiltPos.x, stiltPos.z, {
+      fixedPos: new THREE.Vector3(stiltPos.x, WATER_LEVEL - 0.18, stiltPos.z),
+      wader: true,
+      speed: 0.85,
+      spookRadius: 8.0,
+      defaultBehavior: 'Stepping Through Shallows',
+    });
 
-    // 5. Pair of Kentish Plovers scurrying far down on Dahariz Beach surf
+    // 5. Kentish Plovers & Crab-plovers spaced along Dahariz Beach & Sandbar
     for (let i = 0; i < 2; i++) {
       const sp = shorePool[(i * 27) % shorePool.length];
       spawnAnimal('plover', sp.x, sp.z, {
@@ -1389,10 +1439,24 @@ export function createWildlife(scene, world) {
         defaultBehavior: 'Scurrying Along Surf',
       });
     }
+    const cpSpot = shorePool[Math.floor(shorePool.length * 0.6)];
+    spawnAnimal('crabplover', cpSpot.x, cpSpot.z, {
+      fixedPos: cpSpot.clone(),
+      shorebird: true,
+      speed: 1.9,
+      spookRadius: 8.0,
+      defaultBehavior: 'Patrolling White Sandbar',
+    });
 
-    // 6. Two Slender-billed Gulls (one drifting in khawr, one gliding over Arabian Sea)
-    spawnAnimal('gull', 4, -2, {
-      fixedPos: new THREE.Vector3(4, WATER_LEVEL - 0.03, -2),
+    // 6. Northern Shoveler & Slender-billed Gulls on the khawr
+    spawnAnimal('shoveler', -8, -4, {
+      fixedPos: new THREE.Vector3(-8, WATER_LEVEL - 0.04, -4),
+      speed: 1.05,
+      spookRadius: 7.0,
+      defaultBehavior: 'Dabbling in Khawr Channel',
+    });
+    spawnAnimal('gull', 10, -2, {
+      fixedPos: new THREE.Vector3(10, WATER_LEVEL - 0.03, -2),
       speed: 1.0,
       spookRadius: 7.5,
       defaultBehavior: 'Floating on Lagoon',
@@ -1405,7 +1469,19 @@ export function createWildlife(scene, world) {
       defaultBehavior: 'Gliding Over Dahariz Surf',
     });
 
-    // 7. Caspian Tern soaring along the coast
+    // 7. White-breasted Kingfisher on Concrete Bridge / Farm Wall + Caspian Tern soaring
+    const fencePerchesD = world.perches.filter((p) => p.type === 'fence');
+    if (fencePerchesD.length > 0) {
+      const kp = fencePerchesD[0];
+      spawnAnimal('omanikingfisher', kp.pos.x, kp.pos.z, {
+        fixedPos: kp.pos.clone(),
+        stationary: true,
+        perchedBird: true,
+        perchTypes: ['fence', 'mangrove'],
+        spookRadius: 6.0,
+        defaultBehavior: 'Watching Khawr from Rail',
+      });
+    }
     spawnAnimal('tern', -16, 26, {
       fixedPos: new THREE.Vector3(-16, 17, 26),
       soaring: true,
@@ -1733,7 +1809,7 @@ export function createWildlife(scene, world) {
           a.bodyTiltGroup.rotation.x = THREE.MathUtils.lerp(a.bodyTiltGroup.rotation.x, 0.0, Math.min(1, dt * 5));
           // Positive X rotation trails downward-hanging legs cleanly backward (-Z) behind tail!
           a.legsPivot.rotation.x = THREE.MathUtils.lerp(a.legsPivot.rotation.x, 1.44, Math.min(1, dt * 5));
-          const flyNeckAngle = a.speciesId === 'heron' || a.speciesId === 'greyheron' ? 0.35 : 1.05;
+          const flyNeckAngle = a.speciesId === 'heron' || a.speciesId === 'greyheron' || a.speciesId === 'reefheron' ? 0.35 : 1.05;
           a.headGroup.position.set(0, 0.04, 0.2);
           a.headGroup.rotation.x = THREE.MathUtils.lerp(a.headGroup.rotation.x, flyNeckAngle, Math.min(1, dt * 5));
         }
@@ -1798,7 +1874,7 @@ export function createWildlife(scene, world) {
 
           if (a.bodyTiltGroup && a.legsPivot) {
             const landingT = THREE.MathUtils.clamp(1 - dist / 6, 0, 1);
-            const flyNeckAngle = a.speciesId === 'heron' || a.speciesId === 'greyheron' ? 0.35 : 1.05;
+            const flyNeckAngle = a.speciesId === 'heron' || a.speciesId === 'greyheron' || a.speciesId === 'reefheron' ? 0.35 : 1.05;
             a.bodyTiltGroup.rotation.x = 0;
             a.legsPivot.rotation.x = THREE.MathUtils.lerp(1.44, 0, landingT);
             a.headGroup.rotation.x = THREE.MathUtils.lerp(flyNeckAngle, 0, landingT);
@@ -1825,7 +1901,7 @@ export function createWildlife(scene, world) {
         a.group.rotation.x = 0;
 
         if (a.bodyTiltGroup && a.legsPivot) {
-          const flyNeckAngle = a.speciesId === 'heron' || a.speciesId === 'greyheron' ? 0.35 : 1.05;
+          const flyNeckAngle = a.speciesId === 'heron' || a.speciesId === 'greyheron' || a.speciesId === 'reefheron' ? 0.35 : 1.05;
           a.bodyTiltGroup.rotation.x = 0;
           a.legsPivot.rotation.x = 1.44;
           a.headGroup.rotation.x = flyNeckAngle;
