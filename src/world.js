@@ -29,11 +29,11 @@ export const BIOMES = [
     location: 'Salalah, Dhofar, Oman',
     speciesCount: 15,
     description:
-      'Protected coastal khawr in Salalah where freshwater wadis meet the Arabian Sea—framed by mangroves, swaying coconut palms, a sandy beach bar, and flocks of flamingos and migratory shorebirds.',
-    spawnPos: new THREE.Vector3(-21, 0.78 + 1.72, -16.5),
-    spawnYaw: Math.PI + 0.28, // Facing south-southeast over the lagoon, flamingos, palms & Arabian Sea
-    carPos: new THREE.Vector3(-12, 0, -34),
-    carHeading: Math.PI * 0.5,
+      'Real-life Khor Al Dahariz coastal sanctuary in Salalah—wide flat pale-sand beach bar, open emerald-teal lagoon with bush islands, western reed wall, and distant Dhofar mountains.',
+    spawnPos: new THREE.Vector3(6, 2.35, 29),
+    spawnYaw: 0.14, // Facing North across the flat sandbar & khawr toward the Dhofar mountains (Street View angle)
+    carPos: new THREE.Vector3(42, 0, 6),
+    carHeading: Math.PI,
   },
 ];
 
@@ -59,16 +59,15 @@ export const VALLEY_ROAD_POINTS = [
   new THREE.Vector2(-34, -42),
 ];
 
-// Coastal road & Dahariz Beach Corniche with bridge crossing the khawr at x = 36
+// Google Maps road/track loop around Khor Al Dahariz (West road, Amazing Beach East track, South Sandbar)
 export const DAHARIZ_ROAD_POINTS = [
-  new THREE.Vector2(-56, -34),
-  new THREE.Vector2(-22, -34),
-  new THREE.Vector2(14, -32),
-  new THREE.Vector2(36, -26),
-  new THREE.Vector2(36, 27), // Crosses Concrete Khawr Bridge directly onto Dahariz Beach Road
-  new THREE.Vector2(0, 28),
-  new THREE.Vector2(-38, 27),
-  new THREE.Vector2(-62, 24),
+  new THREE.Vector2(-60, -68),
+  new THREE.Vector2(-58, 12),
+  new THREE.Vector2(-54, 28),
+  new THREE.Vector2(-24, 30),
+  new THREE.Vector2(44, 18),
+  new THREE.Vector2(46, -12),
+  new THREE.Vector2(34, -56),
 ];
 
 export const TIME_PRESETS = [
@@ -185,61 +184,60 @@ export function getCreekDistance(x, z) {
   return Math.min(d1, d2, d3);
 }
 
-// Lagoon signed distance helper for Khor Al Dahariz (winding 115m coastal estuary)
+// Lagoon signed distance helper matching Google Maps Khor Al Dahariz (flat west wall, wide N-S basin, curvy south coves)
 export function getDaharizLagoonFactor(x, z) {
-  const nx = x / 56;
-  const bendZ = Math.sin(x * 0.048) * 7.2;
-  const nz = (z + 4 - bendZ) / 14.5;
-  return Math.sqrt(nx * nx + nz * nz);
+  // Straight-ish western shoreline near x = -46, eastern curve tapering south toward Amazing Beach
+  const eastEdge = 32 - Math.max(0, (z + 10) * 0.22) + Math.sin(z * 0.08) * 4.5;
+  const westEdge = -45;
+  const southEdge = 15 + Math.sin(x * 0.11) * 4.2 + Math.cos(x * 0.05) * 2.5;
+  const northEdge = -72;
+
+  const dx = x < westEdge ? (westEdge - x) / 10 : x > eastEdge ? (x - eastEdge) / 10 : 0;
+  const dz = z > southEdge ? (z - southEdge) / 8 : z < northEdge ? (northEdge - z) / 12 : 0;
+  const outside = Math.hypot(dx, dz);
+  if (outside > 0) return 1.0 + outside;
+
+  // Inside basin: smooth normalized distance from closest bank
+  const edgeDist = Math.min(x - westEdge, eastEdge - x, southEdge - z, z - northEdge);
+  return THREE.MathUtils.clamp(1.0 - edgeDist / 16, 0, 1);
 }
 
 export function getTerrainHeight(x, z) {
   if (activeBiomeId === 'dahariz') {
-    // Coastal plain + Dhofar hills on far North (-Z) + Lagoon basin + Arabian Sea on South (+Z)
-    let h = 1.15 + Math.sin(x * 0.04) * Math.cos(z * 0.04) * 0.35;
+    // Very flat, wide open Salalah coastal sandbar & basin + distant Dhofar mountains on far North (-Z)
+    let h = 0.55 + Math.sin(x * 0.03) * Math.cos(z * 0.03) * 0.12;
 
-    // Gentle Dhofar hills in the far north (-Z < -52)
-    if (z < -52) {
-      const t = (-52 - z) / 60;
-      h += t * t * 14.0 + Math.sin(x * 0.05) * 1.4 * t;
+    // Distant hazy Dhofar Mountain Ridge along far northern horizon (z < -78)
+    if (z < -78) {
+      const t = (-78 - z) / 55;
+      h += t * t * 18.0 + Math.sin(x * 0.06) * 2.4 * t + Math.cos(x * 0.13) * 1.1 * t;
     }
 
-    // Coastal road flattening
-    const rDist = getRoadDistance(x, z);
-    if (rDist < 5.5) {
-      const t = 1 - rDist / 5.5;
-      h = THREE.MathUtils.lerp(h, 0.95, t * 0.75);
-    }
-
-    // Wadi channel feeding lagoon from the north
-    const wadiDist = getCreekDistance(x, z);
-    if (wadiDist < 6.5 && z < -10) {
-      const t = 1 - wadiDist / 6.5;
-      const smooth = t * t * (3 - 2 * t);
-      h = THREE.MathUtils.lerp(h, -0.78, smooth);
-    }
-
-    // Khor Al Dahariz Lagoon: broad shallow mudflats (-0.72) & central channel (-1.45)
+    // Khor Al Dahariz Lagoon basin (shallow sandy shoals near south coves, deeper north/west water)
     const lf = getDaharizLagoonFactor(x, z);
-    if (lf < 1.16) {
-      const t = 1 - lf / 1.16;
-      const smooth = Math.pow(t, 0.72);
-      const targetDepth = lf < 0.5 ? -1.45 : -0.78;
+    if (lf < 1.25) {
+      const t = 1 - lf / 1.25;
+      const smooth = Math.pow(t, 0.78);
+      const targetDepth = lf < 0.45 ? -1.35 : -0.72;
       h = THREE.MathUtils.lerp(h, targetDepth, smooth);
     }
 
-    // Natural Sandbar & Dahariz Beach (z: +18..+42)
-    if (z > 16 && z < 44) {
-      const barCenter = 30;
-      const bt = 1 - Math.min(1, Math.abs(z - barCenter) / 14);
-      h = THREE.MathUtils.lerp(h, 0.85, bt * 0.8);
+    // Two small green bush islands inside the lagoon matching satellite & Street View
+    for (const [ix, iz, ir] of [[-18, -14, 3.6], [-25, -42, 3.0]]) {
+      const idist = Math.hypot(x - ix, z - iz);
+      if (idist < ir) {
+        const it = 1 - idist / ir;
+        h = THREE.MathUtils.lerp(h, 0.35, it * it);
+      }
     }
 
-    // Arabian Sea sloping down south of z = 41
-    if (z > 40) {
-      const seaT = THREE.MathUtils.clamp((z - 40) / 14, 0, 1);
-      const smooth = seaT * seaT * (3 - 2 * seaT);
-      h = THREE.MathUtils.lerp(h, -2.2, smooth);
+    // Flat sandy beach bar (z: +18..+46) & Arabian Sea sloping south of z = 46
+    if (z > 18 && z < 46) {
+      h = THREE.MathUtils.lerp(h, 0.48, 0.65);
+    }
+    if (z >= 46) {
+      const seaT = THREE.MathUtils.clamp((z - 46) / 14, 0, 1);
+      h = THREE.MathUtils.lerp(0.48, -2.2, seaT * seaT * (3 - 2 * seaT));
     }
 
     return h;
@@ -296,14 +294,6 @@ export function getWalkableHeight(x, z) {
   const ground = getTerrainHeight(x, z);
 
   if (activeBiomeId === 'dahariz') {
-    // Birdwatching Wooden Boardwalk & Viewing Pier at (-24..-18, -26..-14)
-    if (x >= -24.4 && x <= -17.6 && z >= -26.0 && z <= -14.0) {
-      return Math.max(ground, 0.78);
-    }
-    // Concrete Khawr Road Bridge at x: 32.4..39.6, z: -18..16
-    if (x >= 32.4 && x <= 39.6 && z >= -18.0 && z <= 16.0) {
-      return Math.max(ground, 1.35);
-    }
     return ground;
   }
 
@@ -325,8 +315,6 @@ export function getWalkableHeight(x, z) {
 
 export function isDeepWater(x, z) {
   if (activeBiomeId === 'dahariz') {
-    if (x >= -24.5 && x <= -17.5 && z >= -26.0 && z <= -14.0) return false;
-    if (x >= 32.4 && x <= 39.6 && z >= -18.0 && z <= 16.0) return false;
     return getTerrainHeight(x, z) < WATER_LEVEL - 0.16;
   }
   if (x >= -17.2 && x <= -10.8 && z >= 11.2 && z <= 20.8) return false;
@@ -499,13 +487,13 @@ export function createWorld(scene, biomeId = 'valley') {
   const colors = [];
 
   if (biomeId === 'dahariz') {
-    const sandCoral = new THREE.Color(0xf2e8cf);
-    const aridScrub = new THREE.Color(0xd7c7a3);
-    const wetMud = new THREE.Color(0x8c7b5e);
-    const parkGrass = new THREE.Color(0x659944);
-    const palmGrass = new THREE.Color(0x52823a);
-    const asphaltRoad = new THREE.Color(0x4a4e54);
-    const dhofarRock = new THREE.Color(0xc2b294);
+    const sandGrey = new THREE.Color(0xdad3c2);
+    const sandWarm = new THREE.Color(0xe3cca6);
+    const wetMud = new THREE.Color(0x9a9178);
+    const marshGreen = new THREE.Color(0x63943c);
+    const darkTreeGround = new THREE.Color(0x477330);
+    const trackSand = new THREE.Color(0xc8bfa8);
+    const dhofarMountain = new THREE.Color(0xb8a894);
 
     for (let i = 0; i < posAttr.count; i++) {
       const x = posAttr.getX(i);
@@ -516,31 +504,24 @@ export function createWorld(scene, biomeId = 'valley') {
       const rDist = getRoadDistance(x, z);
       const lf = getDaharizLagoonFactor(x, z);
       let c;
-      if (y < WATER_LEVEL + 0.08) {
-        c = z > 34 ? sandCoral.clone() : wetMud.clone();
-      } else if (rDist < 3.0) {
-        const blend = THREE.MathUtils.clamp((rDist - 2.2) / 0.8, 0, 1);
-        const edgeCol = z > 18 ? sandCoral : aridScrub;
-        c = asphaltRoad.clone().lerp(edgeCol, blend * 0.75);
-      } else if (z > 31) {
-        c = sandCoral.clone();
-      } else if (lf < 1.15 && y < WATER_LEVEL + 0.72) {
-        const t = THREE.MathUtils.clamp((y - (WATER_LEVEL + 0.08)) / 0.64, 0, 1);
-        c = wetMud.clone().lerp(sandCoral, 0.45).lerp(parkGrass, t * 0.8);
-      } else if (z >= 14 && z <= 31) {
-        // Ad Dahariz Park green lawns & palm promenade transitioning to beach sand
-        const n = (Math.sin(x * 0.08) + Math.cos(z * 0.08) + 2) * 0.25;
-        const grassCol = parkGrass.clone().lerp(palmGrass, n);
-        const sandMix = THREE.MathUtils.clamp((z - 25) / 6, 0, 1);
-        c = grassCol.lerp(sandCoral, sandMix);
-      } else if (y > 3.2) {
-        c = dhofarRock.clone();
+      if (z < -76) {
+        // Hazy northern Dhofar mountain ridge
+        c = dhofarMountain.clone();
+      } else if (y < WATER_LEVEL + 0.04) {
+        c = wetMud.clone();
+      } else if (lf >= 0.92 && lf < 1.24) {
+        // Low grassy marsh edge & shallow green-sandy tongues around the lagoon
+        const n = Math.sin(x * 0.14 + z * 0.12) * 0.5 + 0.5;
+        c = marshGreen.clone().lerp(sandWarm, n * 0.35);
+      } else if (x < -43 && z < 22) {
+        // Western tree & reed belt ground
+        c = darkTreeGround.clone();
+      } else if (rDist < 3.2) {
+        c = trackSand.clone();
       } else {
-        // Northern wadi banks green, drier desert limestone scrub inland
-        const wadiGreen = THREE.MathUtils.clamp(1 - getCreekDistance(x, z) / 20, 0, 1);
-        const lagoonGreen = THREE.MathUtils.clamp(1.38 - lf, 0, 1);
-        const greenAmt = Math.max(wadiGreen, lagoonGreen);
-        c = aridScrub.clone().lerp(parkGrass, greenAmt * 0.85);
+        // Wide flat pale-grey & warm-tan sandbar (Amazing Beach & Dahariz Beach)
+        const patch = (Math.sin(x * 0.09) * Math.cos(z * 0.08) + 1) * 0.5;
+        c = sandGrey.clone().lerp(sandWarm, patch * 0.72);
       }
       colors.push(c.r, c.g, c.b);
     }
@@ -601,7 +582,7 @@ export function createWorld(scene, biomeId = 'valley') {
   const waterGeo = new THREE.PlaneGeometry(size * 0.95, size * 0.95, 12, 12);
   waterGeo.rotateX(-Math.PI / 2);
   const waterMat = new THREE.MeshStandardMaterial({
-    color: biomeId === 'dahariz' ? 0x268c9c : 0x2f7588,
+    color: biomeId === 'dahariz' ? 0x3b7a78 : 0x2f7588,
     roughness: 0.1,
     metalness: 0.45,
     transparent: true,
@@ -642,284 +623,82 @@ export function createWorld(scene, biomeId = 'valley') {
   }
 
   // ==========================================================
-  // BIOME 2: KHOR AL DAHARIZ (SALALAH, OMAN)
+  // BIOME 2: KHOR AL DAHARIZ (MATCHING GOOGLE MAPS & STREET VIEW)
   // ==========================================================
   if (biomeId === 'dahariz') {
-    // 1. Arabian Sea Breaking Wave Crests rolling onto Dahariz Beach (z: 42..70)
+    // 1. Arabian Sea Breaking Wave Crests behind the South Sandbar (z: 48..74)
     const foamMat = new THREE.MeshBasicMaterial({
       color: 0xf0fbff,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.52,
       side: THREE.DoubleSide,
     });
     for (let w = 0; w < 4; w++) {
       const wave = new THREE.Mesh(new THREE.PlaneGeometry(240, 2.2), foamMat);
       wave.rotation.x = -Math.PI / 2;
-      wave.position.set(0, WATER_LEVEL + 0.04, 46 + w * 9);
+      wave.position.set(0, WATER_LEVEL + 0.04, 50 + w * 9);
       worldRoot.add(wave);
-      waveMeshes.push({ mesh: wave, baseZ: 46 + w * 9, phase: w * 1.4 });
+      waveMeshes.push({ mesh: wave, baseZ: 50 + w * 9, phase: w * 1.4 });
     }
 
-    // 2. Wooden Birdwatching Boardwalk & Viewing Shelter on NW Lagoon Bank
-    const deckMat = new THREE.MeshStandardMaterial({ color: 0x9b744c, map: barkTex, roughness: 0.78 });
-    for (let i = 0; i < 16; i++) {
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.16, 0.68), deckMat);
-      plank.position.set(-21, 0.7, -25.5 + i * 0.75);
-      plank.castShadow = true;
-      plank.receiveShadow = true;
-      worldRoot.add(plank);
-    }
-    // Pier Support Pilings into the lagoon mud
-    for (const px of [-23.7, -18.3]) {
-      for (const pz of [-24.5, -19.5, -14.8]) {
-        const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.2, 8), darkWoodMat);
-        piling.position.set(px, -0.35, pz);
-        worldRoot.add(piling);
-      }
-    }
-    // Tall Viewing Shelter Canopy & Wooden Posts behind spawn point
-    for (const sx of [-23.8, -18.2]) {
-      for (const sz of [-25.0, -20.6]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.25, 8), darkWoodMat);
-        post.position.set(sx, 0.78 + 1.62, sz);
-        post.castShadow = true;
-        worldRoot.add(post);
-        colliders.push({ x: sx, z: sz, r: 0.28 });
-      }
-    }
-    const shadeRoof = new THREE.Mesh(
-      new THREE.BoxGeometry(6.6, 0.16, 5.2),
-      new THREE.MeshStandardMaterial({ color: 0xc29e67, roughness: 0.9 })
-    );
-    shadeRoof.position.set(-21, 0.78 + 3.25, -22.8);
-    shadeRoof.castShadow = true;
-    worldRoot.add(shadeRoof);
-
-    // 3. Coconut Palm Groves (curved ringed trunks + arched green fronds + coconuts!)
-    const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x7d6146, map: barkTex, roughness: 0.9 });
-    const frondMat = new THREE.MeshStandardMaterial({ color: 0x3b7d38, roughness: 0.72, side: THREE.DoubleSide });
-    const coconutMat = new THREE.MeshStandardMaterial({ color: 0x4d321c, roughness: 0.8 });
-
-    function addCoconutPalm(x, z, scale = 1) {
-      const y = getTerrainHeight(x, z);
-      const pg = new THREE.Group();
-      const leanX = (rand() - 0.5) * 0.24;
-      const leanZ = (rand() - 0.5) * 0.24;
-
-      let topX = 0;
-      let topY = 0;
-      let topZ = 0;
-      const segs = 6;
-      for (let s = 0; s < segs; s++) {
-        const seg = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.2 - s * 0.018, 0.23 - s * 0.018, 1.05, 8),
-          palmTrunkMat
-        );
-        topX += leanX * (s * 0.25);
-        topZ += leanZ * (s * 0.25);
-        topY = s * 0.96 + 0.5;
-        seg.position.set(topX, topY, topZ);
-        seg.rotation.z = -leanX * 0.35;
-        seg.rotation.x = leanZ * 0.35;
-        seg.castShadow = true;
-        pg.add(seg);
-      }
-
-      const crown = new THREE.Group();
-      crown.position.set(topX, topY + 0.45, topZ);
-      for (let f = 0; f < 9; f++) {
-        const ang = (f / 9) * Math.PI * 2 + rand() * 0.3;
-        const frondGroup = new THREE.Group();
-        frondGroup.rotation.y = ang;
-        const leaf1 = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.04, 2.3), frondMat);
-        leaf1.position.set(0, 0.15, 1.15);
-        leaf1.rotation.x = 0.25;
-        leaf1.castShadow = true;
-        const leaf2 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.04, 1.6), frondMat);
-        leaf2.position.set(0, -0.35, 2.75);
-        leaf2.rotation.x = 0.72;
-        frondGroup.add(leaf1, leaf2);
-        crown.add(frondGroup);
-      }
+    // 2. Continuous Western Coastal Tree & Reed Wall (x ~ -47.5, running North-South like Satellite & Street View)
+    const wallFoliageMat = new THREE.MeshStandardMaterial({ color: 0x3f6b2e, roughness: 0.88 });
+    const wallTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4732, roughness: 0.9 });
+    for (let wz = -72; wz <= 20; wz += 3.2) {
+      const wx = -47.5 + (rand() - 0.5) * 2.2;
+      const wy = getTerrainHeight(wx, wz);
+      const tg = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 2.2, 6), wallTrunkMat);
+      trunk.position.y = 1.1;
+      tg.add(trunk);
       for (let c = 0; c < 3; c++) {
-        const nut = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), coconutMat);
-        const a = c * 2.1;
-        nut.position.set(Math.cos(a) * 0.22, -0.18, Math.sin(a) * 0.22);
-        crown.add(nut);
+        const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35 + rand() * 0.55, 1), wallFoliageMat);
+        crown.scale.set(1.15, 0.9, 1.15);
+        crown.position.set((rand() - 0.5) * 1.1, 2.2 + rand() * 0.9, (rand() - 0.5) * 1.1);
+        crown.castShadow = true;
+        tg.add(crown);
       }
-      pg.add(crown);
-      pg.position.set(x, y, z);
-      pg.scale.setScalar(scale);
-      worldRoot.add(pg);
-      colliders.push({ x, z, r: 0.45 * scale });
+      tg.position.set(wx, wy, wz);
+      worldRoot.add(tg);
+      colliders.push({ x: wx, z: wz, r: 1.1 });
+      if (rand() < 0.22) perches.push({ pos: new THREE.Vector3(wx, wy + 3.2, wz), type: 'mangrove' });
+    }
 
-      if (scale > 0.95) {
-        perches.push({
-          pos: new THREE.Vector3(x + topX * scale, y + (topY + 0.6) * scale, z + topZ * scale),
-          type: 'palm',
-        });
+    // 3. Two Small Green Bush Islands inside the Open Lagoon (matching Satellite & Street View!)
+    for (const [ix, iz, sc] of [[-18, -14, 1.15], [-25, -42, 0.95]]) {
+      const iy = getTerrainHeight(ix, iz);
+      const ig = new THREE.Group();
+      for (let c = 0; c < 5; c++) {
+        const bush = new THREE.Mesh(new THREE.DodecahedronGeometry((0.9 + rand() * 0.4) * sc, 1), wallFoliageMat);
+        bush.scale.set(1.25, 0.78, 1.15);
+        bush.position.set((rand() - 0.5) * 1.6, 0.75 + rand() * 0.5, (rand() - 0.5) * 1.6);
+        bush.castShadow = true;
+        ig.add(bush);
       }
+      ig.position.set(ix, iy, iz);
+      worldRoot.add(ig);
+      perches.push({ pos: new THREE.Vector3(ix, iy + 1.5, iz), type: 'mangrove' });
     }
 
-    // Iconic palm groves along Dahariz Beach & Sandbar (z: 19..38) + Northern Promenade
-    for (let i = 0; i < 65; i++) {
-      const px = (rand() - 0.5) * 140;
-      const pz = 18 + rand() * 18;
-      if (getRoadDistance(px, pz) < 4.5) continue;
-      addCoconutPalm(px, pz, 0.85 + rand() * 0.45);
-    }
-    for (let i = 0; i < 35; i++) {
-      const px = (rand() - 0.5) * 130;
-      const pz = -46 + rand() * 14;
-      if (getRoadDistance(px, pz) < 4.5 || Math.hypot(px - -21, pz - -27) < 8) continue;
-      addCoconutPalm(px, pz, 0.85 + rand() * 0.4);
-    }
-
-    // 3b. Concrete Khawr Road Bridge (x = 36, spanning z = -18..16) linking inland road to Dahariz Beach
-    const concreteMat = new THREE.MeshStandardMaterial({ color: 0xe8e2d5, roughness: 0.85 });
-    const asphaltDeckMat = new THREE.MeshStandardMaterial({ color: 0x45494e, roughness: 0.92 });
-    const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.36, 34.4), asphaltDeckMat);
-    bridgeDeck.position.set(36, 1.18, -1.0);
-    bridgeDeck.castShadow = true;
-    bridgeDeck.receiveShadow = true;
-    worldRoot.add(bridgeDeck);
-
-    for (const bx of [32.6, 39.4]) {
-      const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.72, 34.4), concreteMat);
-      parapet.position.set(bx, 1.72, -1.0);
-      parapet.castShadow = true;
-      worldRoot.add(parapet);
-      wallBoxes.push({ minX: bx - 0.2, maxX: bx + 0.2, minZ: -18.2, maxZ: 16.2 });
-      perches.push({ pos: new THREE.Vector3(bx, 2.09, -8), type: 'fence' });
-      perches.push({ pos: new THREE.Vector3(bx, 2.09, 4), type: 'fence' });
-    }
-    for (const pz of [-13, -4, 5, 13]) {
-      for (const px of [33.5, 38.5]) {
-        const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 2.6, 10), concreteMat);
-        pier.position.set(px, -0.1, pz);
-        worldRoot.add(pier);
-      }
-    }
-
-    // 3c. Salalah Enclosed Coconut & Banana Farm Plot (NW bank) + Roadside Coconut-Water Stall
-    const farmWallMat = new THREE.MeshStandardMaterial({ color: 0xd9ceb8, roughness: 0.92 });
-    const bananaMat = new THREE.MeshStandardMaterial({ color: 0x4e8a33, roughness: 0.74, side: THREE.DoubleSide });
-    const addFarmWall = (x, z, w, d) => {
-      const fy = getTerrainHeight(x, z);
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 1.05, d), farmWallMat);
-      wall.position.set(x, fy + 0.45, z);
-      wall.castShadow = true;
-      wall.receiveShadow = true;
-      worldRoot.add(wall);
-      wallBoxes.push({ minX: x - w * 0.5, maxX: x + w * 0.5, minZ: z - d * 0.5, maxZ: z + d * 0.5 });
-      perches.push({ pos: new THREE.Vector3(x, fy + 0.98, z), type: 'fence' });
-    };
-    addFarmWall(-50, -39, 24, 0.35);
-    addFarmWall(-62, -46, 0.35, 14);
-    addFarmWall(-38, -46, 0.35, 14);
-    for (let bx = -58; bx <= -42; bx += 5) {
-      for (let bz = -50; bz <= -42; bz += 4.5) {
-        const by = getTerrainHeight(bx, bz);
-        const bg = new THREE.Group();
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.4, 7), bananaMat);
-        stem.position.y = 0.7;
-        bg.add(stem);
-        for (let l = 0; l < 6; l++) {
-          const la = (l / 6) * Math.PI * 2;
-          const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 1.4), bananaMat);
-          leaf.position.set(Math.sin(la) * 0.65, 1.38, Math.cos(la) * 0.65);
-          leaf.rotation.y = la;
-          leaf.rotation.x = 0.38;
-          bg.add(leaf);
-        }
-        bg.position.set(bx, by, bz);
-        worldRoot.add(bg);
-        colliders.push({ x: bx, z: bz, r: 0.45 });
-      }
-    }
-
-    // Roadside Salalah Fresh Coconut & Fruit Stall near Dahariz Beach Road
-    const syStall = getTerrainHeight(-28, 24.4);
-    const stall = new THREE.Group();
-    const stallCounter = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.95, 1.3), deckMat);
-    stallCounter.position.y = 0.48;
-    stall.add(stallCounter);
-    for (const sx of [-1.45, 1.45]) {
-      for (const sz of [-0.55, 0.55]) {
-        const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 6), darkWoodMat);
-        sp.position.set(sx, 1.15, sz);
-        stall.add(sp);
-      }
-    }
-    const awning = new THREE.Mesh(
-      new THREE.BoxGeometry(3.6, 0.12, 1.9),
-      new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.85 })
-    );
-    awning.position.set(0, 2.32, 0.1);
-    awning.rotation.x = 0.18;
-    stall.add(awning);
-    const greenNutMat = new THREE.MeshStandardMaterial({ color: 0x6ba341, roughness: 0.65 });
-    for (let c = 0; c < 6; c++) {
-      const nut = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), greenNutMat);
-      nut.position.set(-0.9 + c * 0.35, 1.06, 0.25);
-      stall.add(nut);
-    }
-    stall.position.set(-28, syStall, 24.4);
-    worldRoot.add(stall);
-    colliders.push({ x: -28, z: 24.4, r: 1.9 });
-
-    // 4. Mangrove Patches (Avicennia marina) with layered organic foliage along shallow lagoon margins
-    const mangroveLeafMat = new THREE.MeshStandardMaterial({ color: 0x457435, roughness: 0.85 });
-    const rootMat = new THREE.MeshStandardMaterial({ color: 0x5c4732, roughness: 0.9 });
-    for (let i = 0; i < 28; i++) {
-      const mx = -48 + rand() * 96;
-      const bendZ = Math.sin(mx * 0.048) * 7.2;
-      const side = rand() > 0.5 ? 1 : -1;
-      const mz = -4 + bendZ + side * (9 + rand() * 5);
-      const my = getTerrainHeight(mx, mz);
-      if (my > 0.32 || my < -0.9) continue;
-      if (Math.hypot(mx - -21, mz - -19) < 8) continue;
-
-      const mg = new THREE.Group();
-      for (let r = 0; r < 6; r++) {
-        const ra = (r / 6) * Math.PI * 2;
-        const root = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.9, 6), rootMat);
-        root.position.set(Math.cos(ra) * 0.28, 0.32, Math.sin(ra) * 0.28);
-        root.rotation.z = -Math.cos(ra) * 0.48;
-        root.rotation.x = Math.sin(ra) * 0.48;
-        mg.add(root);
-      }
-      // Organic multi-tuft mangrove canopy instead of single round sphere
-      for (let t = 0; t < 4; t++) {
-        const tuft = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55 + rand() * 0.35, 1), mangroveLeafMat);
-        tuft.scale.set(1.25, 0.72, 1.15);
-        tuft.position.set((rand() - 0.5) * 0.75, 0.85 + rand() * 0.38, (rand() - 0.5) * 0.75);
-        tuft.castShadow = true;
-        mg.add(tuft);
-      }
-      mg.position.set(mx, my, mz);
-      worldRoot.add(mg);
-      perches.push({ pos: new THREE.Vector3(mx, my + 1.55, mz), type: 'mangrove' });
-    }
-
-    // 5. Dense Real-Life Phragmites Reed Marshes (InstancedMesh) lining the Khawr edge
-    const reedGeo = new THREE.ConeGeometry(0.032, 2.15, 5);
-    reedGeo.translate(0, 1.07, 0);
-    const reedMat = new THREE.MeshStandardMaterial({ color: 0x628c3f, roughness: 0.82 });
-    const reedMax = 1400;
+    // 4. Dense Phragmites Reed Beds lining the Western Bank & Southern Marsh Tongues (InstancedMesh)
+    const reedGeo = new THREE.ConeGeometry(0.035, 2.2, 5);
+    reedGeo.translate(0, 1.1, 0);
+    const reedMat = new THREE.MeshStandardMaterial({ color: 0x678f3e, roughness: 0.85 });
+    const reedMax = 1800;
     const reedMesh = new THREE.InstancedMesh(reedGeo, reedMat, reedMax);
     const rDummy = new THREE.Object3D();
     let placedReeds = 0;
-    for (let i = 0; i < 6000 && placedReeds < reedMax; i++) {
-      const rx = -58 + rand() * 116;
-      const rz = -28 + rand() * 48;
-      if (Math.hypot(rx - -21, rz - -19) < 5.5) continue;
+    for (let i = 0; i < 8000 && placedReeds < reedMax; i++) {
+      const rx = -48 + rand() * 88;
+      const rz = -74 + rand() * 98;
+      const lf = getDaharizLagoonFactor(rx, rz);
       const ry = getTerrainHeight(rx, rz);
-      if (ry > 0.12 || ry < -0.68) continue;
+      const isWestWall = rx < -36 && rx > -48;
+      const isMarshRim = lf >= 0.88 && lf < 1.18 && ry > WATER_LEVEL - 0.35 && ry < 0.45;
+      if (!isWestWall && !isMarshRim) continue;
       rDummy.position.set(rx, ry, rz);
-      rDummy.rotation.set((rand() - 0.5) * 0.24, rand() * Math.PI * 2, (rand() - 0.5) * 0.24);
-      const sc = 0.7 + rand() * 0.75;
-      rDummy.scale.set(1, sc, 1);
+      rDummy.rotation.set((rand() - 0.5) * 0.22, rand() * Math.PI * 2, (rand() - 0.5) * 0.22);
+      rDummy.scale.set(1, 0.7 + rand() * 0.85, 1);
       rDummy.updateMatrix();
       reedMesh.setMatrixAt(placedReeds++, rDummy.matrix);
     }
@@ -927,78 +706,61 @@ export function createWorld(scene, biomeId = 'valley') {
     reedMesh.instanceMatrix.needsUpdate = true;
     worldRoot.add(reedMesh);
 
-    // 5b. Dahariz Corniche Promenade Lamps & Shaded White Park Gazebos along z = 25
-    const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x2f343b, roughness: 0.4, metalness: 0.7 });
-    const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfff3d4, emissive: 0xffd580, emissiveIntensity: 0.9 });
-    for (let lx = -48; lx <= 48; lx += 16) {
-      const ly = getTerrainHeight(lx, 24.6);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.8, 8), lampPostMat);
-      pole.position.set(lx, ly + 1.9, 24.6);
-      pole.castShadow = true;
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.75), lampPostMat);
-      arm.position.set(lx, ly + 3.75, 24.95);
-      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.35), lampBulbMat);
-      bulb.position.set(lx, ly + 3.7, 25.2);
-      worldRoot.add(pole, arm, bulb);
-      colliders.push({ x: lx, z: 24.6, r: 0.25 });
+    // 5. Distant Salalah Low-Rise Buildings & Red-White Telecom Mast on Far NW Horizon (left side of Street View)
+    const bldgMat = new THREE.MeshStandardMaterial({ color: 0xded3be, roughness: 0.88 });
+    const winMat = new THREE.MeshStandardMaterial({ color: 0x6f8394, roughness: 0.4 });
+    for (const [bx, bz, bw, bh, bd] of [
+      [-76, -56, 11, 6.5, 7],
+      [-64, -64, 9, 5.5, 6],
+      [-86, -42, 10, 6.0, 7],
+    ]) {
+      const by = getTerrainHeight(bx, bz);
+      const bldg = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bldgMat);
+      bldg.position.set(bx, by + bh * 0.5, bz);
+      worldRoot.add(bldg);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.1, 0.8, bd + 0.1), winMat);
+      strip.position.set(bx, by + bh * 0.65, bz);
+      worldRoot.add(strip);
     }
-    const gazeboWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.8 });
-    const gazeboRoofMat = new THREE.MeshStandardMaterial({ color: 0xb86842, roughness: 0.85 });
-    for (const gx of [-18, 22]) {
-      const gy = getTerrainHeight(gx, 21.5);
-      const gz = new THREE.Group();
-      for (const px of [-1.4, 1.4]) {
-        for (const pz of [-1.4, 1.4]) {
-          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 2.5, 8), gazeboWhiteMat);
-          col.position.set(px, 1.25, pz);
-          col.castShadow = true;
-          gz.add(col);
-        }
-      }
-      const gRoof = new THREE.Mesh(new THREE.ConeGeometry(2.5, 1.1, 4), gazeboRoofMat);
-      gRoof.rotation.y = Math.PI * 0.25;
-      gRoof.position.y = 3.0;
-      gRoof.castShadow = true;
-      gz.add(gRoof);
-      gz.position.set(gx, gy, 21.5);
-      worldRoot.add(gz);
-      colliders.push({ x: gx, z: 21.5, r: 1.8 });
+    // Distant Red & White Telecom Tower
+    const towerY = getTerrainHeight(-66, -72);
+    for (let s = 0; s < 5; s++) {
+      const seg = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18 - s * 0.02, 0.24 - s * 0.02, 3.2, 6),
+        new THREE.MeshStandardMaterial({ color: s % 2 === 0 ? 0xd94336 : 0xf4f2ed, roughness: 0.6 })
+      );
+      seg.position.set(-66, towerY + 1.6 + s * 3.2, -72);
+      worldRoot.add(seg);
     }
 
-    // 6. Coastal Limestone Boulders & Shoreline Perches
-    for (let i = 0; i < 36; i++) {
-      const rx = (rand() - 0.5) * 140;
-      const rz = (rand() - 0.5) * 100;
+    // 6. Occasional low coastal stones along east track
+    for (let i = 0; i < 14; i++) {
+      const rx = 34 + rand() * 30;
+      const rz = -35 + rand() * 55;
       if (getRoadDistance(rx, rz) < 4.5 || isDeepWater(rx, rz)) continue;
-      if (Math.hypot(rx - -21, rz - -27) < 7) continue;
       const ry = getTerrainHeight(rx, rz);
-      const s = 0.55 + rand() * 0.85;
+      const s = 0.45 + rand() * 0.45;
       const rock = makeSmoothRock(s);
-      rock.scale.set(1.3, 0.68, 1.05);
-      rock.position.set(rx, ry + s * 0.25, rz);
-      rock.castShadow = true;
-      rock.receiveShadow = true;
+      rock.scale.set(1.3, 0.6, 1.0);
+      rock.position.set(rx, ry + s * 0.2, rz);
       worldRoot.add(rock);
-      colliders.push({ x: rx, z: rz, r: s * 0.95 });
-      if (s > 0.85) perches.push({ pos: new THREE.Vector3(rx, ry + s * 0.82, rz), type: 'rock' });
+      colliders.push({ x: rx, z: rz, r: s * 0.85 });
     }
 
-    // Collect shallow wading spots spread across the full 110m winding khawr (away from immediate pier spawn & bridge)
-    for (let i = 0; i < 650; i++) {
-      const wx = -54 + rand() * 108;
-      const wz = -22 + rand() * 34;
-      if (Math.hypot(wx - -21, wz - -16.5) < 14) continue;
-      if (wx >= 31 && wx <= 41) continue;
+    // 7. Collect shallow wading spots across the lagoon shoals & flat sandbar spots for shorebirds/gulls
+    for (let i = 0; i < 900; i++) {
+      const wx = -42 + rand() * 72;
+      const wz = -64 + rand() * 82;
       const wy = getTerrainHeight(wx, wz);
-      if (wy > WATER_LEVEL - 0.25 && wy < WATER_LEVEL + 0.08) {
+      if (wy > WATER_LEVEL - 0.28 && wy < WATER_LEVEL + 0.06) {
         wadingSpots.push(new THREE.Vector3(wx, wy, wz));
       }
     }
-    for (let i = 0; i < 200; i++) {
-      const sx = (rand() - 0.5) * 110;
-      const sz = 36 + rand() * 6;
+    for (let i = 0; i < 350; i++) {
+      const sx = -40 + rand() * 74;
+      const sz = 14 + rand() * 24;
       const sy = getTerrainHeight(sx, sz);
-      if (sy > WATER_LEVEL + 0.05 && sy < WATER_LEVEL + 0.65) {
+      if (sy > WATER_LEVEL + 0.05 && sy < 0.72) {
         shoreSpots.push(new THREE.Vector3(sx, sy, sz));
       }
     }

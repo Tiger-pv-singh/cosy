@@ -1356,10 +1356,10 @@ export function createWildlife(scene, world) {
       return fallback;
     };
 
-    // 1. Small trio of Greater Flamingos filtering in the eastern lagoon bend
-    const flamAnchor = pickSpacedWader(8, 38, 18);
+    // 1. Small trio of Greater Flamingos filtering in the central khawr shoals ("Flamingo salalah")
+    const flamAnchor = pickSpacedWader(-14, 14, 14);
     for (let i = 0; i < 3; i++) {
-      const fx = flamAnchor.x + (i - 1) * 2.6;
+      const fx = flamAnchor.x + (i - 1) * 2.8;
       const fz = flamAnchor.z + ((i % 2) - 0.5) * 1.8;
       spawnAnimal('flamingo', fx, fz, {
         fixedPos: new THREE.Vector3(fx, WATER_LEVEL - 0.24, fz),
@@ -1371,7 +1371,7 @@ export function createWildlife(scene, world) {
     }
 
     // 2. Solitary Eurasian Spoonbill in western reed shallows
-    const spoonPos = pickSpacedWader(-48, -24, 18);
+    const spoonPos = pickSpacedWader(-40, -22, 16);
     spawnAnimal('spoonbill', spoonPos.x, spoonPos.z, {
       fixedPos: new THREE.Vector3(spoonPos.x, WATER_LEVEL - 0.22, spoonPos.z),
       wader: true,
@@ -1469,17 +1469,17 @@ export function createWildlife(scene, world) {
       defaultBehavior: 'Gliding Over Dahariz Surf',
     });
 
-    // 7. White-breasted Kingfisher on Concrete Bridge / Farm Wall + Caspian Tern soaring
-    const fencePerchesD = world.perches.filter((p) => p.type === 'fence');
-    if (fencePerchesD.length > 0) {
-      const kp = fencePerchesD[0];
+    // 7. White-breasted Kingfisher on Western Mangrove / Island Perch + Caspian Tern soaring
+    const kpList = world.perches.filter((p) => p.type === 'mangrove' || p.type === 'fence');
+    if (kpList.length > 0) {
+      const kp = kpList[0];
       spawnAnimal('omanikingfisher', kp.pos.x, kp.pos.z, {
         fixedPos: kp.pos.clone(),
         stationary: true,
         perchedBird: true,
-        perchTypes: ['fence', 'mangrove'],
+        perchTypes: ['mangrove', 'fence'],
         spookRadius: 6.0,
-        defaultBehavior: 'Watching Khawr from Rail',
+        defaultBehavior: 'Watching Khawr from Perch',
       });
     }
     spawnAnimal('tern', -16, 26, {
@@ -1701,13 +1701,13 @@ export function createWildlife(scene, world) {
   function pickWaterTarget(currentPos) {
     if (isDahariz) {
       for (let i = 0; i < 16; i++) {
-        const nx = -50 + Math.random() * 100;
-        const nz = -16 + Math.random() * 24;
+        const nx = -36 + Math.random() * 64;
+        const nz = -56 + Math.random() * 64;
         if (getTerrainHeight(nx, nz) < WATER_LEVEL - 0.12) {
           return new THREE.Vector3(nx, WATER_LEVEL - 0.03, nz);
         }
       }
-      return new THREE.Vector3(-4 + (Math.random() - 0.5) * 32, WATER_LEVEL - 0.03, -4 + (Math.random() - 0.5) * 8);
+      return new THREE.Vector3(-8 + (Math.random() - 0.5) * 24, WATER_LEVEL - 0.03, -16 + (Math.random() - 0.5) * 16);
     }
     const a = Math.random() * Math.PI * 2;
     const r = 1.8 + Math.random() * (POND_RADIUS - 4.0);
