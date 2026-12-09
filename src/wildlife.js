@@ -8,26 +8,39 @@ import {
 } from './world.js';
 
 export const SPECIES_CATALOG = [
-  { id: 'fox', name: 'Red Fox', rarity: 'Uncommon', basePay: 36, description: 'Nimble forest hunter with a russet coat and white-tipped brush tail.' },
-  { id: 'deer', name: 'White-tailed Deer', rarity: 'Common', basePay: 24, description: 'Graceful meadow grazer. Approach quietly—it bolts if startled!' },
-  { id: 'moose', name: 'Woodland Moose', rarity: 'Rare', basePay: 72, description: 'Towering antlered giant grazing near the misty creekside.' },
-  { id: 'bear', name: 'Black Bear', rarity: 'Rare', basePay: 78, description: 'Powerful woodland forager wandering the deep pine ridge.' },
-  { id: 'wolf', name: 'Gray Wolf', rarity: 'Rare', basePay: 82, description: 'Elusive timber wolf patrolling the quiet northern pine forest.' },
-  { id: 'badger', name: 'American Badger', rarity: 'Uncommon', basePay: 40, description: 'Stocky striped burrower foraging near rocky ridge boulders.' },
-  { id: 'raccoon', name: 'Raccoon', rarity: 'Uncommon', basePay: 32, description: 'Masked bandit foraging along the creek bank and cabin clearing.' },
-  { id: 'squirrel', name: 'Red Squirrel', rarity: 'Common', basePay: 20, description: 'Quick woodland acrobat scampering across fallen mossy logs.' },
-  { id: 'rabbit', name: 'Cottontail Rabbit', rarity: 'Common', basePay: 18, description: 'Soft-furred hopper nibbling clover near the cabin and trails.' },
-  { id: 'duck', name: 'Mallard Duck', rarity: 'Common', basePay: 22, description: 'Emerald-headed dabbler gliding across Mirror Pond.' },
-  { id: 'swan', name: 'Mute Swan', rarity: 'Uncommon', basePay: 45, description: 'Elegant snow-white swimmer with a graceful S-curved neck.' },
-  { id: 'heron', name: 'Great Blue Heron', rarity: 'Uncommon', basePay: 48, description: 'Tall patient wader standing motionless in the pond shallows.' },
-  { id: 'kingfisher', name: 'Belted Kingfisher', rarity: 'Uncommon', basePay: 44, description: 'Crested slate-blue fisher watching the creek from wooden rails.' },
-  { id: 'cardinal', name: 'Scarlet Cardinal', rarity: 'Uncommon', basePay: 34, description: 'Bright crimson songbird perched on boulders and bridge rails.' },
-  { id: 'bluebird', name: 'Eastern Bluebird', rarity: 'Uncommon', basePay: 36, description: 'Cobalt-blue and chestnut songbird singing from wooden fence posts.' },
-  { id: 'owl', name: 'Barn Owl', rarity: 'Rare', basePay: 65, description: 'Heart-faced nocturnal watcher resting high in tall pine branches.' },
-  { id: 'hawk', name: 'Red-tailed Hawk', rarity: 'Rare', basePay: 70, description: 'Raptor perched on Overlook Ridge and soaring high over the valley.' },
-  { id: 'eagle', name: 'Bald Eagle', rarity: 'Rare', basePay: 88, description: 'Majestic white-headed raptor soaring high above Mirror Pond.' },
-  { id: 'turtle', name: 'Painted Turtle', rarity: 'Uncommon', basePay: 30, description: 'Sunbather resting on the warm flat stones of Mirror Pond.' },
-  { id: 'frog', name: 'Bullfrog', rarity: 'Common', basePay: 22, description: 'Emerald pond dweller perched atop floating lily pads.' },
+  // Pinewood Valley (20 Species)
+  { id: 'fox', biome: 'valley', name: 'Red Fox', rarity: 'Uncommon', basePay: 36, description: 'Nimble forest hunter with a russet coat and white-tipped brush tail.' },
+  { id: 'deer', biome: 'valley', name: 'White-tailed Deer', rarity: 'Common', basePay: 24, description: 'Graceful meadow grazer. Approach quietly—it bolts if startled!' },
+  { id: 'moose', biome: 'valley', name: 'Woodland Moose', rarity: 'Rare', basePay: 72, description: 'Towering antlered giant grazing near the misty creekside.' },
+  { id: 'bear', biome: 'valley', name: 'Black Bear', rarity: 'Rare', basePay: 78, description: 'Powerful woodland forager wandering the deep pine ridge.' },
+  { id: 'wolf', biome: 'valley', name: 'Gray Wolf', rarity: 'Rare', basePay: 82, description: 'Elusive timber wolf patrolling the quiet northern pine forest.' },
+  { id: 'badger', biome: 'valley', name: 'American Badger', rarity: 'Uncommon', basePay: 40, description: 'Stocky striped burrower foraging near rocky ridge boulders.' },
+  { id: 'raccoon', biome: 'valley', name: 'Raccoon', rarity: 'Uncommon', basePay: 32, description: 'Masked bandit foraging along the creek bank and cabin clearing.' },
+  { id: 'squirrel', biome: 'valley', name: 'Red Squirrel', rarity: 'Common', basePay: 20, description: 'Quick woodland acrobat scampering across fallen mossy logs.' },
+  { id: 'rabbit', biome: 'valley', name: 'Cottontail Rabbit', rarity: 'Common', basePay: 18, description: 'Soft-furred hopper nibbling clover near the cabin and trails.' },
+  { id: 'duck', biome: 'valley', name: 'Mallard Duck', rarity: 'Common', basePay: 22, description: 'Emerald-headed dabbler gliding across Mirror Pond.' },
+  { id: 'swan', biome: 'valley', name: 'Mute Swan', rarity: 'Uncommon', basePay: 45, description: 'Elegant snow-white swimmer with a graceful S-curved neck.' },
+  { id: 'heron', biome: 'valley', name: 'Great Blue Heron', rarity: 'Uncommon', basePay: 48, description: 'Tall patient wader stalking fish in ponds and creeks.' },
+  { id: 'kingfisher', biome: 'valley', name: 'Belted Kingfisher', rarity: 'Uncommon', basePay: 44, description: 'Crested slate-blue fisher watching creeks from rails and branches.' },
+  { id: 'cardinal', biome: 'valley', name: 'Scarlet Cardinal', rarity: 'Uncommon', basePay: 34, description: 'Bright crimson songbird hopping between boulders and pine boughs.' },
+  { id: 'bluebird', biome: 'valley', name: 'Eastern Bluebird', rarity: 'Uncommon', basePay: 36, description: 'Cobalt-blue and chestnut songbird flitting along posts and perches.' },
+  { id: 'owl', biome: 'valley', name: 'Barn Owl', rarity: 'Rare', basePay: 65, description: 'Heart-faced nocturnal watcher resting high in tall pine branches.' },
+  { id: 'hawk', biome: 'valley', name: 'Red-tailed Hawk', rarity: 'Rare', basePay: 70, description: 'Raptor perching on ridges and riding shifting valley thermals.' },
+  { id: 'eagle', biome: 'valley', name: 'Bald Eagle', rarity: 'Rare', basePay: 88, description: 'Majestic white-headed raptor soaring high above Mirror Pond.' },
+  { id: 'turtle', biome: 'valley', name: 'Painted Turtle', rarity: 'Uncommon', basePay: 30, description: 'Sunbather resting on the warm flat stones of Mirror Pond.' },
+  { id: 'frog', biome: 'valley', name: 'Bullfrog', rarity: 'Common', basePay: 22, description: 'Emerald pond dweller perched atop floating lily pads.' },
+
+  // Khor Al Dahariz, Salalah, Oman (10 Species)
+  { id: 'flamingo', biome: 'dahariz', name: 'Greater Flamingo', rarity: 'Rare', basePay: 76, description: 'Iconic rose-pink wader filtering shrimp in the shallow Salalah lagoon.' },
+  { id: 'spoonbill', biome: 'dahariz', name: 'Eurasian Spoonbill', rarity: 'Rare', basePay: 74, description: 'Snow-white khawr visitor sweeping its flat spoon-shaped bill side to side.' },
+  { id: 'ibis', biome: 'dahariz', name: 'Glossy Ibis', rarity: 'Uncommon', basePay: 48, description: 'Bronze-plumaged wader probing tidal mudflats with a curved scimitar bill.' },
+  { id: 'egret', biome: 'dahariz', name: 'Great White Egret', rarity: 'Uncommon', basePay: 44, description: 'Luminous white heron poised along the brackish mangroves of Khor Al Dahariz.' },
+  { id: 'greyheron', biome: 'dahariz', name: 'Grey Heron', rarity: 'Common', basePay: 36, description: 'Tall coastal stalker watching mullet in the khawr channel and reed beds.' },
+  { id: 'plover', biome: 'dahariz', name: 'Kentish Plover', rarity: 'Common', basePay: 24, description: 'Quick sand-colored shorebird darting along the surf edge of Dahariz Beach.' },
+  { id: 'gull', biome: 'dahariz', name: 'Slender-billed Gull', rarity: 'Common', basePay: 28, description: 'Graceful rose-breasted coastal gull gliding over the Arabian Sea lagoon.' },
+  { id: 'tern', biome: 'dahariz', name: 'Caspian Tern', rarity: 'Uncommon', basePay: 46, description: 'Sleek black-capped seabird with a bright coral-red bill diving over surf.' },
+  { id: 'osprey', biome: 'dahariz', name: 'Osprey', rarity: 'Rare', basePay: 86, description: 'Coastal fish-hawk with a dark bandit eye-stripe soaring above the khawr.' },
+  { id: 'arabianfox', biome: 'dahariz', name: 'Arabian Red Fox', rarity: 'Uncommon', basePay: 54, description: 'Slender sandy-coated fox with oversized ears prowling the coastal palm dunes.' },
 ];
 
 function mat(color, roughness = 0.78) {
@@ -75,9 +88,9 @@ function makeWingPivot(side, shoulderX, shoulderY, shoulderZ, span, chord, wingM
   return pivot;
 }
 
-function buildFox() {
+function buildFox(furHex = 0xd15d24, earScale = 1.0) {
   const g = new THREE.Group();
-  const orange = mat(0xd15d24, 0.8);
+  const orange = mat(furHex, 0.8);
   const cream = mat(0xf5ead7, 0.85);
   const dark = mat(0x261e19, 0.85);
 
@@ -109,8 +122,8 @@ function buildFox() {
   headGroup.add(nose);
 
   for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.18, 10), orange);
-    ear.position.set(s * 0.1, 0.18, -0.02);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.065 * earScale, 0.18 * earScale, 10), orange);
+    ear.position.set(s * 0.1, 0.18 * earScale, -0.02);
     ear.rotation.z = -s * 0.15;
     headGroup.add(ear);
   }
@@ -489,11 +502,11 @@ function buildSwan() {
   return { group: g, headGroup, centerOffset: 0.48 };
 }
 
-function buildHeron() {
+function buildHeron(bodyHex = 0x7c8e9e, tipHex = 0x3a4552, headHex = 0xf2efe8) {
   const g = new THREE.Group();
-  const slate = mat(0x7c8e9e, 0.78);
-  const wingTip = mat(0x3a4552, 0.8);
-  const white = mat(0xf2efe8, 0.8);
+  const slate = mat(bodyHex, 0.78);
+  const wingTip = mat(tipHex, 0.8);
+  const white = mat(headHex, 0.8);
   const dark = mat(0x282d33, 0.8);
   const billMat = mat(0xe3a83b, 0.65);
 
@@ -849,21 +862,254 @@ function buildEagle(withSpreadWings = false) {
   return { group: g, headGroup, leftWing, rightWing, centerOffset: 0.42 };
 }
 
+function buildLongWader({
+  bodyHex,
+  wingTipHex = bodyHex,
+  legHex = 0x26292e,
+  billHex = 0x2b2927,
+  legHeight = 0.86,
+  neckHeight = 0.64,
+  scale = 1.0,
+  billStyle = 'pointed',
+}) {
+  const g = new THREE.Group();
+  const bodyMat = mat(bodyHex, 0.75);
+  const tipMat = mat(wingTipHex, 0.8);
+  const legMat = mat(legHex, 0.72);
+  const billMat = mat(billHex, 0.6);
+
+  const legsPivot = new THREE.Group();
+  legsPivot.position.set(0, legHeight, -0.03);
+  for (const lx of [-0.075, 0.075]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, legHeight, 8), legMat);
+    leg.position.set(lx, -legHeight * 0.5, 0);
+    leg.castShadow = true;
+    legsPivot.add(leg);
+  }
+  g.add(legsPivot);
+
+  const bodyTiltGroup = new THREE.Group();
+  bodyTiltGroup.position.set(0, legHeight, 0);
+  g.add(bodyTiltGroup);
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), bodyMat);
+  body.scale.set(0.82, 0.82, 1.48);
+  body.castShadow = true;
+  bodyTiltGroup.add(body);
+
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.25), tipMat);
+  tail.position.set(0, -0.02, -0.34);
+  bodyTiltGroup.add(tail);
+
+  const leftWing = makeWingPivot(-1, 0.14, 0.07, 0.02, 0.96, 0.34, bodyMat, tipMat);
+  const rightWing = makeWingPivot(1, 0.14, 0.07, 0.02, 0.96, 0.34, bodyMat, tipMat);
+  bodyTiltGroup.add(leftWing, rightWing);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.1, 0.23);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.056, neckHeight, 10), bodyMat);
+  neck.position.set(0, neckHeight * 0.45, 0.03);
+  neck.rotation.x = billStyle === 'hooked' ? 0.18 : 0.1;
+  headGroup.add(neck);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), bodyMat);
+  head.scale.set(0.85, 0.85, 1.25);
+  head.position.set(0, neckHeight * 0.92, 0.08);
+  headGroup.add(head);
+
+  if (billStyle === 'hooked') {
+    const pinkBill = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.12, 10), mat(0xf7b2ba, 0.6));
+    pinkBill.rotation.x = Math.PI * 0.66;
+    pinkBill.position.set(0, neckHeight * 0.89, 0.18);
+    headGroup.add(pinkBill);
+    const tipBill = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.09, 8), mat(0x1f1c1c, 0.6));
+    tipBill.rotation.x = Math.PI * 0.92;
+    tipBill.position.set(0, neckHeight * 0.83, 0.22);
+    headGroup.add(tipBill);
+  } else if (billStyle === 'spoon') {
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.2, 8), billMat);
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.set(0, neckHeight * 0.89, 0.22);
+    headGroup.add(shaft);
+    const spoon = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.016, 12), mat(0xe8be38, 0.6));
+    spoon.position.set(0, neckHeight * 0.89, 0.34);
+    headGroup.add(spoon);
+  } else if (billStyle === 'curved') {
+    const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.14, 8), billMat);
+    b1.rotation.x = Math.PI * 0.56;
+    b1.position.set(0, neckHeight * 0.89, 0.19);
+    headGroup.add(b1);
+    const b2 = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.13, 8), billMat);
+    b2.rotation.x = Math.PI * 0.72;
+    b2.position.set(0, neckHeight * 0.84, 0.29);
+    headGroup.add(b2);
+  } else {
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.24, 10), billMat);
+    beak.rotation.x = Math.PI / 2;
+    beak.position.set(0, neckHeight * 0.9, 0.25);
+    headGroup.add(beak);
+  }
+
+  addEyes(headGroup, 0.056, neckHeight * 0.94, 0.1, 0.016);
+  bodyTiltGroup.add(headGroup);
+  g.scale.setScalar(scale);
+
+  return { group: g, headGroup, bodyTiltGroup, legsPivot, leftWing, rightWing, centerOffset: legHeight * scale + 0.15 };
+}
+
+function buildCoastalBird({
+  bodyHex,
+  backHex,
+  billHex,
+  legHex = 0xd98a4a,
+  blackCap = false,
+  forkedTail = false,
+  span = 0.74,
+  scale = 1.0,
+  legHeight = 0.16,
+  crest = false,
+}) {
+  const g = new THREE.Group();
+  const bodyMat = mat(bodyHex, 0.75);
+  const backMat = mat(backHex, 0.78);
+  const billMat = mat(billHex, 0.6);
+  const legMat = mat(legHex, 0.75);
+
+  const legs = [];
+  for (const lx of [-0.048, 0.048]) {
+    const leg = makeLegPivot(lx, legHeight, 0, 0.014, 0.011, legMat);
+    g.add(leg);
+    legs.push(leg);
+  }
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 12), bodyMat);
+  body.scale.set(0.88, 0.82, 1.45);
+  body.position.y = legHeight + 0.09;
+  body.castShadow = true;
+  g.add(body);
+
+  const mantle = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), backMat);
+  mantle.scale.set(0.9, 0.45, 1.35);
+  mantle.position.set(0, legHeight + 0.15, -0.01);
+  g.add(mantle);
+
+  if (forkedTail) {
+    for (const s of [-1, 1]) {
+      const tf = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.24, 6), backMat);
+      tf.rotation.x = -Math.PI * 0.48;
+      tf.rotation.z = s * 0.22;
+      tf.position.set(s * 0.035, legHeight + 0.11, -0.25);
+      g.add(tf);
+    }
+  } else {
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.2), backMat);
+    tail.position.set(0, legHeight + 0.11, -0.22);
+    tail.rotation.x = 0.15;
+    g.add(tail);
+  }
+
+  const leftWing = makeWingPivot(-1, 0.11, legHeight + 0.15, 0.02, span, 0.22, backMat, mat(0x282b30, 0.8));
+  const rightWing = makeWingPivot(1, 0.11, legHeight + 0.15, 0.02, span, 0.22, backMat, mat(0x282b30, 0.8));
+  g.add(leftWing, rightWing);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, legHeight + 0.22, 0.14);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), bodyMat);
+  headGroup.add(head);
+
+  if (blackCap) {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.092, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(0x1f2226, 0.8));
+    cap.position.y = 0.012;
+    headGroup.add(cap);
+  }
+  if (crest) {
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 0.12), mat(0x2f251e, 0.8));
+    crown.position.set(0, 0.075, 0.01);
+    headGroup.add(crown);
+  }
+
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.13, 8), billMat);
+  beak.rotation.x = Math.PI / 2;
+  beak.position.set(0, -0.01, 0.14);
+  headGroup.add(beak);
+  addEyes(headGroup, 0.06, 0.015, 0.055, 0.015);
+  g.add(headGroup);
+
+  g.scale.setScalar(scale);
+  return { group: g, headGroup, leftWing, rightWing, legs, centerOffset: (legHeight + 0.15) * scale };
+}
+
+function buildOsprey(withSpreadWings = false) {
+  const g = new THREE.Group();
+  const darkBrown = mat(0x473325, 0.78);
+  const white = mat(0xf7f5ef, 0.82);
+  const beakMat = mat(0x25272b, 0.6);
+
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.36, 8, 14), white);
+  body.position.y = 0.3;
+  body.rotation.x = withSpreadWings ? Math.PI / 2.2 : -0.2;
+  body.castShadow = true;
+  g.add(body);
+
+  const back = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), darkBrown);
+  back.scale.set(0.95, 0.55, 1.45);
+  back.position.set(0, 0.35, -0.02);
+  g.add(back);
+
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.038, 0.36), darkBrown);
+  tail.position.set(0, 0.16, -0.28);
+  tail.rotation.x = withSpreadWings ? 0.08 : 0.65;
+  g.add(tail);
+
+  const span = withSpreadWings ? 1.15 : 0.68;
+  const leftWing = makeWingPivot(-1, 0.15, 0.34, 0.02, span, 0.32, darkBrown, mat(0x261d17, 0.8));
+  const rightWing = makeWingPivot(1, 0.15, 0.34, 0.02, span, 0.32, darkBrown, mat(0x261d17, 0.8));
+  g.add(leftWing, rightWing);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, withSpreadWings ? 0.36 : 0.6, withSpreadWings ? 0.28 : 0.07);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), white);
+  headGroup.add(head);
+  for (const s of [-1, 1]) {
+    const mask = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.15), darkBrown);
+    mask.position.set(s * 0.1, 0.01, 0.02);
+    headGroup.add(mask);
+  }
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.12, 8), beakMat);
+  beak.rotation.x = Math.PI / 2;
+  beak.position.set(0, -0.02, 0.14);
+  headGroup.add(beak);
+  addEyes(headGroup, 0.085, 0.02, 0.06, 0.02);
+  g.add(headGroup);
+
+  return { group: g, headGroup, leftWing, rightWing, centerOffset: 0.38 };
+}
+
 export function createWildlife(scene, world) {
+  const wildlifeRoot = new THREE.Group();
+  scene.add(wildlifeRoot);
+
   const animals = [];
+  const isDahariz = world.biomeId === 'dahariz';
+  const zMin = isDahariz ? -48 : -84;
+  const zMax = isDahariz ? 40 : 84;
+  const xMin = -84;
+  const xMax = 84;
 
   function findDryClearPos(sx, sz) {
     const isClear = (cx, cz) => {
+      if (cx < xMin || cx > xMax || cz < zMin || cz > zMax) return false;
       if (isDeepWater(cx, cz)) return false;
       for (const c of world.colliders) {
         const dx = cx - c.x;
         const dz = cz - c.z;
-        if (dx * dx + dz * dz < (c.r + 0.8) * (c.r + 0.8)) return false;
+        if (dx * dx + dz * dz < (c.r + 0.85) * (c.r + 0.85)) return false;
       }
       return true;
     };
     if (isClear(sx, sz)) return [sx, sz];
-    for (let r = 1.5; r <= 24; r += 1.5) {
+    for (let r = 1.5; r <= 28; r += 1.5) {
       for (let a = 0; a < 12; a++) {
         const ang = (a / 12) * Math.PI * 2;
         const nx = sx + Math.cos(ang) * r;
@@ -878,6 +1124,7 @@ export function createWildlife(scene, world) {
     const catalog = SPECIES_CATALOG.find((s) => s.id === speciesId);
     let built;
     if (speciesId === 'fox') built = buildFox();
+    else if (speciesId === 'arabianfox') built = buildFox(0xd9a15f, 1.3);
     else if (speciesId === 'deer') built = buildDeer();
     else if (speciesId === 'moose') built = buildMoose();
     else if (speciesId === 'bear') built = buildBear();
@@ -889,7 +1136,85 @@ export function createWildlife(scene, world) {
     else if (speciesId === 'duck') built = buildDuck();
     else if (speciesId === 'swan') built = buildSwan();
     else if (speciesId === 'heron') built = buildHeron();
-    else if (speciesId === 'kingfisher') built = buildSongbird(0x3a6e9c, 0xf2ede4, true);
+    else if (speciesId === 'greyheron') built = buildHeron(0x8896a3, 0x3f4752, 0xf2f0eb);
+    else if (speciesId === 'flamingo') {
+      built = buildLongWader({
+        bodyHex: 0xf48da6,
+        wingTipHex: 0x1e1c20,
+        legHex: 0xeb708c,
+        legHeight: 1.02,
+        neckHeight: 0.78,
+        scale: 1.02,
+        billStyle: 'hooked',
+      });
+    } else if (speciesId === 'spoonbill') {
+      built = buildLongWader({
+        bodyHex: 0xf7f5ef,
+        wingTipHex: 0xe6e1d5,
+        legHex: 0x24262b,
+        billHex: 0x252629,
+        legHeight: 0.76,
+        neckHeight: 0.56,
+        scale: 0.94,
+        billStyle: 'spoon',
+      });
+    } else if (speciesId === 'ibis') {
+      built = buildLongWader({
+        bodyHex: 0x5c2f24,
+        wingTipHex: 0x2c3b2e,
+        legHex: 0x3b3531,
+        billHex: 0x453b34,
+        legHeight: 0.54,
+        neckHeight: 0.42,
+        scale: 0.78,
+        billStyle: 'curved',
+      });
+    } else if (speciesId === 'egret') {
+      built = buildLongWader({
+        bodyHex: 0xfaf9f5,
+        wingTipHex: 0xfaf9f5,
+        legHex: 0x202328,
+        billHex: 0xeba92d,
+        legHeight: 0.88,
+        neckHeight: 0.66,
+        scale: 0.96,
+        billStyle: 'pointed',
+      });
+    } else if (speciesId === 'plover') {
+      built = buildCoastalBird({
+        bodyHex: 0xf3efe8,
+        backHex: 0xb89c78,
+        billHex: 0x232220,
+        legHex: 0x35322e,
+        span: 0.42,
+        scale: 0.72,
+        legHeight: 0.14,
+      });
+    } else if (speciesId === 'gull') {
+      built = buildCoastalBird({
+        bodyHex: 0xf7f4f0,
+        backHex: 0xbac3cc,
+        billHex: 0xb83535,
+        legHex: 0xc23e3e,
+        span: 0.92,
+        scale: 1.05,
+        legHeight: 0.18,
+      });
+    } else if (speciesId === 'tern') {
+      built = buildCoastalBird({
+        bodyHex: 0xf7f7f5,
+        backHex: 0xaab4be,
+        billHex: 0xe3392b,
+        legHex: 0x302926,
+        blackCap: true,
+        forkedTail: true,
+        span: 1.08,
+        scale: 1.08,
+        legHeight: 0.14,
+      });
+    } else if (speciesId === 'osprey') {
+      built = buildOsprey(!!extra.soaring);
+    } else if (speciesId === 'kingfisher') built = buildSongbird(0x3a6e9c, 0xf2ede4, true);
     else if (speciesId === 'cardinal') built = buildSongbird(0xd93030, 0xc42929, true);
     else if (speciesId === 'bluebird') built = buildSongbird(0x2f6ec4, 0xc96b38, false);
     else if (speciesId === 'owl') built = buildOwl();
@@ -898,10 +1223,10 @@ export function createWildlife(scene, world) {
     else if (speciesId === 'turtle') built = buildTurtle();
     else built = buildFrog();
 
-    const aquatic = speciesId === 'duck' || speciesId === 'swan';
+    const aquatic = speciesId === 'duck' || speciesId === 'swan' || (speciesId === 'gull' && !extra.soaring && !extra.perched);
     let spawnX = x;
     let spawnZ = z;
-    if (!extra.fixedPos && !aquatic && !extra.soaring) {
+    if (!extra.fixedPos && !aquatic && !extra.soaring && !extra.wader && !extra.shorebird) {
       [spawnX, spawnZ] = findDryClearPos(x, z);
     }
 
@@ -911,7 +1236,9 @@ export function createWildlife(scene, world) {
       y,
       extra.fixedPos ? extra.fixedPos.z : spawnZ
     );
-    scene.add(built.group);
+    const startYaw = Math.random() * Math.PI * 2;
+    if (!extra.stationary) built.group.rotation.y = startYaw;
+    wildlifeRoot.add(built.group);
 
     animals.push({
       speciesId,
@@ -931,203 +1258,398 @@ export function createWildlife(scene, world) {
       state: 'idle',
       behaviorLabel: extra.defaultBehavior || 'Resting',
       defaultBehavior: extra.defaultBehavior || 'Resting',
-      timer: Math.random() * 4,
+      timer: 0.6 + Math.random() * 4.0,
+      hopTimer: 12 + Math.random() * 18,
       targetPos: new THREE.Vector3(spawnX, y, spawnZ),
       homePos: new THREE.Vector3(spawnX, y, spawnZ),
+      baseSoarCenter: extra.soarCenter ? extra.soarCenter.clone() : null,
+      soarCenter: extra.soarCenter ? extra.soarCenter.clone() : null,
+      soarRadius: extra.soarRadius || 24,
       orbitCenter: new THREE.Vector3(spawnX, y, spawnZ),
       orbitAngle: 0,
       isDescending: false,
+      wanderHeading: startYaw,
+      wanderTurn: (Math.random() - 0.5) * 0.4,
       speed: extra.speed ?? 1.7,
       spookRadius: extra.spookRadius ?? 8.0,
       aquatic,
+      wader: !!extra.wader,
+      shorebird: !!extra.shorebird,
       stationary: !!extra.stationary,
+      perchedBird: !!extra.perchedBird,
+      perchTypes: extra.perchTypes || null,
       soaring: !!extra.soaring,
-      soarCenter: extra.soarCenter || null,
-      soarRadius: extra.soarRadius || 24,
       phase: Math.random() * Math.PI * 2,
     });
   }
 
-  // 38+ Living Wildlife Across the Valley (20 Distinct Species)
-  spawnAnimal('rabbit', -28, 32, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Nibbling Clover' });
-  spawnAnimal('rabbit', -20, 48, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Ear Twitching' });
-  spawnAnimal('rabbit', 4, 4, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Foraging' });
-  spawnAnimal('rabbit', 16, 28, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Nibbling Clover' });
-  spawnAnimal('rabbit', -6, 36, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Foraging' });
+  // Fallback valley wading list if none collected by world
+  const wadingPool =
+    world.wadingSpots && world.wadingSpots.length > 0
+      ? world.wadingSpots
+      : [
+          new THREE.Vector3(POND_CENTER.x - 11.2, WATER_LEVEL - 0.25, POND_CENTER.y + 8.8),
+          new THREE.Vector3(POND_CENTER.x + 10.5, WATER_LEVEL - 0.24, POND_CENTER.y - 7.5),
+          new THREE.Vector3(POND_CENTER.x + 9.2, WATER_LEVEL - 0.24, POND_CENTER.y + 9.8),
+          new THREE.Vector3(-4, WATER_LEVEL - 0.25, 11),
+          new THREE.Vector3(6, WATER_LEVEL - 0.25, 4),
+          new THREE.Vector3(-18, WATER_LEVEL - 0.25, 18),
+        ];
 
-  spawnAnimal('raccoon', -31, 36, { speed: 1.9, spookRadius: 7.0, defaultBehavior: 'Foraging by Trail' });
-  spawnAnimal('raccoon', -10, 6, { speed: 1.9, spookRadius: 7.0, defaultBehavior: 'Washing Paws by Creek' });
-  spawnAnimal('raccoon', 18, -11, { speed: 1.9, spookRadius: 7.0, defaultBehavior: 'Foraging Near Shore' });
+  const shorePool =
+    world.shoreSpots && world.shoreSpots.length > 0
+      ? world.shoreSpots
+      : [new THREE.Vector3(0, 0.05, 38), new THREE.Vector3(24, 0.05, 37), new THREE.Vector3(-24, 0.05, 37)];
 
-  spawnAnimal('fox', -25, 22, { speed: 2.4, spookRadius: 9.5, defaultBehavior: 'Sniffing Pine Trail' });
-  spawnAnimal('fox', 12, -26, { speed: 2.4, spookRadius: 9.5, defaultBehavior: 'Stalking Tall Grass' });
-  spawnAnimal('fox', -26, -24, { speed: 2.4, spookRadius: 9.5, defaultBehavior: 'Trotting Along Ridge' });
+  if (isDahariz) {
+    // ==========================================================
+    // KHOR AL DAHARIZ (SALALAH, OMAN) — REALISTIC COASTAL WILDLIFE
+    // ==========================================================
+    const pickWaderSpawn = (offsetIdx) =>
+      wadingPool[offsetIdx % wadingPool.length] || new THREE.Vector3(-6, WATER_LEVEL - 0.2, -3);
 
-  spawnAnimal('deer', 8, 22, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing Meadow' });
-  spawnAnimal('deer', 18, 6, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing Meadow' });
-  spawnAnimal('deer', -4, -18, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing Meadow' });
-  spawnAnimal('deer', 28, 18, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing Meadow' });
+    // 1. Flocks of Greater Flamingos filtering the central khawr shallows
+    for (let i = 0; i < 6; i++) {
+      const wp = pickWaderSpawn(i * 7 + 3);
+      spawnAnimal('flamingo', wp.x, wp.z, {
+        fixedPos: new THREE.Vector3(wp.x, WATER_LEVEL - 0.24, wp.z),
+        wader: true,
+        speed: 0.72,
+        spookRadius: 10.0,
+        defaultBehavior: 'Filtering Shallow Khawr',
+      });
+    }
 
-  spawnAnimal('moose', -26, 12, { speed: 1.8, spookRadius: 12.5, defaultBehavior: 'Wading Near Creek' });
-  spawnAnimal('moose', 18, -38, { speed: 1.8, spookRadius: 12.5, defaultBehavior: 'Browsing Willows' });
+    // 2. Eurasian Spoonbills sweeping their bills side to side
+    for (let i = 0; i < 4; i++) {
+      const wp = pickWaderSpawn(i * 11 + 19);
+      spawnAnimal('spoonbill', wp.x, wp.z, {
+        fixedPos: new THREE.Vector3(wp.x, WATER_LEVEL - 0.22, wp.z),
+        wader: true,
+        speed: 0.78,
+        spookRadius: 9.0,
+        defaultBehavior: 'Sweeping Bill in Mudflats',
+      });
+    }
 
-  spawnAnimal('bear', -54, -22, { speed: 1.75, spookRadius: 13.0, defaultBehavior: 'Foraging in Pines' });
-  spawnAnimal('bear', 44, 24, { speed: 1.75, spookRadius: 13.0, defaultBehavior: 'Sniffing Berry Bushes' });
+    // 3. Glossy Ibises probing mudflats and mangrove margins
+    for (let i = 0; i < 4; i++) {
+      const wp = pickWaderSpawn(i * 13 + 31);
+      spawnAnimal('ibis', wp.x, wp.z, {
+        fixedPos: new THREE.Vector3(wp.x, WATER_LEVEL - 0.16, wp.z),
+        wader: true,
+        speed: 0.9,
+        spookRadius: 7.5,
+        defaultBehavior: 'Probing Mudflats',
+      });
+    }
 
-  spawnAnimal('wolf', -16, -54, { speed: 2.6, spookRadius: 12.5, defaultBehavior: 'Patrolling Ridge' });
-  spawnAnimal('wolf', -52, 8, { speed: 2.6, spookRadius: 12.5, defaultBehavior: 'Trotting Through Woods' });
+    // 4. Great White Egrets & Grey Herons
+    for (let i = 0; i < 4; i++) {
+      const wp = pickWaderSpawn(i * 9 + 41);
+      spawnAnimal('egret', wp.x, wp.z, {
+        fixedPos: new THREE.Vector3(wp.x, WATER_LEVEL - 0.22, wp.z),
+        wader: true,
+        speed: 0.68,
+        spookRadius: 8.5,
+        defaultBehavior: 'Stalking Lagoon Shallows',
+      });
+    }
+    for (let i = 0; i < 3; i++) {
+      const wp = pickWaderSpawn(i * 17 + 53);
+      spawnAnimal('greyheron', wp.x, wp.z, {
+        fixedPos: new THREE.Vector3(wp.x, WATER_LEVEL - 0.24, wp.z),
+        wader: true,
+        speed: 0.62,
+        spookRadius: 8.5,
+        defaultBehavior: 'Standing Poised in Reeds',
+      });
+    }
 
-  spawnAnimal('badger', -24, -40, { speed: 1.6, spookRadius: 6.5, defaultBehavior: 'Digging Near Rocks' });
-  spawnAnimal('badger', 2, -48, { speed: 1.6, spookRadius: 6.5, defaultBehavior: 'Sniffing Burrow' });
+    // 5. Kentish Plovers darting along Dahariz Beach & surf line
+    for (let i = 0; i < 5; i++) {
+      const sp = shorePool[(i * 9) % shorePool.length];
+      spawnAnimal('plover', sp.x, sp.z, {
+        fixedPos: sp.clone(),
+        shorebird: true,
+        speed: 2.3,
+        spookRadius: 6.5,
+        defaultBehavior: 'Scurrying Along Surf',
+      });
+    }
 
-  // Squirrels on fallen logs
-  for (let i = 0; i < Math.min(4, world.logSpots.length); i++) {
-    const lp = world.logSpots[i];
-    spawnAnimal('squirrel', lp.x, lp.z, {
-      fixedPos: lp.clone(),
+    // 6. Slender-billed Gulls floating on khawr + soaring above surf
+    for (let i = 0; i < 4; i++) {
+      const gx = -20 + i * 13;
+      const gz = -4 + (i % 2) * 5;
+      spawnAnimal('gull', gx, gz, {
+        fixedPos: new THREE.Vector3(gx, WATER_LEVEL - 0.03, gz),
+        speed: 1.05,
+        spookRadius: 7.5,
+        defaultBehavior: 'Floating on Lagoon',
+      });
+    }
+    spawnAnimal('gull', 10, 32, {
+      fixedPos: new THREE.Vector3(10, 14, 32),
+      soaring: true,
+      soarCenter: new THREE.Vector3(6, 14, 32),
+      soarRadius: 24,
+      defaultBehavior: 'Gliding Over Dahariz Surf',
+    });
+
+    // 7. Caspian Terns (soaring + perched on coastal boulders)
+    spawnAnimal('tern', -12, 24, {
+      fixedPos: new THREE.Vector3(-12, 16, 24),
+      soaring: true,
+      soarCenter: new THREE.Vector3(-10, 16, 24),
+      soarRadius: 28,
+      defaultBehavior: 'Scanning Lagoon for Mullet',
+    });
+    const daharizRocks = world.perches.filter((p) => p.type === 'rock');
+    if (daharizRocks.length > 0) {
+      const p = daharizRocks[0];
+      spawnAnimal('tern', p.pos.x, p.pos.z, {
+        fixedPos: p.pos.clone(),
+        stationary: true,
+        perchedBird: true,
+        perchTypes: ['rock', 'mangrove'],
+        spookRadius: 6.5,
+        defaultBehavior: 'Resting on Coastal Stone',
+      });
+    }
+
+    // 8. Osprey perched on palm crown + Osprey soaring high over the khawr
+    const palmPerches = world.perches.filter((p) => p.type === 'palm' || p.type === 'mangrove');
+    if (palmPerches.length > 0) {
+      const pp = palmPerches[0];
+      spawnAnimal('osprey', pp.pos.x, pp.pos.z, {
+        fixedPos: pp.pos.clone(),
+        stationary: true,
+        perchedBird: true,
+        perchTypes: ['palm', 'mangrove'],
+        spookRadius: 8.0,
+        defaultBehavior: 'Scanning Khawr from Palm',
+      });
+    }
+    spawnAnimal('osprey', 0, -2, {
+      fixedPos: new THREE.Vector3(0, 23, -2),
+      soaring: true,
+      soarCenter: new THREE.Vector3(0, 23, -2),
+      soarRadius: 34,
+      defaultBehavior: 'Circling High Above Lagoon',
+    });
+
+    // 9. Arabian Red Foxes roaming the palm groves & sandy dunes
+    spawnAnimal('arabianfox', -38, -28, { speed: 2.45, spookRadius: 10.5, defaultBehavior: 'Prowling Coastal Palms' });
+    spawnAnimal('arabianfox', 36, 18, { speed: 2.45, spookRadius: 10.5, defaultBehavior: 'Trotting Along Dunes' });
+    spawnAnimal('arabianfox', 18, -36, { speed: 2.45, spookRadius: 10.5, defaultBehavior: 'Sniffing Desert Scrub' });
+  } else {
+    // ==========================================================
+    // PINEWOOD VALLEY — FULL ROAMING ECOSYSTEM (20 SPECIES)
+    // ==========================================================
+    spawnAnimal('rabbit', -28, 32, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Nibbling Clover' });
+    spawnAnimal('rabbit', -20, 48, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Ear Twitching' });
+    spawnAnimal('rabbit', 4, 4, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Foraging' });
+    spawnAnimal('rabbit', 16, 28, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Nibbling Clover' });
+    spawnAnimal('rabbit', -6, 36, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Foraging' });
+
+    spawnAnimal('raccoon', -31, 36, { speed: 1.9, spookRadius: 7.0, defaultBehavior: 'Foraging by Trail' });
+    spawnAnimal('raccoon', -10, 6, { speed: 1.9, spookRadius: 7.0, defaultBehavior: 'Washing Paws by Creek' });
+    spawnAnimal('raccoon', 18, -11, { speed: 1.9, spookRadius: 7.0, defaultBehavior: 'Foraging Near Shore' });
+
+    spawnAnimal('fox', -25, 22, { speed: 2.4, spookRadius: 9.5, defaultBehavior: 'Sniffing Pine Trail' });
+    spawnAnimal('fox', 12, -26, { speed: 2.4, spookRadius: 9.5, defaultBehavior: 'Stalking Tall Grass' });
+    spawnAnimal('fox', -26, -24, { speed: 2.4, spookRadius: 9.5, defaultBehavior: 'Trotting Along Ridge' });
+
+    spawnAnimal('deer', 8, 22, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing Meadow' });
+    spawnAnimal('deer', 18, 6, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing Meadow' });
+    spawnAnimal('deer', -4, -18, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing Meadow' });
+    spawnAnimal('deer', 28, 18, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing Meadow' });
+
+    spawnAnimal('moose', -26, 12, { speed: 1.8, spookRadius: 12.5, defaultBehavior: 'Wading Near Creek' });
+    spawnAnimal('moose', 18, -38, { speed: 1.8, spookRadius: 12.5, defaultBehavior: 'Browsing Willows' });
+
+    spawnAnimal('bear', -54, -22, { speed: 1.75, spookRadius: 13.0, defaultBehavior: 'Foraging in Pines' });
+    spawnAnimal('bear', 44, 24, { speed: 1.75, spookRadius: 13.0, defaultBehavior: 'Sniffing Berry Bushes' });
+
+    spawnAnimal('wolf', -16, -54, { speed: 2.6, spookRadius: 12.5, defaultBehavior: 'Patrolling Ridge' });
+    spawnAnimal('wolf', -52, 8, { speed: 2.6, spookRadius: 12.5, defaultBehavior: 'Trotting Through Woods' });
+
+    spawnAnimal('badger', -24, -40, { speed: 1.6, spookRadius: 6.5, defaultBehavior: 'Digging Near Rocks' });
+    spawnAnimal('badger', 2, -48, { speed: 1.6, spookRadius: 6.5, defaultBehavior: 'Sniffing Burrow' });
+
+    for (let i = 0; i < Math.min(4, world.logSpots.length); i++) {
+      const lp = world.logSpots[i];
+      spawnAnimal('squirrel', lp.x, lp.z, {
+        fixedPos: lp.clone(),
+        stationary: true,
+        spookRadius: 4.5,
+        defaultBehavior: 'Perched on Mossy Log',
+      });
+    }
+
+    spawnAnimal('duck', POND_CENTER.x + 3, POND_CENTER.y - 2, {
+      fixedPos: new THREE.Vector3(POND_CENTER.x + 3, WATER_LEVEL - 0.04, POND_CENTER.y - 2),
+      speed: 1.2,
+      spookRadius: 6.0,
+      defaultBehavior: 'Gliding on Pond',
+    });
+    spawnAnimal('duck', POND_CENTER.x - 4, POND_CENTER.y - 4, {
+      fixedPos: new THREE.Vector3(POND_CENTER.x - 4, WATER_LEVEL - 0.04, POND_CENTER.y - 4),
+      speed: 1.1,
+      spookRadius: 6.0,
+      defaultBehavior: 'Paddling Gently',
+    });
+    spawnAnimal('duck', POND_CENTER.x + 6, POND_CENTER.y + 4, {
+      fixedPos: new THREE.Vector3(POND_CENTER.x + 6, WATER_LEVEL - 0.04, POND_CENTER.y + 4),
+      speed: 1.15,
+      spookRadius: 6.0,
+      defaultBehavior: 'Dipping for Food',
+    });
+
+    spawnAnimal('swan', POND_CENTER.x - 1, POND_CENTER.y + 6, {
+      fixedPos: new THREE.Vector3(POND_CENTER.x - 1, WATER_LEVEL - 0.04, POND_CENTER.y + 6),
+      speed: 0.95,
+      spookRadius: 6.5,
+      defaultBehavior: 'Gliding Gracefully',
+    });
+    spawnAnimal('swan', POND_CENTER.x + 5, POND_CENTER.y - 7, {
+      fixedPos: new THREE.Vector3(POND_CENTER.x + 5, WATER_LEVEL - 0.04, POND_CENTER.y - 7),
+      speed: 0.9,
+      spookRadius: 6.5,
+      defaultBehavior: 'Gliding Gracefully',
+    });
+
+    spawnAnimal('heron', POND_CENTER.x - 11.2, POND_CENTER.y + 8.8, {
+      fixedPos: new THREE.Vector3(POND_CENTER.x - 11.2, WATER_LEVEL - 0.25, POND_CENTER.y + 8.8),
+      wader: true,
+      speed: 0.65,
+      spookRadius: 7.5,
+      defaultBehavior: 'Stalking Fish in Shallows',
+    });
+    spawnAnimal('heron', -4, 11, {
+      fixedPos: new THREE.Vector3(-4, WATER_LEVEL - 0.25, 11),
+      wader: true,
+      speed: 0.65,
+      spookRadius: 7.5,
+      defaultBehavior: 'Wading in Creek',
+    });
+
+    spawnAnimal('kingfisher', -16.8, 14.5, {
+      fixedPos: new THREE.Vector3(-16.8, 1.38, 14.5),
+      stationary: true,
+      perchedBird: true,
+      perchTypes: ['fence', 'rock', 'tree'],
+      spookRadius: 5.0,
+      defaultBehavior: 'Watching Creek from Rail',
+    });
+
+    spawnAnimal('turtle', world.turtleRockPos.x, world.turtleRockPos.z, {
+      fixedPos: new THREE.Vector3(world.turtleRockPos.x, world.turtleRockPos.y + 0.59, world.turtleRockPos.z),
       stationary: true,
       spookRadius: 4.5,
-      defaultBehavior: 'Perched on Mossy Log',
+      defaultBehavior: 'Sunbathing on Rock',
     });
-  }
 
-  // Pond & Creek Birds + Reptiles + Amphibians
-  spawnAnimal('duck', POND_CENTER.x + 3, POND_CENTER.y - 2, {
-    fixedPos: new THREE.Vector3(POND_CENTER.x + 3, WATER_LEVEL - 0.04, POND_CENTER.y - 2),
-    speed: 1.2,
-    spookRadius: 6.0,
-    defaultBehavior: 'Gliding on Pond',
-  });
-  spawnAnimal('duck', POND_CENTER.x - 4, POND_CENTER.y - 4, {
-    fixedPos: new THREE.Vector3(POND_CENTER.x - 4, WATER_LEVEL - 0.04, POND_CENTER.y - 4),
-    speed: 1.1,
-    spookRadius: 6.0,
-    defaultBehavior: 'Paddling Gently',
-  });
-  spawnAnimal('duck', POND_CENTER.x + 6, POND_CENTER.y + 4, {
-    fixedPos: new THREE.Vector3(POND_CENTER.x + 6, WATER_LEVEL - 0.04, POND_CENTER.y + 4),
-    speed: 1.15,
-    spookRadius: 6.0,
-    defaultBehavior: 'Dipping for Food',
-  });
+    for (let i = 0; i < Math.min(3, world.lilyPadPositions.length); i++) {
+      const lp = world.lilyPadPositions[i * 3] || world.lilyPadPositions[i];
+      spawnAnimal('frog', lp.x, lp.z, {
+        fixedPos: lp.clone(),
+        stationary: true,
+        spookRadius: 4.0,
+        defaultBehavior: 'Resting on Lily Pad',
+      });
+    }
 
-  spawnAnimal('swan', POND_CENTER.x - 1, POND_CENTER.y + 6, {
-    fixedPos: new THREE.Vector3(POND_CENTER.x - 1, WATER_LEVEL - 0.04, POND_CENTER.y + 6),
-    speed: 0.95,
-    spookRadius: 6.5,
-    defaultBehavior: 'Gliding Gracefully',
-  });
-  spawnAnimal('swan', POND_CENTER.x + 5, POND_CENTER.y - 7, {
-    fixedPos: new THREE.Vector3(POND_CENTER.x + 5, WATER_LEVEL - 0.04, POND_CENTER.y - 7),
-    speed: 0.9,
-    spookRadius: 6.5,
-    defaultBehavior: 'Gliding Gracefully',
-  });
+    const rockPerches = world.perches.filter((p) => p.type === 'rock');
+    for (let i = 0; i < Math.min(3, rockPerches.length); i++) {
+      const p = rockPerches[i * 3] || rockPerches[i];
+      spawnAnimal('cardinal', p.pos.x, p.pos.z, {
+        fixedPos: p.pos.clone(),
+        stationary: true,
+        perchedBird: true,
+        perchTypes: ['rock', 'fence', 'tree'],
+        spookRadius: 5.5,
+        defaultBehavior: 'Perched & Singing',
+      });
+    }
 
-  spawnAnimal('heron', POND_CENTER.x - 11.2, POND_CENTER.y + 8.8, {
-    fixedPos: new THREE.Vector3(POND_CENTER.x - 11.2, WATER_LEVEL - 0.25, POND_CENTER.y + 8.8),
-    stationary: true,
-    spookRadius: 7.5,
-    defaultBehavior: 'Stalking Fish in Shallows',
-  });
-  spawnAnimal('heron', -4, 11, {
-    fixedPos: new THREE.Vector3(-4, WATER_LEVEL - 0.25, 11),
-    stationary: true,
-    spookRadius: 7.5,
-    defaultBehavior: 'Wading in Creek',
-  });
+    const fencePerches = world.perches.filter((p) => p.type === 'fence');
+    for (const p of fencePerches) {
+      spawnAnimal('bluebird', p.pos.x, p.pos.z, {
+        fixedPos: p.pos.clone(),
+        stationary: true,
+        perchedBird: true,
+        perchTypes: ['fence', 'rock', 'tree'],
+        spookRadius: 5.5,
+        defaultBehavior: 'Singing on Post',
+      });
+    }
 
-  spawnAnimal('kingfisher', -16.8, 14.5, {
-    fixedPos: new THREE.Vector3(-16.8, 1.38, 14.5),
-    stationary: true,
-    spookRadius: 5.0,
-    defaultBehavior: 'Watching Creek from Rail',
-  });
+    const treePerches = world.perches.filter((p) => p.type === 'tree');
+    for (let i = 0; i < Math.min(3, treePerches.length); i++) {
+      const p = treePerches[i * 3] || treePerches[i];
+      spawnAnimal('owl', p.pos.x, p.pos.z, {
+        fixedPos: p.pos.clone(),
+        stationary: true,
+        perchedBird: true,
+        perchTypes: ['tree'],
+        spookRadius: 4.0,
+        defaultBehavior: 'Watching from Pine',
+      });
+    }
 
-  spawnAnimal('turtle', world.turtleRockPos.x, world.turtleRockPos.z, {
-    fixedPos: new THREE.Vector3(world.turtleRockPos.x, world.turtleRockPos.y + 0.59, world.turtleRockPos.z),
-    stationary: true,
-    spookRadius: 4.5,
-    defaultBehavior: 'Sunbathing on Rock',
-  });
-
-  for (let i = 0; i < Math.min(3, world.lilyPadPositions.length); i++) {
-    const lp = world.lilyPadPositions[i * 3] || world.lilyPadPositions[i];
-    spawnAnimal('frog', lp.x, lp.z, {
-      fixedPos: lp.clone(),
+    spawnAnimal('hawk', world.hawkRockPos.x, world.hawkRockPos.z, {
+      fixedPos: world.hawkRockPos.clone(),
       stationary: true,
-      spookRadius: 4.0,
-      defaultBehavior: 'Resting on Lily Pad',
+      perchedBird: true,
+      perchTypes: ['rock', 'tree'],
+      spookRadius: 5.0,
+      defaultBehavior: 'Surveying the Valley',
+    });
+    spawnAnimal('hawk', 0, 0, {
+      fixedPos: new THREE.Vector3(0, 22, 0),
+      soaring: true,
+      soarCenter: new THREE.Vector3(0, 22, 0),
+      soarRadius: 34,
+      defaultBehavior: 'Soaring High Overhead',
+    });
+    spawnAnimal('eagle', POND_CENTER.x, POND_CENTER.y, {
+      fixedPos: new THREE.Vector3(POND_CENTER.x, 26, POND_CENTER.y),
+      soaring: true,
+      soarCenter: new THREE.Vector3(POND_CENTER.x, 26, POND_CENTER.y),
+      soarRadius: 28,
+      defaultBehavior: 'Soaring Above Pond',
     });
   }
 
-  const rockPerches = world.perches.filter((p) => p.type === 'rock');
-  for (let i = 0; i < Math.min(3, rockPerches.length); i++) {
-    const p = rockPerches[i * 3] || rockPerches[i];
-    spawnAnimal('cardinal', p.pos.x, p.pos.z, {
-      fixedPos: p.pos.clone(),
-      stationary: true,
-      spookRadius: 5.5,
-      defaultBehavior: 'Perched & Singing',
-    });
-  }
-
-  const fencePerches = world.perches.filter((p) => p.type === 'fence');
-  for (const p of fencePerches) {
-    spawnAnimal('bluebird', p.pos.x, p.pos.z, {
-      fixedPos: p.pos.clone(),
-      stationary: true,
-      spookRadius: 5.5,
-      defaultBehavior: 'Singing on Post',
-    });
-  }
-
-  const treePerches = world.perches.filter((p) => p.type === 'tree');
-  for (let i = 0; i < Math.min(3, treePerches.length); i++) {
-    const p = treePerches[i * 3] || treePerches[i];
-    spawnAnimal('owl', p.pos.x, p.pos.z, {
-      fixedPos: p.pos.clone(),
-      stationary: true,
-      spookRadius: 4.0,
-      defaultBehavior: 'Watching from Pine',
-    });
-  }
-
-  spawnAnimal('hawk', world.hawkRockPos.x, world.hawkRockPos.z, {
-    fixedPos: world.hawkRockPos.clone(),
-    stationary: true,
-    spookRadius: 5.0,
-    defaultBehavior: 'Surveying the Valley',
-  });
-  spawnAnimal('hawk', 0, 0, {
-    fixedPos: new THREE.Vector3(0, 22, 0),
-    soaring: true,
-    soarCenter: new THREE.Vector3(0, 22, 0),
-    soarRadius: 34,
-    defaultBehavior: 'Soaring High Overhead',
-  });
-  spawnAnimal('eagle', POND_CENTER.x, POND_CENTER.y, {
-    fixedPos: new THREE.Vector3(POND_CENTER.x, 26, POND_CENTER.y),
-    soaring: true,
-    soarCenter: new THREE.Vector3(POND_CENTER.x, 26, POND_CENTER.y),
-    soarRadius: 28,
-    defaultBehavior: 'Soaring Above Pond',
-  });
-
-  function pickLandTarget(origin, radius = 15) {
-    for (let i = 0; i < 12; i++) {
+  // Pick truly varied, biome-wide waypoints instead of looping around spawn
+  function pickRoamLandTarget(currentPos, minDist = 14, maxDist = 52) {
+    for (let i = 0; i < 18; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 3 + Math.random() * radius;
-      const nx = THREE.MathUtils.clamp(origin.x + Math.cos(a) * r, -82, 82);
-      const nz = THREE.MathUtils.clamp(origin.z + Math.sin(a) * r, -82, 82);
+      const r = minDist + Math.random() * (maxDist - minDist);
+      const nx = THREE.MathUtils.clamp(currentPos.x + Math.cos(a) * r, xMin, xMax);
+      const nz = THREE.MathUtils.clamp(currentPos.z + Math.sin(a) * r, zMin, zMax);
+      // Avoid walking straight through cabin interior
+      if (!isDahariz && nx > -51 && nx < -38 && nz > 41 && nz < 51) continue;
       if (!isDeepWater(nx, nz)) {
         return new THREE.Vector3(nx, getTerrainHeight(nx, nz), nz);
       }
     }
-    return origin.clone();
+    return currentPos.clone();
   }
 
-  function pickPondTarget() {
+  function pickWaterTarget(currentPos) {
+    if (isDahariz) {
+      for (let i = 0; i < 14; i++) {
+        const nx = -36 + Math.random() * 72;
+        const nz = -14 + Math.random() * 20;
+        if (getTerrainHeight(nx, nz) < WATER_LEVEL - 0.12) {
+          return new THREE.Vector3(nx, WATER_LEVEL - 0.03, nz);
+        }
+      }
+      return new THREE.Vector3(-4 + (Math.random() - 0.5) * 20, WATER_LEVEL - 0.03, -3 + (Math.random() - 0.5) * 8);
+    }
     const a = Math.random() * Math.PI * 2;
     const r = 1.8 + Math.random() * (POND_RADIUS - 4.0);
     return new THREE.Vector3(
@@ -1137,26 +1659,234 @@ export function createWildlife(scene, world) {
     );
   }
 
+  function pickRandomPerch(a) {
+    if (!world.perches || world.perches.length === 0) return a.homePos.clone();
+    const candidates = a.perchTypes
+      ? world.perches.filter((p) => a.perchTypes.includes(p.type))
+      : world.perches;
+    const list = candidates.length > 0 ? candidates : world.perches;
+    // Prefer a different perch at least 4m away
+    const far = list.filter((p) => p.pos.distanceToSquared(a.group.position) > 16);
+    const pool = far.length > 0 ? far : list;
+    return pool[Math.floor(Math.random() * pool.length)].pos.clone();
+  }
+
+  function pickRandomWadingSpot(currentPos, minDist = 3, maxDist = 28) {
+    const close = wadingPool.filter((w) => {
+      const d = w.distanceTo(currentPos);
+      return d >= minDist && d <= maxDist;
+    });
+    const pool = close.length > 0 ? close : wadingPool;
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    return new THREE.Vector3(chosen.x, WATER_LEVEL - 0.22, chosen.z);
+  }
+
+  function pickRandomShoreSpot(currentPos) {
+    const pool = shorePool.filter((s) => s.distanceTo(currentPos) > 4);
+    const list = pool.length > 0 ? pool : shorePool;
+    return list[Math.floor(Math.random() * list.length)].clone();
+  }
+
   const tmpVec = new THREE.Vector3();
   const tmpAway = new THREE.Vector3();
 
+  function updateFlyState(a, dt, elapsed, threatPos, distPlayer, playerSpook, distCar, carSpook, isLargeBird, targetFn) {
+    if (a.state !== 'fly_away' && a.state !== 'return_perch') {
+      a.group.rotation.x = THREE.MathUtils.lerp(a.group.rotation.x, 0, Math.min(1, dt * 6));
+      a.group.rotation.z = THREE.MathUtils.lerp(a.group.rotation.z, 0, Math.min(1, dt * 6));
+
+      if (a.bodyTiltGroup && a.legsPivot) {
+        a.bodyTiltGroup.rotation.x = THREE.MathUtils.lerp(a.bodyTiltGroup.rotation.x, 0, Math.min(1, dt * 6));
+        a.legsPivot.rotation.x = THREE.MathUtils.lerp(a.legsPivot.rotation.x, 0, Math.min(1, dt * 6));
+        a.headGroup.position.set(0, 0.1, 0.24);
+      }
+      if (a.leftWing && a.rightWing) {
+        a.leftWing.rotation.z = THREE.MathUtils.lerp(a.leftWing.rotation.z, 1.25, Math.min(1, dt * 8));
+        a.rightWing.rotation.z = THREE.MathUtils.lerp(a.rightWing.rotation.z, -1.25, Math.min(1, dt * 8));
+      }
+
+      a.hopTimer -= dt;
+      if (threatPos || (a.perchedBird && a.hopTimer <= 0)) {
+        a.state = 'fly_away';
+        a.isDescending = false;
+        a.timer = isLargeBird ? 3.8 : 2.9;
+        a.hopTimer = 14 + Math.random() * 20;
+        // Pick a brand-new landing perch/wading spot across the map!
+        a.homePos.copy(targetFn(a));
+        if (threatPos) {
+          tmpAway.copy(a.group.position).sub(threatPos).setY(0).normalize();
+        } else {
+          const randAng = Math.random() * Math.PI * 2;
+          tmpAway.set(Math.cos(randAng), 0, Math.sin(randAng));
+        }
+        a.targetPos.set(
+          THREE.MathUtils.clamp(a.group.position.x + tmpAway.x * (isLargeBird ? 26 : 16), -88, 88),
+          Math.max(a.group.position.y, a.homePos.y) + (isLargeBird ? 9.5 : 7.5) + Math.random() * 3.5,
+          THREE.MathUtils.clamp(a.group.position.z + tmpAway.z * (isLargeBird ? 26 : 16), -88, 88)
+        );
+        return true;
+      }
+      return false;
+    }
+
+    if (a.state === 'fly_away') {
+      a.timer -= dt;
+      tmpVec.copy(a.targetPos).sub(a.group.position);
+      const dist = tmpVec.length();
+
+      if (dist > 0.9 && a.timer > 0) {
+        tmpVec.normalize();
+        const flySpeed = isLargeBird ? 7.6 : 9.4;
+        a.group.position.addScaledVector(tmpVec, flySpeed * dt);
+
+        const targetYaw = Math.atan2(tmpVec.x, tmpVec.z);
+        const yawDiff = (((targetYaw - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+        a.group.rotation.order = 'YXZ';
+        a.group.rotation.y += yawDiff * Math.min(1, dt * 6);
+        a.group.rotation.x = THREE.MathUtils.lerp(a.group.rotation.x, -tmpVec.y * 0.6, Math.min(1, dt * 6));
+        a.group.rotation.z = THREE.MathUtils.lerp(a.group.rotation.z, THREE.MathUtils.clamp(-yawDiff * 0.45, -0.45, 0.45), Math.min(1, dt * 5));
+
+        if (a.bodyTiltGroup && a.legsPivot) {
+          a.bodyTiltGroup.rotation.x = THREE.MathUtils.lerp(a.bodyTiltGroup.rotation.x, 0.0, Math.min(1, dt * 5));
+          // Positive X rotation trails downward-hanging legs cleanly backward (-Z) behind tail!
+          a.legsPivot.rotation.x = THREE.MathUtils.lerp(a.legsPivot.rotation.x, 1.44, Math.min(1, dt * 5));
+          const flyNeckAngle = a.speciesId === 'heron' || a.speciesId === 'greyheron' ? 0.35 : 1.05;
+          a.headGroup.position.set(0, 0.04, 0.2);
+          a.headGroup.rotation.x = THREE.MathUtils.lerp(a.headGroup.rotation.x, flyNeckAngle, Math.min(1, dt * 5));
+        }
+        if (a.leftWing && a.rightWing) {
+          const flapSpeed = isLargeBird ? 7.4 : 18.5;
+          const flapAmp = isLargeBird ? 0.58 : 0.72;
+          const flap = Math.sin(elapsed * flapSpeed + a.phase) * flapAmp;
+          a.leftWing.rotation.z = flap;
+          a.rightWing.rotation.z = -flap;
+        }
+        a.behaviorLabel = 'Taking Flight!';
+      } else {
+        const radius = isLargeBird ? 9.5 : 5.5;
+        a.orbitAngle = Math.atan2(a.group.position.z - a.homePos.z, a.group.position.x - a.homePos.x);
+        a.orbitCenter.set(
+          a.group.position.x - Math.cos(a.orbitAngle) * radius,
+          a.group.position.y,
+          a.group.position.z - Math.sin(a.orbitAngle) * radius
+        );
+        a.isDescending = false;
+        a.state = 'return_perch';
+        a.timer = 3.2;
+      }
+      return true;
+    }
+
+    if (a.state === 'return_perch') {
+      a.timer -= dt;
+      const coastClear = distPlayer > playerSpook + 3.5 && (carSpook === 0 || distCar > carSpook + 3.5);
+
+      if (a.isDescending && !coastClear) {
+        a.state = 'fly_away';
+        a.isDescending = false;
+        a.timer = 3.0;
+        a.homePos.copy(targetFn(a));
+        tmpAway.copy(a.group.position).sub(threatPos || playerPos).setY(0).normalize();
+        a.targetPos.set(
+          THREE.MathUtils.clamp(a.group.position.x + tmpAway.x * 18, -88, 88),
+          a.homePos.y + 9.0,
+          THREE.MathUtils.clamp(a.group.position.z + tmpAway.z * 18, -88, 88)
+        );
+      } else if ((a.timer <= 0 && coastClear) || a.isDescending) {
+        a.isDescending = true;
+        tmpVec.copy(a.homePos).sub(a.group.position);
+        const dist = tmpVec.length();
+        if (dist < 0.45) {
+          a.group.position.copy(a.homePos);
+          a.isDescending = false;
+          a.state = 'idle';
+          a.timer = 2.0 + Math.random() * 4.0;
+        } else {
+          tmpVec.normalize();
+          const retSpeed = isLargeBird ? 6.2 : 7.2;
+          a.group.position.addScaledVector(tmpVec, retSpeed * dt);
+
+          const targetYaw = Math.atan2(tmpVec.x, tmpVec.z);
+          const yawDiff = (((targetYaw - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+          a.group.rotation.order = 'YXZ';
+          a.group.rotation.y += yawDiff * Math.min(1, dt * 5);
+          a.group.rotation.x = THREE.MathUtils.lerp(a.group.rotation.x, -tmpVec.y * 0.5, Math.min(1, dt * 5));
+          a.group.rotation.z = THREE.MathUtils.lerp(a.group.rotation.z, 0, Math.min(1, dt * 5));
+
+          if (a.bodyTiltGroup && a.legsPivot) {
+            const landingT = THREE.MathUtils.clamp(1 - dist / 6, 0, 1);
+            const flyNeckAngle = a.speciesId === 'heron' || a.speciesId === 'greyheron' ? 0.35 : 1.05;
+            a.bodyTiltGroup.rotation.x = 0;
+            a.legsPivot.rotation.x = THREE.MathUtils.lerp(1.44, 0, landingT);
+            a.headGroup.rotation.x = THREE.MathUtils.lerp(flyNeckAngle, 0, landingT);
+            a.headGroup.position.set(0, THREE.MathUtils.lerp(0.04, 0.1, landingT), THREE.MathUtils.lerp(0.2, 0.24, landingT));
+          }
+          if (a.leftWing && a.rightWing) {
+            const flapSpeed = isLargeBird ? 6.5 : 15.0;
+            const flap = Math.sin(elapsed * flapSpeed + a.phase) * 0.42;
+            a.leftWing.rotation.z = flap;
+            a.rightWing.rotation.z = -flap;
+          }
+          a.behaviorLabel = 'Landing';
+        }
+      } else {
+        const angSpeed = isLargeBird ? 0.58 : 0.95;
+        const radius = isLargeBird ? 9.5 : 5.5;
+        a.orbitAngle += angSpeed * dt;
+        a.group.position.x = a.orbitCenter.x + Math.cos(a.orbitAngle) * radius;
+        a.group.position.z = a.orbitCenter.z + Math.sin(a.orbitAngle) * radius;
+        a.group.position.y = a.orbitCenter.y + Math.sin(elapsed * 1.1 + a.phase) * 0.6;
+        a.group.rotation.order = 'YXZ';
+        a.group.rotation.y = -a.orbitAngle;
+        a.group.rotation.z = 0.28;
+        a.group.rotation.x = 0;
+
+        if (a.bodyTiltGroup && a.legsPivot) {
+          const flyNeckAngle = a.speciesId === 'heron' || a.speciesId === 'greyheron' ? 0.35 : 1.05;
+          a.bodyTiltGroup.rotation.x = 0;
+          a.legsPivot.rotation.x = 1.44;
+          a.headGroup.rotation.x = flyNeckAngle;
+          a.headGroup.position.set(0, 0.04, 0.2);
+        }
+        if (a.leftWing && a.rightWing) {
+          const cycle = (elapsed * 0.45 + a.phase) % 1;
+          const flapSpeed = isLargeBird ? 6.8 : 16.0;
+          const flap = cycle < 0.55 ? Math.sin(elapsed * flapSpeed + a.phase) * 0.48 : 0.08;
+          a.leftWing.rotation.z = flap;
+          a.rightWing.rotation.z = -flap;
+        }
+        a.behaviorLabel = 'Circling Overhead';
+      }
+      return true;
+    }
+
+    return false;
+  }
+
   function update(dt, elapsed, playerPos, isSneaking, stealthMult, carPos, carSpeed) {
     for (const a of animals) {
-      if (a.soaring && a.soarCenter) {
-        const ang = elapsed * 0.22 + a.phase;
-        const nx = a.soarCenter.x + Math.cos(ang) * a.soarRadius;
-        const nz = a.soarCenter.z + Math.sin(ang) * a.soarRadius;
-        const ny = a.soarCenter.y + Math.sin(elapsed * 0.7 + a.phase) * 1.8;
+      // 1. Soaring Raptors & Coastal Seabirds (drifting thermals, zero rigid tracks)
+      if (a.soaring && a.baseSoarCenter) {
+        const driftX = Math.sin(elapsed * 0.045 + a.phase) * 18 + Math.cos(elapsed * 0.023 + a.phase * 1.7) * 10;
+        const driftZ = Math.cos(elapsed * 0.038 + a.phase * 1.3) * 14;
+        a.soarCenter.set(a.baseSoarCenter.x + driftX, a.baseSoarCenter.y, a.baseSoarCenter.z + driftZ);
+
+        const ang = elapsed * 0.2 + a.phase;
+        const dynamicR = a.soarRadius + Math.sin(elapsed * 0.14 + a.phase) * 6;
+        const nx = a.soarCenter.x + Math.cos(ang) * dynamicR;
+        const nz = a.soarCenter.z + Math.sin(ang) * dynamicR;
+        const ny = a.soarCenter.y + Math.sin(elapsed * 0.65 + a.phase) * 2.2;
+
+        const tangentYaw = Math.atan2(-Math.sin(ang), Math.cos(ang));
         a.group.position.set(nx, ny, nz);
         a.group.rotation.order = 'YXZ';
-        a.group.rotation.y = -ang;
-        a.group.rotation.z = 0.26;
-        a.group.rotation.x = -Math.cos(elapsed * 0.7 + a.phase) * 0.1;
+        a.group.rotation.y = tangentYaw;
+        a.group.rotation.z = 0.24 + Math.sin(elapsed * 0.2 + a.phase) * 0.08;
+        a.group.rotation.x = -Math.cos(elapsed * 0.65 + a.phase) * 0.09;
 
         if (a.leftWing && a.rightWing) {
-          // Periodic slow wingbeats interspersed with flat thermaling glides
           const cycle = (elapsed * 0.35 + a.phase) % 1;
-          const flapAmt = cycle < 0.35 ? Math.sin(elapsed * 8.5) * 0.34 : 0.04;
+          const flapAmt = cycle < 0.35 ? Math.sin(elapsed * 8.5 + a.phase) * 0.36 : 0.04;
           a.leftWing.rotation.z = flapAmt;
           a.rightWing.rotation.z = -flapAmt;
         }
@@ -1168,193 +1898,108 @@ export function createWildlife(scene, world) {
       const distCar = a.group.position.distanceTo(carPos);
       const playerSpook = a.spookRadius * (isSneaking ? 0.42 : 1.0) * stealthMult;
       const carSpook = carSpeed > 2.5 ? a.spookRadius * (1.2 + carSpeed * 0.08) : 0;
+      const threatPos =
+        carSpook > 0 && distCar < carSpook ? carPos : distPlayer < playerSpook ? playerPos : null;
 
+      // 2. Wading Birds (Flamingos, Spoonbills, Ibises, Egrets, Herons)
+      if (a.wader) {
+        const flyBusy = updateFlyState(
+          a,
+          dt,
+          elapsed,
+          threatPos,
+          distPlayer,
+          playerSpook,
+          distCar,
+          carSpook,
+          true,
+          () => pickRandomWadingSpot(a.group.position, 10, 48)
+        );
+        if (flyBusy) continue;
+
+        a.timer -= dt;
+        if (a.state === 'idle') {
+          if (a.speciesId === 'spoonbill') {
+            a.headGroup.rotation.x = 0.38;
+            a.headGroup.rotation.y = Math.sin(elapsed * 2.4 + a.phase) * 0.52;
+            a.behaviorLabel = 'Sweeping Bill Side to Side';
+          } else if (a.speciesId === 'flamingo' || a.speciesId === 'ibis') {
+            a.headGroup.rotation.x = 0.35 + Math.max(0, Math.sin(elapsed * 0.9 + a.phase)) * 0.35;
+            a.headGroup.rotation.y = Math.sin(elapsed * 0.6 + a.phase) * 0.3;
+            a.behaviorLabel =
+              a.speciesId === 'flamingo' ? 'Filtering Brine in Lagoon' : 'Probing Soft Mudflats';
+          } else {
+            a.headGroup.rotation.x = Math.max(0, Math.sin(elapsed * 0.65 + a.phase)) * 0.35;
+            a.headGroup.rotation.y = Math.sin(elapsed * 0.4 + a.phase) * 0.25;
+            a.behaviorLabel =
+              a.headGroup.rotation.x > 0.2 ? 'Peering Into Water' : 'Stalking Fish in Shallows';
+          }
+
+          if (a.timer <= 0) {
+            a.state = 'wade_step';
+            a.timer = 4.0 + Math.random() * 5.0;
+            a.targetPos.copy(pickRandomWadingSpot(a.group.position, 2.5, 16));
+          }
+        } else if (a.state === 'wade_step') {
+          tmpVec.copy(a.targetPos).sub(a.group.position);
+          tmpVec.y = 0;
+          const dist = tmpVec.length();
+          if (dist < 0.35 || a.timer <= 0) {
+            a.state = 'idle';
+            a.timer = 3.5 + Math.random() * 6.0;
+          } else {
+            tmpVec.normalize();
+            a.group.position.x += tmpVec.x * a.speed * dt;
+            a.group.position.z += tmpVec.z * a.speed * dt;
+            a.group.position.y = WATER_LEVEL - 0.22;
+            const targetYaw = Math.atan2(tmpVec.x, tmpVec.z);
+            const diff = (((targetYaw - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+            a.group.rotation.y += diff * Math.min(1, dt * 4);
+            if (a.headGroup) a.headGroup.rotation.x = Math.sin(elapsed * 1.8 + a.phase) * 0.12;
+            a.behaviorLabel = 'Wading Through Shallows';
+          }
+        }
+        continue;
+      }
+
+      // 3. Perched Birds & Non-Flying Stationary Critters
       if (a.stationary) {
-        const isBird =
-          a.speciesId === 'cardinal' ||
-          a.speciesId === 'bluebird' ||
-          a.speciesId === 'kingfisher' ||
-          a.speciesId === 'heron' ||
-          a.speciesId === 'owl' ||
-          a.speciesId === 'hawk';
+        if (a.perchedBird) {
+          const flyBusy = updateFlyState(
+            a,
+            dt,
+            elapsed,
+            threatPos,
+            distPlayer,
+            playerSpook,
+            distCar,
+            carSpook,
+            a.speciesId === 'owl' || a.speciesId === 'hawk' || a.speciesId === 'osprey' || a.speciesId === 'tern',
+            () => pickRandomPerch(a)
+          );
+          if (flyBusy) continue;
 
-        if (isBird) {
-          const threatPos =
-            carSpook > 0 && distCar < carSpook ? carPos : distPlayer < playerSpook ? playerPos : null;
-          const isHeron = a.speciesId === 'heron';
-          const isLargeBird = isHeron || a.speciesId === 'owl' || a.speciesId === 'hawk';
-
-          if (a.state !== 'fly_away' && a.state !== 'return_perch') {
-            // Smoothly return to upright perched/wading posture
-            a.group.rotation.x = THREE.MathUtils.lerp(a.group.rotation.x, 0, Math.min(1, dt * 6));
-            a.group.rotation.z = THREE.MathUtils.lerp(a.group.rotation.z, 0, Math.min(1, dt * 6));
-
-            if (a.bodyTiltGroup && a.legsPivot) {
-              a.bodyTiltGroup.rotation.x = THREE.MathUtils.lerp(a.bodyTiltGroup.rotation.x, 0, Math.min(1, dt * 6));
-              a.legsPivot.rotation.x = THREE.MathUtils.lerp(a.legsPivot.rotation.x, 0, Math.min(1, dt * 6));
-              a.headGroup.position.set(0, 0.1, 0.24);
-            }
-
-            if (a.leftWing && a.rightWing) {
-              a.leftWing.rotation.z = THREE.MathUtils.lerp(a.leftWing.rotation.z, 1.25, Math.min(1, dt * 8));
-              a.rightWing.rotation.z = THREE.MathUtils.lerp(a.rightWing.rotation.z, -1.25, Math.min(1, dt * 8));
-            }
-
-            if (threatPos) {
-              a.state = 'fly_away';
-              a.isDescending = false;
-              a.timer = isHeron ? 4.2 : 3.2;
-              tmpAway.copy(a.group.position).sub(threatPos).setY(0).normalize();
-              a.targetPos.set(
-                THREE.MathUtils.clamp(a.homePos.x + tmpAway.x * (isHeron ? 24 : 16), -92, 92),
-                a.homePos.y + (isHeron ? 9.5 : 7.5) + Math.random() * 3.5,
-                THREE.MathUtils.clamp(a.homePos.z + tmpAway.z * (isHeron ? 24 : 16), -92, 92)
-              );
-            } else {
-              if (a.speciesId === 'owl' || a.speciesId === 'hawk') {
-                a.headGroup.rotation.y = Math.sin(elapsed * 0.85 + a.phase) * 0.8;
-                a.behaviorLabel =
-                  distPlayer < 16
-                    ? 'Looking at Camera'
-                    : a.speciesId === 'hawk'
-                    ? 'Surveying the Valley'
-                    : 'Watching from Pine';
-              } else if (isHeron) {
-                a.headGroup.rotation.x = Math.max(0, Math.sin(elapsed * 0.65 + a.phase)) * 0.35;
-                a.headGroup.rotation.y = Math.sin(elapsed * 0.4 + a.phase) * 0.25;
-                a.behaviorLabel =
-                  a.headGroup.rotation.x > 0.2 ? 'Peering Into Water' : 'Stalking Fish in Shallows';
-              } else {
-                a.headGroup.rotation.y = Math.sin(elapsed * 2.5 + a.phase) * 0.55;
-                a.group.rotation.y = Math.sin(elapsed * 0.6 + a.phase) * 0.4;
-                a.behaviorLabel =
-                  a.speciesId === 'bluebird'
-                    ? 'Singing on Post'
-                    : a.speciesId === 'kingfisher'
-                    ? 'Watching Creek'
-                    : 'Perched & Singing';
-              }
-            }
-          } else if (a.state === 'fly_away') {
-            a.timer -= dt;
-            tmpVec.copy(a.targetPos).sub(a.group.position);
-            const dist = tmpVec.length();
-
-            if (dist > 0.8 && a.timer > 0) {
-              tmpVec.normalize();
-              const flySpeed = isHeron ? 7.2 : 9.2;
-              a.group.position.addScaledVector(tmpVec, flySpeed * dt);
-
-              const targetYaw = Math.atan2(tmpVec.x, tmpVec.z);
-              const yawDiff = (((targetYaw - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-              a.group.rotation.order = 'YXZ';
-              a.group.rotation.y += yawDiff * Math.min(1, dt * 6);
-              a.group.rotation.x = THREE.MathUtils.lerp(a.group.rotation.x, -tmpVec.y * 0.65, Math.min(1, dt * 6));
-              a.group.rotation.z = THREE.MathUtils.lerp(a.group.rotation.z, THREE.MathUtils.clamp(-yawDiff * 0.45, -0.45, 0.45), Math.min(1, dt * 5));
-
-              if (a.bodyTiltGroup && a.legsPivot) {
-                a.bodyTiltGroup.rotation.x = THREE.MathUtils.lerp(a.bodyTiltGroup.rotation.x, 1.12, Math.min(1, dt * 5));
-                a.legsPivot.rotation.x = THREE.MathUtils.lerp(a.legsPivot.rotation.x, -1.42, Math.min(1, dt * 5));
-                a.headGroup.position.set(0, 0.04, 0.14);
-                a.headGroup.rotation.x = -0.35;
-              }
-
-              if (a.leftWing && a.rightWing) {
-                const flapSpeed = isLargeBird ? 7.5 : 19.0;
-                const flapAmp = isLargeBird ? 0.58 : 0.72;
-                const flap = Math.sin(elapsed * flapSpeed + a.phase) * flapAmp;
-                a.leftWing.rotation.z = flap;
-                a.rightWing.rotation.z = -flap;
-              }
-              a.behaviorLabel = 'Taking Flight!';
-            } else {
-              // Seamless orbit initialization from current position (zero teleport!)
-              const radius = isHeron ? 9.5 : 5.5;
-              a.orbitAngle = Math.atan2(a.group.position.z - a.homePos.z, a.group.position.x - a.homePos.x);
-              a.orbitCenter.set(
-                a.group.position.x - Math.cos(a.orbitAngle) * radius,
-                a.group.position.y,
-                a.group.position.z - Math.sin(a.orbitAngle) * radius
-              );
-              a.isDescending = false;
-              a.state = 'return_perch';
-              a.timer = 4.5;
-            }
-          } else if (a.state === 'return_perch') {
-            a.timer -= dt;
-            const coastClear = distPlayer > playerSpook + 4 && (carSpook === 0 || distCar > carSpook + 4);
-
-            if (a.isDescending && !coastClear) {
-              // Startled again mid-landing -> smoothly climb back up instead of snapping to orbit!
-              a.state = 'fly_away';
-              a.isDescending = false;
-              a.timer = 3.0;
-              tmpAway.copy(a.group.position).sub(threatPos || playerPos).setY(0).normalize();
-              a.targetPos.set(
-                THREE.MathUtils.clamp(a.homePos.x + tmpAway.x * 16, -92, 92),
-                a.homePos.y + 8.5,
-                THREE.MathUtils.clamp(a.homePos.z + tmpAway.z * 16, -92, 92)
-              );
-            } else if ((a.timer <= 0 && coastClear) || a.isDescending) {
-              a.isDescending = true;
-              tmpVec.copy(a.homePos).sub(a.group.position);
-              const dist = tmpVec.length();
-              if (dist < 0.45) {
-                a.group.position.copy(a.homePos);
-                a.isDescending = false;
-                a.state = 'idle';
-              } else {
-                tmpVec.normalize();
-                const retSpeed = isHeron ? 5.6 : 6.8;
-                a.group.position.addScaledVector(tmpVec, retSpeed * dt);
-
-                const targetYaw = Math.atan2(tmpVec.x, tmpVec.z);
-                const yawDiff = (((targetYaw - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-                a.group.rotation.order = 'YXZ';
-                a.group.rotation.y += yawDiff * Math.min(1, dt * 5);
-                a.group.rotation.x = THREE.MathUtils.lerp(a.group.rotation.x, -tmpVec.y * 0.5, Math.min(1, dt * 5));
-                a.group.rotation.z = THREE.MathUtils.lerp(a.group.rotation.z, 0, Math.min(1, dt * 5));
-
-                if (a.bodyTiltGroup && a.legsPivot) {
-                  const landingT = THREE.MathUtils.clamp(1 - dist / 6, 0, 1);
-                  a.bodyTiltGroup.rotation.x = THREE.MathUtils.lerp(1.12, 0, landingT);
-                  a.legsPivot.rotation.x = THREE.MathUtils.lerp(-1.42, 0, landingT);
-                  a.headGroup.rotation.x = THREE.MathUtils.lerp(-0.35, 0, landingT);
-                }
-
-                if (a.leftWing && a.rightWing) {
-                  const flapSpeed = isLargeBird ? 6.5 : 15.0;
-                  const flap = Math.sin(elapsed * flapSpeed + a.phase) * 0.42;
-                  a.leftWing.rotation.z = flap;
-                  a.rightWing.rotation.z = -flap;
-                }
-                a.behaviorLabel = 'Gliding Back to Perch';
-              }
-            } else {
-              const angSpeed = isHeron ? 0.55 : 0.95;
-              const radius = isHeron ? 9.5 : 5.5;
-              a.orbitAngle += angSpeed * dt;
-              a.group.position.x = a.orbitCenter.x + Math.cos(a.orbitAngle) * radius;
-              a.group.position.z = a.orbitCenter.z + Math.sin(a.orbitAngle) * radius;
-              a.group.position.y = a.orbitCenter.y + Math.sin(elapsed * 1.1 + a.phase) * 0.6;
-              a.group.rotation.order = 'YXZ';
-              a.group.rotation.y = -a.orbitAngle;
-              a.group.rotation.z = 0.28;
-              a.group.rotation.x = 0;
-
-              if (a.bodyTiltGroup && a.legsPivot) {
-                a.bodyTiltGroup.rotation.x = 1.12;
-                a.legsPivot.rotation.x = -1.42;
-              }
-              if (a.leftWing && a.rightWing) {
-                const cycle = (elapsed * 0.45 + a.phase) % 1;
-                const flapSpeed = isLargeBird ? 6.8 : 16.0;
-                const flap = cycle < 0.55 ? Math.sin(elapsed * flapSpeed + a.phase) * 0.48 : 0.08;
-                a.leftWing.rotation.z = flap;
-                a.rightWing.rotation.z = -flap;
-              }
-              a.behaviorLabel = 'Circling Overhead';
-            }
+          if (a.speciesId === 'owl' || a.speciesId === 'hawk' || a.speciesId === 'osprey') {
+            a.headGroup.rotation.y = Math.sin(elapsed * 0.85 + a.phase) * 0.8;
+            a.behaviorLabel =
+              distPlayer < 16
+                ? 'Looking at Camera'
+                : a.speciesId === 'osprey'
+                ? 'Scanning Khawr from Palm'
+                : a.speciesId === 'hawk'
+                ? 'Surveying the Valley'
+                : 'Watching from Pine';
+          } else {
+            a.headGroup.rotation.y = Math.sin(elapsed * 2.5 + a.phase) * 0.55;
+            a.group.rotation.y = Math.sin(elapsed * 0.6 + a.phase) * 0.4;
+            a.behaviorLabel =
+              a.speciesId === 'bluebird'
+                ? 'Singing on Post'
+                : a.speciesId === 'kingfisher'
+                ? 'Watching Creek'
+                : a.speciesId === 'tern'
+                ? 'Resting on Coastal Stone'
+                : 'Perched & Singing';
           }
           continue;
         }
@@ -1376,20 +2021,21 @@ export function createWildlife(scene, world) {
         continue;
       }
 
-      const threatPos =
-        carSpook > 0 && distCar < carSpook ? carPos : distPlayer < playerSpook ? playerPos : null;
-
+      // 4. Free-Roaming Map-Wide Wildlife (Land Mammals, Shorebirds & Aquatic Swimmers)
       if (threatPos && a.state !== 'flee') {
         a.state = 'flee';
-        a.timer = 2.8;
+        a.timer = 2.6 + Math.random() * 1.4;
         if (a.aquatic) {
-          a.targetPos = pickPondTarget();
+          a.targetPos = pickWaterTarget(a.group.position);
+        } else if (a.shorebird) {
+          a.targetPos = pickRandomShoreSpot(a.group.position);
         } else {
           tmpAway.copy(a.group.position).sub(threatPos).setY(0).normalize();
-          const fx = THREE.MathUtils.clamp(a.group.position.x + tmpAway.x * 15, -85, 85);
-          const fz = THREE.MathUtils.clamp(a.group.position.z + tmpAway.z * 15, -85, 85);
+          a.wanderHeading = Math.atan2(tmpAway.x, tmpAway.z) + (Math.random() - 0.5) * 0.5;
+          const fx = THREE.MathUtils.clamp(a.group.position.x + tmpAway.x * 24, xMin, xMax);
+          const fz = THREE.MathUtils.clamp(a.group.position.z + tmpAway.z * 24, zMin, zMax);
           if (isDeepWater(fx, fz)) {
-            a.targetPos = pickLandTarget(a.homePos, 15);
+            a.targetPos = pickRoamLandTarget(a.group.position, 16, 40);
           } else {
             a.targetPos.set(fx, getTerrainHeight(fx, fz), fz);
           }
@@ -1399,17 +2045,21 @@ export function createWildlife(scene, world) {
       a.timer -= dt;
 
       if (a.state === 'idle') {
-        // Return legs smoothly to natural standing angle
         for (const leg of a.legs) {
           leg.rotation.x = THREE.MathUtils.lerp(leg.rotation.x, 0, Math.min(1, dt * 8));
         }
         a.group.rotation.x = THREE.MathUtils.lerp(a.group.rotation.x, 0, Math.min(1, dt * 8));
         a.group.rotation.z = THREE.MathUtils.lerp(a.group.rotation.z, 0, Math.min(1, dt * 8));
 
+        if (a.leftWing && a.rightWing && (a.shorebird || a.speciesId === 'gull')) {
+          a.leftWing.rotation.z = THREE.MathUtils.lerp(a.leftWing.rotation.z, 1.25, Math.min(1, dt * 8));
+          a.rightWing.rotation.z = THREE.MathUtils.lerp(a.rightWing.rotation.z, -1.25, Math.min(1, dt * 8));
+        }
+
         if (a.speciesId === 'deer' || a.speciesId === 'moose') {
           a.headGroup.rotation.x = 0.48 + Math.sin(elapsed * 1.8 + a.phase) * 0.08;
           a.behaviorLabel = distPlayer < playerSpook + 4 ? 'Alert & Listening' : 'Grazing Meadow';
-        } else if (a.speciesId === 'fox' || a.speciesId === 'wolf') {
+        } else if (a.speciesId === 'fox' || a.speciesId === 'arabianfox' || a.speciesId === 'wolf') {
           a.headGroup.rotation.y = Math.sin(elapsed * 1.5 + a.phase) * 0.35;
           if (a.tailGroup) a.tailGroup.rotation.y = Math.sin(elapsed * 3 + a.phase) * 0.25;
           a.behaviorLabel =
@@ -1417,6 +2067,8 @@ export function createWildlife(scene, world) {
               ? 'Curious Glance'
               : a.speciesId === 'wolf'
               ? 'Scanning Forest'
+              : a.speciesId === 'arabianfox'
+              ? 'Sniffing Desert Palms'
               : 'Sniffing Wildflowers';
         } else if (a.speciesId === 'bear') {
           a.headGroup.rotation.x = 0.25 + Math.sin(elapsed * 1.2 + a.phase) * 0.1;
@@ -1427,12 +2079,17 @@ export function createWildlife(scene, world) {
         } else if (a.speciesId === 'rabbit') {
           a.headGroup.rotation.y = Math.sin(elapsed * 3 + a.phase) * 0.3;
           a.behaviorLabel = 'Nibbling Clover';
-        } else if (a.speciesId === 'duck' || a.speciesId === 'swan') {
-          a.headGroup.rotation.x = Math.max(0, Math.sin(elapsed * 1.3 + a.phase)) * 0.38;
+        } else if (a.shorebird) {
+          a.headGroup.rotation.x = Math.max(0, Math.sin(elapsed * 5.0 + a.phase)) * 0.55;
+          a.behaviorLabel = 'Pecking Sand Crabs';
+        } else if (a.aquatic) {
+          a.headGroup.rotation.x = Math.max(0, Math.sin(elapsed * 1.3 + a.phase)) * 0.36;
           a.group.position.y = WATER_LEVEL - 0.04 + Math.sin(elapsed * 2 + a.phase) * 0.015;
           a.behaviorLabel =
             a.speciesId === 'swan'
               ? 'Gliding Gracefully'
+              : a.speciesId === 'gull'
+              ? 'Floating on Lagoon'
               : a.headGroup.rotation.x > 0.2
               ? 'Dipping for Food'
               : 'Floating Calmly';
@@ -1440,35 +2097,59 @@ export function createWildlife(scene, world) {
 
         if (a.timer <= 0) {
           a.state = 'move';
-          a.timer = 3 + Math.random() * 4.5;
-          a.targetPos = a.aquatic ? pickPondTarget() : pickLandTarget(a.homePos, 15);
+          a.timer = 4.5 + Math.random() * 6.5;
+          a.wanderTurn = (Math.random() - 0.5) * 0.65;
+          if (a.aquatic) {
+            a.targetPos = pickWaterTarget(a.group.position);
+          } else if (a.shorebird) {
+            a.targetPos = pickRandomShoreSpot(a.group.position);
+          } else {
+            a.targetPos = pickRoamLandTarget(a.group.position, 14, 54);
+          }
+          a.wanderHeading = Math.atan2(
+            a.targetPos.x - a.group.position.x,
+            a.targetPos.z - a.group.position.z
+          );
         }
       } else if (a.state === 'move' || a.state === 'flee') {
-        const moveSpeed = a.state === 'flee' ? a.speed * 2.2 : a.speed;
+        const moveSpeed = a.state === 'flee' ? a.speed * 2.25 : a.speed;
         tmpVec.copy(a.targetPos).sub(a.group.position);
         tmpVec.y = 0;
         const dist = tmpVec.length();
 
-        if (dist < 0.4 || a.timer <= 0) {
+        if (dist < 0.8 || a.timer <= 0) {
           a.state = 'idle';
-          a.timer = 2.5 + Math.random() * 4.5;
+          a.timer = 1.8 + Math.random() * 3.8;
           if (a.headGroup) a.headGroup.rotation.x = 0;
         } else {
-          tmpVec.normalize();
-          const nx = a.group.position.x + tmpVec.x * moveSpeed * dt;
-          const nz = a.group.position.z + tmpVec.z * moveSpeed * dt;
+          // Organic curved steering: blend desired heading with smooth sinusoidal wander curve
+          const desiredHeading = Math.atan2(tmpVec.x, tmpVec.z);
+          if (Math.random() < dt * 0.8) {
+            a.wanderTurn = (Math.random() - 0.5) * 0.85;
+          }
+          const headingDiff =
+            (((desiredHeading - a.wanderHeading + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+          const meanderOffset = a.state === 'flee' ? 0 : Math.sin(elapsed * 0.65 + a.phase) * 0.35 + a.wanderTurn * 0.25;
+          a.wanderHeading += (headingDiff * 1.45 + meanderOffset) * dt;
 
-          // Keep land animals out of deep water mid-path
-          if (!a.aquatic && isDeepWater(nx, nz)) {
-            a.targetPos = pickLandTarget(a.homePos, 15);
-            a.timer = Math.min(a.timer, 0.5);
+          const dirX = Math.sin(a.wanderHeading);
+          const dirZ = Math.cos(a.wanderHeading);
+          const nx = a.group.position.x + dirX * moveSpeed * dt;
+          const nz = a.group.position.z + dirZ * moveSpeed * dt;
+
+          if (!a.aquatic && (isDeepWater(nx, nz) || nx < xMin || nx > xMax || nz < zMin || nz > zMax)) {
+            a.targetPos = a.shorebird ? pickRandomShoreSpot(a.group.position) : pickRoamLandTarget(a.group.position, 12, 42);
+            a.wanderHeading = Math.atan2(
+              a.targetPos.x - a.group.position.x,
+              a.targetPos.z - a.group.position.z
+            );
             continue;
           }
           a.group.position.x = nx;
           a.group.position.z = nz;
 
-          const targetAngle = Math.atan2(tmpVec.x, tmpVec.z);
-          const diff = (((targetAngle - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+          const diff =
+            (((a.wanderHeading - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
           a.group.rotation.order = 'YXZ';
           a.group.rotation.y += diff * Math.min(1, dt * 7);
 
@@ -1481,17 +2162,25 @@ export function createWildlife(scene, world) {
             const hopPhase = elapsed * hopFreq + a.phase;
             const hop = Math.abs(Math.sin(hopPhase));
             a.group.position.y = baseY + hop * 0.3;
-            a.group.rotation.x = -Math.cos(hopPhase) * 0.22; // natural leap pitch
+            a.group.rotation.x = -Math.cos(hopPhase) * 0.22;
             a.behaviorLabel = a.state === 'flee' ? 'Dashing Away!' : 'Hopping';
           } else {
             a.group.position.y = baseY;
             if (a.aquatic) {
               a.group.rotation.z = THREE.MathUtils.clamp(-diff * 0.25, -0.15, 0.15);
             } else if (a.speciesId === 'raccoon' || a.speciesId === 'badger') {
-              a.group.rotation.z = Math.sin(elapsed * 10 + a.phase) * 0.06; // subtle waddle
+              a.group.rotation.z = Math.sin(elapsed * 10 + a.phase) * 0.06;
             }
             a.behaviorLabel =
-              a.state === 'flee' ? 'Startled!' : a.aquatic ? 'Gliding on Pond' : 'Trotting';
+              a.state === 'flee'
+                ? 'Startled!'
+                : a.aquatic
+                ? isDahariz
+                  ? 'Drifting on Khawr'
+                  : 'Gliding on Pond'
+                : a.shorebird
+                ? 'Scurrying Along Surf'
+                : 'Roaming';
           }
 
           if (a.headGroup) {
@@ -1505,11 +2194,26 @@ export function createWildlife(scene, world) {
             a.legs[1].rotation.x = -swing;
             a.legs[2].rotation.x = -swing;
             a.legs[3].rotation.x = swing;
+          } else if (a.legs.length === 2) {
+            const swing = Math.sin(elapsed * 18 + a.phase) * 0.48;
+            a.legs[0].rotation.x = swing;
+            a.legs[1].rotation.x = -swing;
           }
         }
       }
     }
   }
 
-  return { animals, update };
+  function dispose() {
+    scene.remove(wildlifeRoot);
+    wildlifeRoot.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+        else obj.material.dispose();
+      }
+    });
+  }
+
+  return { animals, update, dispose };
 }

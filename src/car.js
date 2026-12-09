@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getSurfaceType, getWalkableHeight, isDeepWater, WORLD_RADIUS } from './world.js';
 
 export function createCar(scene, world) {
+  let worldRef = world;
   const carGroup = new THREE.Group();
   const chassisGroup = new THREE.Group();
   carGroup.add(chassisGroup);
@@ -235,15 +236,15 @@ export function createCar(scene, world) {
   function isCarBlocked(nx, nz) {
     if (Math.hypot(nx, nz) > WORLD_RADIUS - 12 || isDeepWater(nx, nz)) return true;
     // Keep SUV off the narrow pedestrian Pond Dock
-    if (nx >= 20.5 && nx <= 28.0 && nz >= -24.5 && nz <= -18.5) return true;
+    if (worldRef.biomeId === 'valley' && nx >= 20.5 && nx <= 28.0 && nz >= -24.5 && nz <= -18.5) return true;
 
-    for (const c of world.colliders) {
+    for (const c of worldRef.colliders) {
       const dx = nx - c.x;
       const dz = nz - c.z;
       const r = c.r + 1.35;
       if (dx * dx + dz * dz < r * r) return true;
     }
-    for (const box of world.wallBoxes) {
+    for (const box of worldRef.wallBoxes) {
       if (nx > box.minX - 1.4 && nx < box.maxX + 1.4 && nz > box.minZ - 1.4 && nz < box.maxZ + 1.4) {
         return true;
       }
@@ -493,9 +494,37 @@ export function createCar(scene, world) {
     return new THREE.Vector3(carGroup.position.x, getWalkableHeight(carGroup.position.x, carGroup.position.z), carGroup.position.z);
   }
 
+  function setWorld(newWorld) {
+    worldRef = newWorld;
+  }
+
+  function teleportTo(pos, newHeading) {
+    const gy = getWalkableHeight(pos.x, pos.z);
+    carGroup.position.set(pos.x, gy, pos.z);
+    heading = newHeading;
+    vx = 0;
+    vz = 0;
+    steerAngle = 0;
+    heave = 0;
+    heaveVel = 0;
+    suspPitch = 0;
+    suspPitchVel = 0;
+    suspRoll = 0;
+    suspRollVel = 0;
+    prevForwardSpeed = 0;
+    carGroup.rotation.set(0, heading, 0);
+    chassisGroup.position.y = 0;
+    chassisGroup.rotation.set(0, 0, 0);
+    carState.heading = heading;
+    carState.speedKmh = 0;
+    carState.rawSpeed = 0;
+  }
+
   return {
     carGroup,
     update,
+    setWorld,
+    teleportTo,
     setHeadlights,
     getExitPosition,
     get headlightsOn() {

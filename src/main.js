@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { createWorld, TIME_PRESETS } from './world.js';
+import {
+  BIOMES,
+  createWorld,
+  getActiveBiomeId,
+  setActiveBiomeId,
+  TIME_PRESETS,
+} from './world.js';
 import { createWildlife, SPECIES_CATALOG } from './wildlife.js';
 import { createCar } from './car.js';
 import { createPlayer } from './player.js';
@@ -32,6 +38,7 @@ const stanceIndicator = document.getElementById('stance-indicator');
 const staminaFill = document.getElementById('stamina-fill');
 const timePillTop = document.getElementById('time-pill-top');
 const timeLabel = document.getElementById('time-label');
+const biomeLabel = document.getElementById('biome-label');
 
 const interactPrompt = document.getElementById('interact-prompt');
 const interactLabel = document.getElementById('interact-label');
@@ -42,6 +49,7 @@ const controlsHint = document.getElementById('controls-hint');
 
 const btnGuide = document.getElementById('btn-guide');
 const pocketGuide = document.getElementById('pocket-guide');
+const pocketTravelBar = document.getElementById('pocket-travel-bar');
 const pocketGrid = document.getElementById('pocket-grid');
 const btnClosePocket = document.getElementById('btn-close-pocket');
 
@@ -58,6 +66,7 @@ const btnCloseLaptop = document.getElementById('btn-close-laptop');
 const btnStandupTb = document.getElementById('btn-standup-tb');
 const tbTime = document.getElementById('tb-time');
 const laptopGallery = document.getElementById('laptop-gallery');
+const laptopLocations = document.getElementById('laptop-locations');
 const laptopShop = document.getElementById('laptop-shop');
 const laptopStats = document.getElementById('laptop-stats');
 const laptopCredits = document.getElementById('laptop-credits');
@@ -119,8 +128,8 @@ function createEnvMap() {
 scene.environment = createEnvMap();
 scene.environmentIntensity = 0.65;
 
-const world = createWorld(scene);
-const wildlife = createWildlife(scene, world);
+let world = createWorld(scene, 'valley');
+let wildlife = createWildlife(scene, world);
 const car = createCar(scene, world);
 const player = createPlayer(camera, world, wildlife, car);
 const audio = createAudio();
@@ -282,16 +291,54 @@ function selectWinApp(appId) {
   refreshLaptopUI();
 }
 
+function switchBiome(biomeId) {
+  if (biomeId === getActiveBiomeId()) return;
+  const biome = BIOMES.find((b) => b.id === biomeId) || BIOMES[0];
+
+  if (isAiming) toggleAim(false);
+  setActiveBiomeId(biome.id);
+  wildlife.dispose();
+  world.dispose();
+
+  world = createWorld(scene, biome.id);
+  world.applyTimePreset(TIME_PRESETS[timeIndex]);
+  wildlife = createWildlife(scene, world);
+
+  car.setWorld(world);
+  car.teleportTo(biome.carPos, biome.carHeading);
+
+  player.setWorldRefs(world, wildlife);
+  player.teleportTo(biome.spawnPos, biome.spawnYaw);
+
+  biomeLabel.textContent = biome.name;
+  lastNearbyText = '';
+  lastTargetText = '';
+  lastSpeed = -1;
+  renderedOnce = false;
+
+  activeModal = null;
+  player.keys.clear();
+  laptopModal.classList.add('hidden');
+  pocketGuide.classList.add('hidden');
+  restModal.classList.add('hidden');
+  pauseOverlay.classList.add('hidden');
+  audio.playRestChime();
+  lockCursor();
+}
+
 function refreshLaptopUI() {
   renderLaptopContent({
     state: saveState,
     activeApp: activeWinApp,
+    activeBiomeId: getActiveBiomeId(),
     galleryEl: laptopGallery,
+    locationsEl: laptopLocations,
     shopEl: laptopShop,
     statsEl: laptopStats,
     creditsEl: laptopCredits,
     discoveredEl: laptopDiscovered,
     windowTitleEl: winTitle,
+    onSelectBiome: (id) => switchBiome(id),
     onBuy: (item) => {
       if (saveState.credits >= item.price && !saveState.ownedGear.includes(item.id)) {
         saveState.credits -= item.price;
@@ -307,6 +354,29 @@ function refreshLaptopUI() {
 }
 
 function renderPocketGuide() {
+  pocketTravelBar.innerHTML = '';
+  const lbl = document.createElement('span');
+  lbl.className = 'pocket-travel-label';
+  lbl.textContent = '✈️ Fast Travel Reserve:';
+  pocketTravelBar.appendChild(lbl);
+
+  const curBiome = getActiveBiomeId();
+  for (const biome of BIOMES) {
+    const isHere = biome.id === curBiome;
+    const btn = document.createElement('button');
+    btn.className = isHere ? 'btn-owned' : 'btn-primary';
+    btn.disabled = isHere;
+    btn.textContent = isHere
+      ? `✓ ${biome.name}`
+      : biome.id === 'dahariz'
+      ? '🌴 Travel to Khor Al Dahariz (Salalah, Oman)'
+      : '🌲 Return to Pinewood Cabin';
+    if (!isHere) {
+      btn.addEventListener('click', () => switchBiome(biome.id));
+    }
+    pocketTravelBar.appendChild(btn);
+  }
+
   pocketGrid.innerHTML = '';
   for (const species of SPECIES_CATALOG) {
     pocketGrid.appendChild(buildSpeciesCard(species, saveState.album[species.id]));

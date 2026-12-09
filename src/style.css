@@ -792,3 +792,94 @@ html, body {
   align-items: center;
 }
 .shop-price { font-size: 16px; font-weight: 800; color: var(--ink); }
+
+/* Expeditions & Biome Travel */
+.locations-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+.loc-card {
+  background: #fffdf8;
+  border-radius: 14px;
+  border: 2px solid rgba(110, 95, 79, 0.18);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.loc-card.active-loc {
+  border-color: var(--moss);
+  box-shadow: 0 8px 22px rgba(77, 124, 79, 0.16);
+}
+.loc-banner {
+  padding: 16px 18px;
+  color: #fff;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.loc-banner.valley {
+  background: linear-gradient(135deg, #2d5535 0%, #4e7f54 100%);
+}
+.loc-banner.dahariz {
+  background: linear-gradient(135deg, #1b6577 0%, #2f969a 65%, #d6b67c 100%);
+}
+.loc-banner h3 { font-family: 'Fraunces', serif; font-size: 20px; margin-bottom: 3px; }
+.loc-sub { font-size: 12.5px; opacity: 0.92; }
+.loc-badge {
+  background: rgba(255, 255, 255, 0.22);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.loc-body {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+.loc-desc { font-size: 13px; color: var(--muted); line-height: 1.45; }
+.loc-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid rgba(110, 95, 79, 0.12);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--moss-dark);
+}
+.biome-chip {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #e6efe2;
+  color: #2f5c34;
+  align-self: flex-start;
+}
+.biome-chip.dahariz {
+  background: #dff1f4;
+  color: #165e6f;
+}
+.pocket-travel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  background: var(--paper);
+  border: 1.5px solid rgba(110, 95, 79, 0.16);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+.pocket-travel-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  margin-right: auto;
+}

@@ -8,6 +8,8 @@ import {
 } from './world.js';
 
 export function createPlayer(camera, world, wildlife, car) {
+  let worldRef = world;
+  let wildlifeRef = wildlife;
   const playerPos = new THREE.Vector3(-43.2, CABIN_FLOOR_Y + 1.7, 46.0);
   let yaw = -Math.PI * 0.5; // Looking East (+X) out the front doorway
   let pitch = -0.04;
@@ -171,13 +173,13 @@ export function createPlayer(camera, world, wildlife, car) {
     if (Math.hypot(nx, nz) > WORLD_RADIUS - 10) return true;
     if (isDeepWater(nx, nz)) return true;
 
-    for (const c of world.colliders) {
+    for (const c of worldRef.colliders) {
       const dx = nx - c.x;
       const dz = nz - c.z;
       const r = c.r + 0.42;
       if (dx * dx + dz * dz < r * r) return true;
     }
-    for (const box of world.wallBoxes) {
+    for (const box of worldRef.wallBoxes) {
       if (nx > box.minX - 0.35 && nx < box.maxX + 0.35 && nz > box.minZ - 0.35 && nz < box.maxZ + 0.35) {
         return true;
       }
@@ -199,18 +201,20 @@ export function createPlayer(camera, world, wildlife, car) {
     }
 
     // Cabin interior bounds check so bed/laptop cannot be triggered through outside walls
-    const insideCabin =
-      playerPos.x >= -47.5 &&
-      playerPos.x <= -40.3 &&
-      playerPos.z >= 42.3 &&
-      playerPos.z <= 49.7;
-    if (!insideCabin) return null;
+    if (worldRef.biomeId === 'valley') {
+      const insideCabin =
+        playerPos.x >= -47.5 &&
+        playerPos.x <= -40.3 &&
+        playerPos.z >= 42.3 &&
+        playerPos.z <= 49.7;
+      if (!insideCabin) return null;
+    }
 
     camera.getWorldDirection(tmpCamFwd);
 
     let best = null;
     let bestDist = Infinity;
-    for (const item of world.interactables) {
+    for (const item of worldRef.interactables) {
       const d = playerPos.distanceTo(item.pos);
       if (d < item.radius && d < bestDist) {
         tmpToItem.copy(item.pos).sub(playerPos).normalize();
@@ -240,8 +244,8 @@ export function createPlayer(camera, world, wildlife, car) {
 
         const lidT = THREE.MathUtils.clamp((sitProgress - 0.35) / 0.65, 0, 1);
         const lidEase = easeInOutCubic(lidT);
-        world.laptopLidPivot.rotation.x = THREE.MathUtils.lerp(-Math.PI * 0.48, 0.22, lidEase);
-        world.laptopScreenMat.emissiveIntensity = THREE.MathUtils.lerp(0.1, 1.15, lidEase);
+        if (worldRef.laptopLidPivot) worldRef.laptopLidPivot.rotation.x = THREE.MathUtils.lerp(-Math.PI * 0.48, 0.22, lidEase);
+        if (worldRef.laptopScreenMat) worldRef.laptopScreenMat.emissiveIntensity = THREE.MathUtils.lerp(0.1, 1.15, lidEase);
         setFovSmooth(54, dt, 6);
 
         if (sitProgress >= 1) {
@@ -258,8 +262,8 @@ export function createPlayer(camera, world, wildlife, car) {
         camera.position.lerpVectors(sitSeatPos, preSitPos, e);
         camera.quaternion.slerpQuaternions(standStartQuat, preSitQuat, e);
 
-        world.laptopLidPivot.rotation.x = THREE.MathUtils.lerp(0.22, -Math.PI * 0.48, e);
-        world.laptopScreenMat.emissiveIntensity = THREE.MathUtils.lerp(1.15, 0.1, e);
+        if (worldRef.laptopLidPivot) worldRef.laptopLidPivot.rotation.x = THREE.MathUtils.lerp(0.22, -Math.PI * 0.48, e);
+        if (worldRef.laptopScreenMat) worldRef.laptopScreenMat.emissiveIntensity = THREE.MathUtils.lerp(1.15, 0.1, e);
         setFovSmooth(baseFov, dt, 8);
 
         if (sitProgress >= 1) {
@@ -444,7 +448,7 @@ export function createPlayer(camera, world, wildlife, car) {
     let best = null;
     let bestScore = Infinity;
 
-    for (const a of wildlife.animals) {
+    for (const a of wildlifeRef.animals) {
       tmpCenter.copy(a.group.position);
       tmpCenter.y += a.centerOffset;
       const dist = camera.position.distanceTo(tmpCenter);
@@ -467,7 +471,7 @@ export function createPlayer(camera, world, wildlife, car) {
     let best = null;
     let bestPoints = 0;
 
-    for (const a of wildlife.animals) {
+    for (const a of wildlifeRef.animals) {
       tmpCenter.copy(a.group.position);
       tmpCenter.y += a.centerOffset;
       const dist = camera.position.distanceTo(tmpCenter);
@@ -493,7 +497,10 @@ export function createPlayer(camera, world, wildlife, car) {
         a.behaviorLabel.includes('Singing') ||
         a.behaviorLabel.includes('Surveying') ||
         a.behaviorLabel.includes('Soaring') ||
-        a.behaviorLabel.includes('Peering')
+        a.behaviorLabel.includes('Peering') ||
+        a.behaviorLabel.includes('Filtering') ||
+        a.behaviorLabel.includes('Sweeping') ||
+        a.behaviorLabel.includes('Flight')
       ) {
         bonus += 45;
       }
@@ -522,12 +529,36 @@ export function createPlayer(camera, world, wildlife, car) {
     return best;
   }
 
+  function setWorldRefs(newWorld, newWildlife) {
+    worldRef = newWorld;
+    wildlifeRef = newWildlife;
+  }
+
+  function teleportTo(pos, newYaw = 0) {
+    isDriving = false;
+    isAiming = false;
+    zoomLevel = 1;
+    sitState = 'standing';
+    velY = 0;
+    grounded = true;
+    playerPos.copy(pos);
+    yaw = newYaw;
+    pitch = -0.04;
+    camera.fov = baseFov;
+    camera.updateProjectionMatrix();
+    camera.position.copy(playerPos);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(pitch, yaw, 0);
+  }
+
   return {
     playerPos,
     keys,
     get isDriving() {
       return isDriving;
     },
+    setWorldRefs,
+    teleportTo,
     setAiming,
     setDriving,
     toggleCarCam,

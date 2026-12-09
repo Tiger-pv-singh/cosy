@@ -56,7 +56,7 @@
     <div class="hud-top-left">
       <div class="pill">
         <span>📷</span>
-        <span><strong id="species-count">0</strong> / 20</span>
+        <span><strong id="species-count">0</strong> / 30</span>
       </div>
       <div class="pill credits-pill">
         <span>💵</span>
@@ -71,6 +71,9 @@
     </div>
 
     <div class="hud-top-right">
+      <div class="pill subtle" id="biome-pill-top">
+        🗺️ <span id="biome-label">Pinewood Valley</span>
+      </div>
       <div class="pill subtle" id="time-pill-top">
         🌅 <span id="time-label">Sunny Noon</span>
       </div>
@@ -136,6 +139,10 @@
             <div class="win-ico">🖼️</div>
             <span>Photos</span>
           </button>
+          <button class="win-icon-btn" data-app="locations">
+            <div class="win-ico">🗺️</div>
+            <span>Expeditions</span>
+          </button>
           <button class="win-icon-btn" data-app="shop">
             <div class="win-ico">🛒</div>
             <span>TrailGear</span>
@@ -158,6 +165,7 @@
           </div>
           <div class="win-body">
             <div class="guide-grid" id="laptop-gallery"></div>
+            <div class="locations-grid hidden" id="laptop-locations"></div>
             <div class="shop-grid hidden" id="laptop-shop"></div>
             <div class="hidden" id="laptop-stats"></div>
           </div>
@@ -168,6 +176,7 @@
           <div class="start-header">Pinned Apps</div>
           <div class="start-pinned">
             <button class="start-app" data-app="photos">🖼️ Photos & Guide</button>
+            <button class="start-app" data-app="locations">🗺️ Expeditions (Travel)</button>
             <button class="start-app" data-app="shop">🛒 TrailGear Shop</button>
             <button class="start-app" data-app="info">💻 System Info</button>
           </div>
@@ -181,11 +190,12 @@
         <div class="win-taskbar">
           <div class="taskbar-left">
             <span class="tb-stat">💵 <strong id="laptop-credits">$0</strong></span>
-            <span class="tb-stat">📷 <strong id="laptop-discovered">0 / 20</strong></span>
+            <span class="tb-stat">📷 <strong id="laptop-discovered">0 / 30</strong></span>
           </div>
           <div class="taskbar-center">
             <button class="tb-btn start-btn" id="btn-win-start" title="Start Menu">⊞</button>
             <button class="tb-btn app-pin active" data-app="photos" title="Photos">🖼️</button>
+            <button class="tb-btn app-pin" data-app="locations" title="Expeditions">🗺️</button>
             <button class="tb-btn app-pin" data-app="shop" title="TrailGear Store">🛒</button>
             <button class="tb-btn app-pin" data-app="info" title="This PC">💻</button>
           </div>
@@ -219,10 +229,11 @@
       <div class="guide-header">
         <div>
           <h2>Pocket Field Guide</h2>
-          <p class="guide-sub">Sit at your Cabin Laptop to view stats and buy gear upgrades</p>
+          <p class="guide-sub">Browse all 30 species across Pinewood Valley & Khor Al Dahariz, or travel between reserves</p>
         </div>
         <button class="btn-primary" id="btn-close-pocket">Back to Field</button>
       </div>
+      <div class="pocket-travel-bar" id="pocket-travel-bar"></div>
       <div class="guide-grid" id="pocket-grid"></div>
     </div>
   </div>
@@ -242,11 +253,10 @@
   <!-- Start Screen -->
   <div id="start-screen" class="modal">
     <div class="welcome-card">
-      <div class="welcome-badge">Cabin • Ranger 4x4 • 20 Wildlife Species</div>
+      <div class="welcome-badge">Cabin • Ranger 4x4 • 30 Wildlife Species • 2 Biomes</div>
       <h1>MeadowSnap</h1>
       <p class="welcome-desc">
-        Start inside your forest cabin, drive your 4x4 through a living valley with 45+ wild creatures,
-        and even shoot photos right out the driver's window!
+        Start in your Pinewood Valley cabin or use your FieldOS laptop to travel to Khor Al Dahariz coastal lagoon in Salalah, Oman!
       </p>
       <div class="welcome-tips">
         <div class="tip"><span>💻</span><div><b>Cabin Workstation:</b> Press <b>E</b> at your desk to sit down, open the laptop lid, and browse FieldOS 11.</div></div>

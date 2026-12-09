@@ -1,4 +1,5 @@
 import { SPECIES_CATALOG } from './wildlife.js';
+import { BIOMES } from './world.js';
 
 export const GEAR_SHOP_ITEMS = [
   {
@@ -97,32 +98,40 @@ export function buildSpeciesCard(species, entry) {
   descEl.className = 'guide-card-desc';
   descEl.textContent = species.description;
 
+  const chipEl = document.createElement('span');
+  chipEl.className = `biome-chip ${species.biome === 'dahariz' ? 'dahariz' : ''}`;
+  chipEl.textContent = species.biome === 'dahariz' ? '🌴 Khor Al Dahariz' : '🌲 Pinewood Valley';
+
   const footEl = document.createElement('div');
   footEl.className = 'guide-card-footer';
   footEl.textContent = entry
     ? `Best: ${Math.round(Number(entry.points) || 0)} pts ($${Math.round(Number(entry.payout) || 0)}) • ${String(entry.behavior || '')}`
     : `Rarity: ${species.rarity} • Base $${species.basePay}`;
 
-  card.append(thumb, titleRow, descEl, footEl);
+  card.append(thumb, titleRow, chipEl, descEl, footEl);
   return card;
 }
 
 export function renderLaptopContent({
   state,
   activeApp,
+  activeBiomeId,
   galleryEl,
+  locationsEl,
   shopEl,
   statsEl,
   creditsEl,
   discoveredEl,
   windowTitleEl,
   onBuy,
+  onSelectBiome,
 }) {
   const stats = computeGearStats(state.ownedGear);
   creditsEl.textContent = `$${state.credits}`;
   discoveredEl.textContent = `${Object.keys(state.album).length} / ${SPECIES_CATALOG.length}`;
 
   galleryEl.classList.add('hidden');
+  locationsEl.classList.add('hidden');
   shopEl.classList.add('hidden');
   statsEl.classList.add('hidden');
 
@@ -132,6 +141,60 @@ export function renderLaptopContent({
     galleryEl.innerHTML = '';
     for (const species of SPECIES_CATALOG) {
       galleryEl.appendChild(buildSpeciesCard(species, state.album[species.id]));
+    }
+  } else if (activeApp === 'locations') {
+    windowTitleEl.textContent = '🗺️ Expeditions — Field Travel & Locations';
+    locationsEl.classList.remove('hidden');
+    locationsEl.innerHTML = '';
+
+    for (const biome of BIOMES) {
+      const isHere = biome.id === activeBiomeId;
+      const biomeSpecies = SPECIES_CATALOG.filter((s) => s.biome === biome.id);
+      const foundCount = biomeSpecies.filter((s) => !!state.album[s.id]).length;
+
+      const card = document.createElement('div');
+      card.className = `loc-card ${isHere ? 'active-loc' : ''}`;
+
+      const banner = document.createElement('div');
+      banner.className = `loc-banner ${biome.id}`;
+      const bLeft = document.createElement('div');
+      const h3 = document.createElement('h3');
+      h3.textContent = biome.id === 'dahariz' ? `🌴 ${biome.name}` : `🌲 ${biome.name}`;
+      const sub = document.createElement('div');
+      sub.className = 'loc-sub';
+      sub.textContent = biome.location;
+      bLeft.append(h3, sub);
+
+      const badge = document.createElement('span');
+      badge.className = 'loc-badge';
+      badge.textContent = isHere ? 'Current Location' : 'Available';
+      banner.append(bLeft, badge);
+
+      const body = document.createElement('div');
+      body.className = 'loc-body';
+      const subTitle = document.createElement('strong');
+      subTitle.textContent = biome.subtitle;
+      const desc = document.createElement('div');
+      desc.className = 'loc-desc';
+      desc.textContent = biome.description;
+
+      const meta = document.createElement('div');
+      meta.className = 'loc-meta';
+      const countSpan = document.createElement('span');
+      countSpan.textContent = `Species Photographed: ${foundCount} / ${biomeSpecies.length}`;
+
+      const btn = document.createElement('button');
+      btn.className = isHere ? 'btn-owned' : 'btn-primary';
+      btn.disabled = isHere;
+      btn.textContent = isHere ? 'Currently Here' : 'Travel Here';
+      if (!isHere && onSelectBiome) {
+        btn.addEventListener('click', () => onSelectBiome(biome.id));
+      }
+
+      meta.append(countSpan, btn);
+      body.append(subTitle, desc, meta);
+      card.append(banner, body);
+      locationsEl.appendChild(card);
     }
   } else if (activeApp === 'shop') {
     windowTitleEl.textContent = '🛒 TrailGear Store — Camera & 4x4 Upgrades';
