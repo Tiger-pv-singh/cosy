@@ -1428,6 +1428,13 @@ export function createWildlife(scene, world) {
       perchedBird: !!extra.perchedBird,
       perchTypes: extra.perchTypes || null,
       soaring: !!extra.soaring,
+      activeTimes: extra.activeTimes || null,
+      huntTarget: null,
+      huntCooldown: 8 + Math.random() * 14,
+      isDiving: false,
+      divePhase: 0,
+      diveTimer: 12 + Math.random() * 18,
+      strikeTimer: 8 + Math.random() * 12,
       phase: Math.random() * Math.PI * 2,
     });
   }
@@ -1630,6 +1637,32 @@ export function createWildlife(scene, world) {
     // 9. Two Arabian Red Foxes roaming the palm groves & northern dunes
     spawnAnimal('arabianfox', -42, -28, { speed: 2.45, spookRadius: 10.5, defaultBehavior: 'Prowling Coastal Palms' });
     spawnAnimal('arabianfox', 40, 18, { speed: 2.45, spookRadius: 10.5, defaultBehavior: 'Trotting Along Dunes' });
+
+    // 10. Time-of-Day Dynamic Wildlife (Dawn/Golden Flocks + Dusk Nocturnal Hunters)
+    const morningFlam = pickSpacedWader(-30, 10, 10);
+    spawnAnimal('flamingo', morningFlam.x, morningFlam.z, {
+      fixedPos: new THREE.Vector3(morningFlam.x, WATER_LEVEL - 0.24, morningFlam.z),
+      wader: true,
+      speed: 0.72,
+      spookRadius: 10.0,
+      activeTimes: ['morning', 'golden'],
+      defaultBehavior: 'Dawn Filtering in Khawr',
+    });
+    const morningCp = shorePool[Math.floor(shorePool.length * 0.25)];
+    spawnAnimal('crabplover', morningCp.x, morningCp.z, {
+      fixedPos: morningCp.clone(),
+      shorebird: true,
+      speed: 1.9,
+      spookRadius: 8.0,
+      activeTimes: ['morning', 'golden'],
+      defaultBehavior: 'Foraging at Tide Edge',
+    });
+    spawnAnimal('arabianfox', 28, -22, {
+      speed: 2.6,
+      spookRadius: 10.5,
+      activeTimes: ['dusk'],
+      defaultBehavior: 'Nocturnal Prowl',
+    });
   } else {
     // ==========================================================
     // PINEWOOD VALLEY — FULL ROAMING ECOSYSTEM (20 SPECIES)
@@ -1808,6 +1841,32 @@ export function createWildlife(scene, world) {
       soarRadius: 28,
       defaultBehavior: 'Soaring Above Pond',
     });
+
+    // Time-of-Day Valley Extras (Dawn/Golden Deer & Dusk Nocturnal Owl/Wolf)
+    spawnAnimal('deer', 14, 12, {
+      speed: 2.2,
+      spookRadius: 12.0,
+      activeTimes: ['morning', 'golden'],
+      defaultBehavior: 'Grazing Morning Mist',
+    });
+    spawnAnimal('wolf', -28, -32, {
+      speed: 2.75,
+      spookRadius: 12.5,
+      activeTimes: ['dusk'],
+      defaultBehavior: 'Nocturnal Prowl',
+    });
+    if (treePerches.length > 1) {
+      const p = treePerches[1];
+      spawnAnimal('owl', p.pos.x, p.pos.z, {
+        fixedPos: p.pos.clone(),
+        stationary: true,
+        perchedBird: true,
+        perchTypes: ['tree'],
+        spookRadius: 4.5,
+        activeTimes: ['dusk'],
+        defaultBehavior: 'Hunting at Dusk',
+      });
+    }
   }
 
   // Pick truly varied, biome-wide waypoints instead of looping around spawn
@@ -2058,9 +2117,16 @@ export function createWildlife(scene, world) {
     return false;
   }
 
-  function update(dt, elapsed, playerPos, isSneaking, stealthMult, carPos, carSpeed) {
+  function update(dt, elapsed, playerPos, isSneaking, stealthMult, carPos, carSpeed, timeId = 'sunny') {
+    const isPredator = (id) => id === 'fox' || id === 'arabianfox' || id === 'wolf';
+    const isPrey = (id) => id === 'rabbit' || id === 'plover' || id === 'raccoon';
+
     for (const a of animals) {
-      // 1. Soaring Raptors & Coastal Seabirds (drifting thermals, zero rigid tracks)
+      const isActive = !a.activeTimes || a.activeTimes.includes(timeId);
+      a.group.visible = isActive;
+      if (!isActive) continue;
+
+      // 1. Soaring Raptors & Coastal Seabirds (drifting thermals + dynamic dive-fishing!)
       if (a.soaring && a.baseSoarCenter) {
         const driftX = Math.sin(elapsed * 0.045 + a.phase) * 18 + Math.cos(elapsed * 0.023 + a.phase * 1.7) * 10;
         const driftZ = Math.cos(elapsed * 0.038 + a.phase * 1.3) * 14;
@@ -2070,22 +2136,51 @@ export function createWildlife(scene, world) {
         const dynamicR = a.soarRadius + Math.sin(elapsed * 0.14 + a.phase) * 6;
         const nx = a.soarCenter.x + Math.cos(ang) * dynamicR;
         const nz = a.soarCenter.z + Math.sin(ang) * dynamicR;
-        const ny = a.soarCenter.y + Math.sin(elapsed * 0.65 + a.phase) * 2.2;
+        let ny = a.soarCenter.y + Math.sin(elapsed * 0.65 + a.phase) * 2.2;
+        let divePitch = -Math.cos(elapsed * 0.65 + a.phase) * 0.09;
+        let label = a.defaultBehavior;
+
+        if (a.speciesId === 'osprey' || a.speciesId === 'eagle' || a.speciesId === 'tern') {
+          if (!a.isDiving) {
+            a.diveTimer -= dt;
+            if (a.diveTimer <= 0) {
+              a.isDiving = true;
+              a.divePhase = 0;
+              a.diveTimer = 18 + Math.random() * 16;
+            }
+          } else {
+            a.divePhase += dt / 4.2;
+            if (a.divePhase >= 1) {
+              a.isDiving = false;
+              a.divePhase = 0;
+            } else {
+              const swoop = Math.sin(a.divePhase * Math.PI);
+              const waterTargetY = WATER_LEVEL + 1.1;
+              ny = THREE.MathUtils.lerp(ny, waterTargetY, Math.pow(swoop, 1.25));
+              divePitch = Math.cos(a.divePhase * Math.PI) * 0.55;
+              label = swoop > 0.85 ? 'Catching Fish!' : 'Diving for Fish!';
+            }
+          }
+        }
 
         const tangentYaw = Math.atan2(-Math.sin(ang), Math.cos(ang));
         a.group.position.set(nx, ny, nz);
         a.group.rotation.order = 'YXZ';
         a.group.rotation.y = tangentYaw;
         a.group.rotation.z = 0.24 + Math.sin(elapsed * 0.2 + a.phase) * 0.08;
-        a.group.rotation.x = -Math.cos(elapsed * 0.65 + a.phase) * 0.09;
+        a.group.rotation.x = divePitch;
 
         if (a.leftWing && a.rightWing) {
           const cycle = (elapsed * 0.35 + a.phase) % 1;
-          const flapAmt = cycle < 0.35 ? Math.sin(elapsed * 8.5 + a.phase) * 0.36 : 0.04;
+          const flapAmt = a.isDiving
+            ? Math.sin(elapsed * 11 + a.phase) * 0.42
+            : cycle < 0.35
+            ? Math.sin(elapsed * 8.5 + a.phase) * 0.36
+            : 0.04;
           a.leftWing.rotation.z = flapAmt;
           a.rightWing.rotation.z = -flapAmt;
         }
-        a.behaviorLabel = a.defaultBehavior;
+        a.behaviorLabel = label;
         continue;
       }
 
@@ -2114,7 +2209,15 @@ export function createWildlife(scene, world) {
 
         a.timer -= dt;
         if (a.state === 'idle') {
-          if (a.speciesId === 'spoonbill') {
+          a.strikeTimer -= dt;
+          if (a.strikeTimer <= -1.2) {
+            a.strikeTimer = 10 + Math.random() * 14;
+          }
+          if (a.strikeTimer <= 0 && a.strikeTimer > -1.2) {
+            const lunge = Math.sin((-a.strikeTimer / 1.2) * Math.PI);
+            a.headGroup.rotation.x = 0.35 + lunge * 0.72;
+            a.behaviorLabel = 'Catching Fish!';
+          } else if (a.speciesId === 'spoonbill') {
             a.headGroup.rotation.x = 0.38;
             a.headGroup.rotation.y = Math.sin(elapsed * 2.4 + a.phase) * 0.52;
             a.behaviorLabel = 'Sweeping Bill Side to Side';
@@ -2122,7 +2225,11 @@ export function createWildlife(scene, world) {
             a.headGroup.rotation.x = 0.35 + Math.max(0, Math.sin(elapsed * 0.9 + a.phase)) * 0.35;
             a.headGroup.rotation.y = Math.sin(elapsed * 0.6 + a.phase) * 0.3;
             a.behaviorLabel =
-              a.speciesId === 'flamingo' ? 'Filtering Brine in Lagoon' : 'Probing Soft Mudflats';
+              a.speciesId === 'flamingo'
+                ? timeId === 'dusk'
+                  ? 'Roosting at Dusk'
+                  : 'Filtering Brine in Lagoon'
+                : 'Probing Soft Mudflats';
           } else {
             a.headGroup.rotation.x = Math.max(0, Math.sin(elapsed * 0.65 + a.phase)) * 0.35;
             a.headGroup.rotation.y = Math.sin(elapsed * 0.4 + a.phase) * 0.25;
@@ -2209,15 +2316,41 @@ export function createWildlife(scene, world) {
         } else if (a.speciesId === 'frog') {
           const jump = distPlayer < playerSpook ? Math.abs(Math.sin(elapsed * 7 + a.phase)) * 0.35 : 0;
           a.group.position.y = a.homePos.y + Math.abs(Math.sin(elapsed * 2.2 + a.phase)) * 0.03 + jump;
-          a.behaviorLabel = distPlayer < playerSpook ? 'Hopping Away!' : 'Resting on Lily Pad';
+          a.behaviorLabel =
+            distPlayer < playerSpook ? 'Hopping Away!' : timeId === 'dusk' ? 'Calling at Dusk' : 'Resting on Lily Pad';
         } else if (a.speciesId === 'turtle') {
           a.headGroup.position.z = 0.42 + Math.sin(elapsed * 1.1 + a.phase) * 0.03;
         }
         continue;
       }
 
-      // 4. Free-Roaming Map-Wide Wildlife (Land Mammals, Shorebirds & Aquatic Swimmers)
+      // 4. Free-Roaming Map-Wide Wildlife + Predator-Prey Hunting & Feeding
+      if (isPredator(a.speciesId)) {
+        a.huntCooldown -= dt;
+        if ((a.state === 'idle' || a.state === 'move') && a.huntCooldown <= 0 && !threatPos) {
+          let nearestPrey = null;
+          let nearestDist = 24;
+          for (const other of animals) {
+            if (!other.group.visible || !isPrey(other.speciesId) || other.state === 'flee') continue;
+            const d = a.group.position.distanceTo(other.group.position);
+            if (d < nearestDist) {
+              nearestDist = d;
+              nearestPrey = other;
+            }
+          }
+          if (nearestPrey) {
+            a.huntTarget = nearestPrey;
+            a.state = 'hunt_stalk';
+            a.timer = 6.5;
+            a.huntCooldown = 22 + Math.random() * 14;
+          } else {
+            a.huntCooldown = 5;
+          }
+        }
+      }
+
       if (threatPos && a.state !== 'flee') {
+        a.huntTarget = null;
         a.state = 'flee';
         a.timer = 2.6 + Math.random() * 1.4;
         if (a.aquatic) {
@@ -2238,6 +2371,22 @@ export function createWildlife(scene, world) {
       }
 
       a.timer -= dt;
+
+      if (a.state === 'feeding') {
+        for (const leg of a.legs) {
+          leg.rotation.x = THREE.MathUtils.lerp(leg.rotation.x, 0, Math.min(1, dt * 8));
+        }
+        if (a.headGroup) {
+          a.headGroup.rotation.x = 0.55 + Math.sin(elapsed * 6 + a.phase) * 0.14;
+        }
+        a.behaviorLabel = 'Feeding on Catch';
+        if (a.timer <= 0) {
+          a.state = 'idle';
+          a.timer = 2.0 + Math.random() * 3.0;
+          if (a.headGroup) a.headGroup.rotation.x = 0;
+        }
+        continue;
+      }
 
       if (a.state === 'idle') {
         for (const leg of a.legs) {
@@ -2308,6 +2457,63 @@ export function createWildlife(scene, world) {
             a.targetPos.z - a.group.position.z
           );
         }
+      } else if (a.state === 'hunt_stalk' || a.state === 'hunt_chase') {
+        const prey = a.huntTarget;
+        if (!prey || !prey.group.visible || a.timer <= 0) {
+          a.huntTarget = null;
+          a.state = 'idle';
+          a.timer = 2.5;
+          continue;
+        }
+        a.targetPos.copy(prey.group.position);
+        tmpVec.copy(a.targetPos).sub(a.group.position);
+        tmpVec.y = 0;
+        const pDist = tmpVec.length();
+
+        if (a.state === 'hunt_stalk' && pDist < 9.5) {
+          a.state = 'hunt_chase';
+          a.timer = 5.5;
+          if (prey.state !== 'flee') {
+            prey.state = 'flee';
+            prey.timer = 4.0;
+            prey.targetPos = prey.shorebird
+              ? pickRandomShoreSpot(prey.group.position)
+              : pickRoamLandTarget(prey.group.position, 22, 48);
+          }
+        } else if (a.state === 'hunt_chase' && pDist < 2.1) {
+          a.state = 'feeding';
+          a.timer = 4.8;
+          a.huntTarget = null;
+          const safeSpot = prey.shorebird
+            ? pickRandomShoreSpot(prey.group.position)
+            : pickRoamLandTarget(prey.group.position, 28, 56);
+          prey.group.position.copy(safeSpot);
+          prey.state = 'idle';
+          prey.timer = 3.0;
+          continue;
+        }
+
+        tmpVec.normalize();
+        const huntSpeed = a.state === 'hunt_stalk' ? a.speed * 0.65 : a.speed * 2.15;
+        const nx = a.group.position.x + tmpVec.x * huntSpeed * dt;
+        const nz = a.group.position.z + tmpVec.z * huntSpeed * dt;
+        if (!isDeepWater(nx, nz)) {
+          a.group.position.x = nx;
+          a.group.position.z = nz;
+          a.group.position.y = getTerrainHeight(nx, nz);
+        }
+        const targetYaw = Math.atan2(tmpVec.x, tmpVec.z);
+        const diff = (((targetYaw - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+        a.group.rotation.y += diff * Math.min(1, dt * 8);
+        if (a.headGroup) a.headGroup.rotation.x = a.state === 'hunt_stalk' ? 0.28 : 0.08;
+        if (a.legs.length === 4) {
+          const swing = Math.sin(elapsed * (a.state === 'hunt_stalk' ? 6 : 16) + a.phase) * (a.state === 'hunt_stalk' ? 0.28 : 0.55);
+          a.legs[0].rotation.x = swing;
+          a.legs[1].rotation.x = -swing;
+          a.legs[2].rotation.x = -swing;
+          a.legs[3].rotation.x = swing;
+        }
+        a.behaviorLabel = a.state === 'hunt_stalk' ? 'Stalking Prey' : 'Chasing Prey!';
       } else if (a.state === 'move' || a.state === 'flee') {
         const moveSpeed = a.state === 'flee' ? a.speed * 2.25 : a.speed;
         tmpVec.copy(a.targetPos).sub(a.group.position);

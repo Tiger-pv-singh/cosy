@@ -426,7 +426,6 @@ function renderPocketGuide() {
   lbl.className = 'pocket-travel-label';
   lbl.textContent = '✈️ Fast Travel Reserve:';
   pocketTravelBar.appendChild(lbl);
-
   const curBiome = getActiveBiomeId();
   for (const biome of BIOMES) {
     const isHere = biome.id === curBiome;
@@ -443,6 +442,27 @@ function renderPocketGuide() {
     }
     pocketTravelBar.appendChild(btn);
   }
+
+  const timeSep = document.createElement('span');
+  timeSep.className = 'pocket-travel-label';
+  timeSep.style.marginLeft = '10px';
+  timeSep.textContent = '🌅 Time:';
+  pocketTravelBar.appendChild(timeSep);
+  TIME_PRESETS.forEach((tp, idx) => {
+    const tBtn = document.createElement('button');
+    const active = idx === timeIndex;
+    tBtn.className = active ? 'btn-owned' : 'btn-secondary';
+    tBtn.disabled = active;
+    tBtn.textContent = tp.label;
+    if (!active) {
+      tBtn.addEventListener('click', () => {
+        setTimeOfDay(idx);
+        audio.playRestChime();
+        renderPocketGuide();
+      });
+    }
+    pocketTravelBar.appendChild(tBtn);
+  });
 
   pocketGrid.innerHTML = '';
   for (const species of SPECIES_CATALOG) {
@@ -775,7 +795,8 @@ function animate() {
     pState.isSneaking,
     cachedGear.stealthMult,
     car.carGroup.position,
-    carSpeed
+    carSpeed,
+    TIME_PRESETS[timeIndex].id
   );
   world.update(dt, elapsed, player.playerPos);
   audio.update(dt, {

@@ -460,6 +460,7 @@ export function createPlayer(camera, world, wildlife, car) {
     let bestScore = Infinity;
 
     for (const a of wildlifeRef.animals) {
+      if (!a.group.visible) continue;
       tmpCenter.copy(a.group.position);
       tmpCenter.y += a.centerOffset;
       const dist = camera.position.distanceTo(tmpCenter);
@@ -483,6 +484,7 @@ export function createPlayer(camera, world, wildlife, car) {
     let bestPoints = 0;
 
     for (const a of wildlifeRef.animals) {
+      if (!a.group.visible) continue;
       tmpCenter.copy(a.group.position);
       tmpCenter.y += a.centerOffset;
       const dist = camera.position.distanceTo(tmpCenter);
@@ -512,9 +514,16 @@ export function createPlayer(camera, world, wildlife, car) {
         a.behaviorLabel.includes('Peering') ||
         a.behaviorLabel.includes('Filtering') ||
         a.behaviorLabel.includes('Sweeping') ||
-        a.behaviorLabel.includes('Flight')
+        a.behaviorLabel.includes('Flight') ||
+        a.behaviorLabel.includes('Stalking') ||
+        a.behaviorLabel.includes('Chasing') ||
+        a.behaviorLabel.includes('Feeding') ||
+        a.behaviorLabel.includes('Diving') ||
+        a.behaviorLabel.includes('Catching') ||
+        a.behaviorLabel.includes('Hunting') ||
+        a.behaviorLabel.includes('Calling')
       ) {
-        bonus += 45;
+        bonus += 55;
       }
       if (timePreset.id === 'golden' || timePreset.id === 'dusk') bonus += 35;
       if (a.rarity === 'Rare') bonus += 60;
