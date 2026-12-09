@@ -1000,3 +1000,124 @@ html, body {
   border-color: var(--moss);
   box-shadow: 0 4px 12px rgba(77, 124, 79, 0.14);
 }
+
+/* Mobile Touch Controls & Responsive Polish */
+#mobile-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#touch-look-zone {
+  position: absolute;
+  top: 64px;
+  right: 0;
+  bottom: 0;
+  left: 38%;
+  pointer-events: auto;
+  touch-action: none;
+}
+#touch-joy-zone {
+  position: absolute;
+  left: 16px;
+  bottom: 18px;
+  width: 148px;
+  height: 148px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+#touch-joy-base {
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background: rgba(28, 34, 30, 0.36);
+  border: 2px solid rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(4px);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#touch-joy-stick {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: rgba(250, 245, 232, 0.9);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  transition: transform 0.04s linear;
+}
+#mobile-actions {
+  position: absolute;
+  right: 16px;
+  bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.m-row {
+  display: flex;
+  gap: 8px;
+}
+.m-btn {
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  background: rgba(28, 34, 30, 0.62);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 10px 14px;
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.m-btn.m-small {
+  padding: 8px 12px;
+  font-size: 12.5px;
+}
+.m-btn.m-primary {
+  background: rgba(77, 124, 79, 0.88);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.m-btn.m-snap {
+  background: rgba(209, 93, 36, 0.92);
+  border-color: #fff;
+}
+.m-btn.m-interact {
+  background: rgba(232, 166, 49, 0.94);
+  color: #1f1b16;
+  border-color: #fff;
+}
+.m-btn.active {
+  background: rgba(98, 173, 102, 0.92);
+  border-color: #fff;
+}
+
+@media (max-width: 768px) {
+  .hud-top-left, .hud-top-right {
+    gap: 6px;
+  }
+  .pill, .hud-btn {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  .stamina-wrap {
+    width: 64px;
+  }
+  #controls-hint, #driving-hud .car-hints {
+    display: none;
+  }
+  .laptop-bezel {
+    height: 92vh;
+    padding: 8px;
+  }
+}

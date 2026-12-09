@@ -47,6 +47,25 @@ const carSpeedEl = document.getElementById('car-speed');
 const lightsStateEl = document.getElementById('lights-state');
 const controlsHint = document.getElementById('controls-hint');
 
+// Mobile Touch Controls DOM
+const isTouchDevice =
+  window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+const mobileControls = document.getElementById('mobile-controls');
+const touchLookZone = document.getElementById('touch-look-zone');
+const touchJoyZone = document.getElementById('touch-joy-zone');
+const touchJoyStick = document.getElementById('touch-joy-stick');
+const mBtnInteract = document.getElementById('m-btn-interact');
+const mZoomRow = document.getElementById('m-zoom-row');
+const mCarRow = document.getElementById('m-car-row');
+const mBtnZoomIn = document.getElementById('m-btn-zoom-in');
+const mBtnZoomOut = document.getElementById('m-btn-zoom-out');
+const mBtnLights = document.getElementById('m-btn-lights');
+const mBtnCam = document.getElementById('m-btn-cam');
+const mBtnSneak = document.getElementById('m-btn-sneak');
+const mBtnJump = document.getElementById('m-btn-jump');
+const mBtnAim = document.getElementById('m-btn-aim');
+const mBtnSnap = document.getElementById('m-btn-snap');
+
 const btnGuide = document.getElementById('btn-guide');
 const pocketGuide = document.getElementById('pocket-guide');
 const pocketTravelBar = document.getElementById('pocket-travel-bar');
@@ -235,6 +254,10 @@ function updateHudStats() {
 }
 
 function lockCursor() {
+  if (isTouchDevice) {
+    pauseOverlay.classList.add('hidden');
+    return;
+  }
   try {
     const p = renderer.domElement.requestPointerLock?.();
     if (p && typeof p.catch === 'function') {
@@ -260,6 +283,10 @@ function unlockCursor() {
 function openModal(name) {
   activeModal = name;
   player.keys.clear();
+  player.setTouchMove(0, 0);
+  joyTouchId = null;
+  lookTouchId = null;
+  if (touchJoyStick) touchJoyStick.style.transform = 'translate(0px, 0px)';
   audio.silenceEngine();
   if (isAiming) toggleAim(false);
   unlockCursor();
@@ -586,6 +613,7 @@ function handleInteract() {
 
 // Pointer Lock Handling
 document.addEventListener('pointerlockchange', () => {
+  if (isTouchDevice) return;
   const locked = document.pointerLockElement === renderer.domElement;
   if (!locked && hasStarted && !activeModal) {
     player.keys.clear();
@@ -597,9 +625,158 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 document.addEventListener('pointerlockerror', () => {
+  if (isTouchDevice) return;
   if (hasStarted && !activeModal) {
     player.keys.clear();
     pauseOverlay.classList.remove('hidden');
+  }
+});
+
+// Multi-Touch Mobile Joystick, Look Pad & Action Buttons
+if (isTouchDevice) {
+  mobileControls.classList.remove('hidden');
+}
+
+let joyTouchId = null;
+let lookTouchId = null;
+let lastLookX = 0;
+let lastLookY = 0;
+let mobileSneakActive = false;
+
+function updateJoystickFromTouch(touch) {
+  const rect = touchJoyZone.getBoundingClientRect();
+  const cx = rect.left + rect.width * 0.5;
+  const cy = rect.top + rect.height * 0.5;
+  const maxR = 42;
+  let dx = touch.clientX - cx;
+  let dy = touch.clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxR) {
+    dx = (dx / dist) * maxR;
+    dy = (dy / dist) * maxR;
+  }
+  touchJoyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+  player.setTouchMove(dx / maxR, -dy / maxR);
+}
+
+touchJoyZone?.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  if (joyTouchId !== null) return;
+  const t = e.changedTouches[0];
+  joyTouchId = t.identifier;
+  updateJoystickFromTouch(t);
+}, { passive: false });
+
+touchJoyZone?.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyTouchId) {
+      updateJoystickFromTouch(t);
+      break;
+    }
+  }
+}, { passive: false });
+
+const resetJoystick = (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyTouchId) {
+      joyTouchId = null;
+      touchJoyStick.style.transform = 'translate(0px, 0px)';
+      player.setTouchMove(0, 0);
+      break;
+    }
+  }
+};
+touchJoyZone?.addEventListener('touchend', resetJoystick);
+touchJoyZone?.addEventListener('touchcancel', resetJoystick);
+
+touchLookZone?.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  if (lookTouchId !== null) return;
+  const t = e.changedTouches[0];
+  lookTouchId = t.identifier;
+  lastLookX = t.clientX;
+  lastLookY = t.clientY;
+}, { passive: false });
+
+touchLookZone?.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) {
+      const dx = t.clientX - lastLookX;
+      const dy = t.clientY - lastLookY;
+      lastLookX = t.clientX;
+      lastLookY = t.clientY;
+      if (!activeModal) player.onMouseMove(dx * 1.45, dy * 1.45);
+      break;
+    }
+  }
+}, { passive: false });
+
+const resetLook = (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) {
+      lookTouchId = null;
+      break;
+    }
+  }
+};
+touchLookZone?.addEventListener('touchend', resetLook);
+touchLookZone?.addEventListener('touchcancel', resetLook);
+
+mBtnAim?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleAim();
+});
+mBtnSnap?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  takePhoto();
+});
+mBtnZoomIn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (isAiming) player.adjustZoom(1, cachedGear);
+});
+mBtnZoomOut?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (isAiming) player.adjustZoom(-1, cachedGear);
+});
+mBtnSneak?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  mobileSneakActive = !mobileSneakActive;
+  player.setTouchSneak(mobileSneakActive);
+  mBtnSneak.classList.toggle('active', mobileSneakActive);
+});
+mBtnInteract?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  handleInteract();
+});
+mBtnLights?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (player.isDriving) {
+    car.setHeadlights(!car.headlightsOn);
+    lightsStateEl.textContent = car.headlightsOn ? 'ON' : 'OFF';
+  }
+});
+mBtnCam?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (player.isDriving) player.toggleCarCam();
+});
+mBtnJump?.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (player.isDriving) player.keys.add('MobileBrake');
+  else player.keys.add('Space');
+}, { passive: false });
+mBtnJump?.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  player.keys.delete('Space');
+  player.keys.delete('MobileBrake');
+}, { passive: false });
+mBtnJump?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!player.isDriving) {
+    player.keys.add('Space');
+    setTimeout(() => player.keys.delete('Space'), 120);
   }
 });
 
@@ -690,7 +867,7 @@ restModal.querySelectorAll('.rest-btn').forEach((btn) => {
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 
 window.addEventListener('mousedown', (e) => {
-  if (!hasStarted || activeModal) return;
+  if (!hasStarted || activeModal || isTouchDevice) return;
 
   if (document.pointerLockElement !== renderer.domElement) {
     if (e.target.closest('button')) return;
@@ -860,6 +1037,23 @@ function animate() {
     }
   } else {
     interactPrompt.classList.add('hidden');
+  }
+
+  if (isTouchDevice) {
+    const showTouch = hasStarted && !activeModal && !pState.isSittingAnim;
+    mobileControls.classList.toggle('hidden', !showTouch);
+    mBtnSnap.classList.toggle('hidden', !pState.isAiming);
+    mZoomRow.classList.toggle('hidden', !pState.isAiming);
+    mCarRow.classList.toggle('hidden', !pState.isDriving || pState.isAiming);
+    mBtnSneak.classList.toggle('hidden', pState.isDriving);
+    mBtnJump.textContent = pState.isDriving ? '🛑 Brake' : '⬆ Jump';
+    mBtnAim.textContent = pState.isAiming ? '✕ Lower' : '📷 Aim';
+    if (currentNearby && !activeModal) {
+      mBtnInteract.classList.remove('hidden');
+      mBtnInteract.textContent = currentNearby.label;
+    } else {
+      mBtnInteract.classList.add('hidden');
+    }
   }
 
   if (pState.isAiming) {
