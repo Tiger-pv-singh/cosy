@@ -42,9 +42,6 @@ export function createPlayer(camera, world, wildlife, car) {
   const laptopLookTarget = new THREE.Vector3(-44.2, CABIN_FLOOR_Y + 0.96, 48.66);
 
   const keys = new Set();
-  let touchMoveX = 0;
-  let touchMoveY = 0;
-  let touchSneak = false;
   const chaseCamPos = new THREE.Vector3(-36, 5, 46);
   const chaseLookAt = new THREE.Vector3(-32, 2.5, 46);
 
@@ -306,15 +303,15 @@ export function createPlayer(camera, world, wildlife, car) {
     }
 
     if (isDriving) {
-      const keyThrottle =
-        (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
-        (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-      const keySteer =
-        (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) -
-        (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
-      const throttle = isAiming ? 0 : THREE.MathUtils.clamp(keyThrottle + touchMoveY, -1, 1);
-      const steer = isAiming ? 0 : THREE.MathUtils.clamp(keySteer - touchMoveX, -1, 1);
-      const handbrake = keys.has('Space') || keys.has('MobileBrake') || isAiming;
+      const throttle = isAiming
+        ? 0
+        : (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
+          (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+      const steer = isAiming
+        ? 0
+        : (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) -
+          (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
+      const handbrake = keys.has('Space') || isAiming;
 
       const carState = car.update(dt, { throttle, steer, handbrake, isOccupied: true }, gear.turboTires);
       playerPos.set(carState.pos.x, carState.pos.y + 1.5, carState.pos.z);
@@ -381,7 +378,7 @@ export function createPlayer(camera, world, wildlife, car) {
     // Idle car settling
     car.update(dt, { throttle: 0, steer: 0, handbrake: false, isOccupied: false }, gear.turboTires);
 
-    const isSneaking = keys.has('KeyC') || keys.has('ControlLeft') || touchSneak;
+    const isSneaking = keys.has('KeyC') || keys.has('ControlLeft');
     const shiftHeld = keys.has('ShiftLeft') || keys.has('ShiftRight');
     if (!shiftHeld && stamina > 18) sprintExhausted = false;
     if (stamina <= 3) sprintExhausted = true;
@@ -397,8 +394,6 @@ export function createPlayer(camera, world, wildlife, car) {
     if (keys.has('KeyS') || keys.has('ArrowDown')) tmpMove.sub(tmpFwd);
     if (keys.has('KeyD') || keys.has('ArrowRight')) tmpMove.add(tmpRight);
     if (keys.has('KeyA') || keys.has('ArrowLeft')) tmpMove.sub(tmpRight);
-    if (Math.abs(touchMoveY) > 0.05) tmpMove.addScaledVector(tmpFwd, touchMoveY);
-    if (Math.abs(touchMoveX) > 0.05) tmpMove.addScaledVector(tmpRight, touchMoveX);
 
     const isMoving = tmpMove.lengthSq() > 0;
     if (isSprinting && isMoving) stamina = Math.max(0, stamina - dt * 22);
@@ -406,8 +401,7 @@ export function createPlayer(camera, world, wildlife, car) {
 
     const moveSpeed = isSneaking ? 2.5 : isAiming ? 2.8 : isSprinting ? 8.2 : 4.9;
     if (isMoving) {
-      const mag = Math.min(1, tmpMove.length());
-      tmpMove.normalize().multiplyScalar(moveSpeed * mag * dt);
+      tmpMove.normalize().multiplyScalar(moveSpeed * dt);
       if (!isBlocked(playerPos.x + tmpMove.x, playerPos.z)) playerPos.x += tmpMove.x;
       if (!isBlocked(playerPos.x, playerPos.z + tmpMove.z)) playerPos.z += tmpMove.z;
       bobPhase += dt * (isSprinting ? 14 : isSneaking ? 6 : 9.5);
@@ -578,23 +572,12 @@ export function createPlayer(camera, world, wildlife, car) {
     camera.rotation.set(pitch, yaw, 0);
   }
 
-  function setTouchMove(x, y) {
-    touchMoveX = THREE.MathUtils.clamp(x, -1, 1);
-    touchMoveY = THREE.MathUtils.clamp(y, -1, 1);
-  }
-
-  function setTouchSneak(on) {
-    touchSneak = !!on;
-  }
-
   return {
     playerPos,
     keys,
     get isDriving() {
       return isDriving;
     },
-    setTouchMove,
-    setTouchSneak,
     setWorldRefs,
     teleportTo,
     setAiming,
