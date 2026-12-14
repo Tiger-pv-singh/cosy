@@ -67,6 +67,37 @@ const droneFilterEl = document.getElementById('drone-filter');
 const minimapCanvas = document.getElementById('minimap-canvas');
 const minimapCtx = minimapCanvas ? minimapCanvas.getContext('2d') : null;
 
+// Mobile-Only Touch Controls DOM
+const mobileControlsEl = document.getElementById('mobile-controls');
+const touchJoystickEl = document.getElementById('touch-joystick');
+const touchJoystickKnob = document.getElementById('touch-joystick-knob');
+const touchDroneRow = document.getElementById('touch-drone-row');
+const tbtnSneak = document.getElementById('tbtn-sneak');
+const tbtnHide = document.getElementById('tbtn-hide');
+const tbtnTrailCam = document.getElementById('tbtn-trailcam');
+const tbtnDrone = document.getElementById('tbtn-drone');
+const tbtnFilter = document.getElementById('tbtn-filter');
+const tbtnDroneUp = document.getElementById('tbtn-drone-up');
+const tbtnDroneDown = document.getElementById('tbtn-drone-down');
+const tbtnDroneReturn = document.getElementById('tbtn-drone-return');
+const tbtnInteract = document.getElementById('tbtn-interact');
+const tbtnCam = document.getElementById('tbtn-cam');
+const tbtnSnap = document.getElementById('tbtn-snap');
+
+function detectMobileTouch() {
+  const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const touchCapable = (navigator.maxTouchPoints || 0) > 0 && window.innerWidth <= 1024;
+  return Boolean(coarse || touchCapable);
+}
+let isMobile = detectMobileTouch();
+function syncMobileClass() {
+  isMobile = detectMobileTouch();
+  document.body.classList.toggle('is-mobile', isMobile);
+  if (mobileControlsEl) {
+    mobileControlsEl.classList.toggle('hidden', !isMobile || !hasStarted || !!activeModal);
+  }
+}
+
 const btnGuide = document.getElementById('btn-guide');
 const pocketGuide = document.getElementById('pocket-guide');
 const pocketTravelBar = document.getElementById('pocket-travel-bar');
@@ -458,17 +489,21 @@ function updateHudStats() {
 }
 
 function lockCursor() {
+  if (isMobile) {
+    pauseOverlay.classList.add('hidden');
+    return;
+  }
   try {
     const p = renderer.domElement.requestPointerLock?.();
     if (p && typeof p.catch === 'function') {
       p.catch(() => {
-        if (hasStarted && !activeModal) {
+        if (hasStarted && !activeModal && !isMobile) {
           pauseOverlay.classList.remove('hidden');
         }
       });
     }
   } catch {
-    if (hasStarted && !activeModal) {
+    if (hasStarted && !activeModal && !isMobile) {
       pauseOverlay.classList.remove('hidden');
     }
   }
@@ -870,8 +905,9 @@ function handleInteract() {
   }
 }
 
-// Pointer Lock Handling
+// Pointer Lock Handling (Desktop only; mobile uses direct touch-drag)
 document.addEventListener('pointerlockchange', () => {
+  if (isMobile) return;
   const locked = document.pointerLockElement === renderer.domElement;
   if (!locked && hasStarted && !activeModal) {
     player.keys.clear();
@@ -883,6 +919,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 document.addEventListener('pointerlockerror', () => {
+  if (isMobile) return;
   if (hasStarted && !activeModal) {
     player.keys.clear();
     pauseOverlay.classList.remove('hidden');
@@ -899,6 +936,7 @@ btnStart.addEventListener('click', () => {
   hasStarted = true;
   startScreen.classList.add('hidden');
   hud.classList.remove('hidden');
+  syncMobileClass();
   audio.startAmbience();
   lockCursor();
 });
@@ -1133,9 +1171,243 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  syncMobileClass();
   renderedOnce = false;
 });
 
+// =========================================================
+// Mobile-Only Touch Input Wiring (no-op on desktop mice)
+// =========================================================
+let mobileSneakOn = false;
+let joyTouchId = null;
+let lookTouchId = null;
+let lastLookX = 0;
+let lastLookY = 0;
+
+function resetJoystick() {
+  joyTouchId = null;
+  if (touchJoystickKnob) touchJoystickKnob.style.transform = 'translate(0px, 0px)';
+  player.keys.delete('KeyW');
+  player.keys.delete('KeyS');
+  player.keys.delete('KeyA');
+  player.keys.delete('KeyD');
+}
+
+function updateJoystickFromPoint(clientX, clientY) {
+  if (!touchJoystickEl || !touchJoystickKnob) return;
+  const rect = touchJoystickEl.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const maxR = 40;
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxR) {
+    dx = (dx / dist) * maxR;
+    dy = (dy / dist) * maxR;
+  }
+  touchJoystickKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+  const dead = 10;
+  if (dy < -dead) player.keys.add('KeyW'); else player.keys.delete('KeyW');
+  if (dy > dead) player.keys.add('KeyS'); else player.keys.delete('KeyS');
+  if (dx < -dead) player.keys.add('KeyA'); else player.keys.delete('KeyA');
+  if (dx > dead) player.keys.add('KeyD'); else player.keys.delete('KeyD');
+}
+
+if (touchJoystickEl) {
+  touchJoystickEl.addEventListener('touchstart', (e) => {
+    if (!isMobile || !hasStarted || activeModal) return;
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    joyTouchId = t.identifier;
+    updateJoystickFromPoint(t.clientX, t.clientY);
+  }, { passive: false });
+  touchJoystickEl.addEventListener('touchmove', (e) => {
+    if (joyTouchId === null) return;
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) {
+        e.preventDefault();
+        updateJoystickFromPoint(t.clientX, t.clientY);
+        break;
+      }
+    }
+  }, { passive: false });
+  const endJoy = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) {
+        resetJoystick();
+        break;
+      }
+    }
+  };
+  touchJoystickEl.addEventListener('touchend', endJoy, { passive: true });
+  touchJoystickEl.addEventListener('touchcancel', endJoy, { passive: true });
+}
+
+// Open-canvas touch drag to look around (independent from joystick!)
+renderer.domElement.addEventListener('touchstart', (e) => {
+  if (!isMobile || !hasStarted || activeModal) return;
+  if (lookTouchId !== null) return;
+  const t = e.changedTouches[0];
+  lookTouchId = t.identifier;
+  lastLookX = t.clientX;
+  lastLookY = t.clientY;
+}, { passive: true });
+
+renderer.domElement.addEventListener('touchmove', (e) => {
+  if (!isMobile || lookTouchId === null || activeModal) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) {
+      const dx = (t.clientX - lastLookX) * 1.45;
+      const dy = (t.clientY - lastLookY) * 1.45;
+      lastLookX = t.clientX;
+      lastLookY = t.clientY;
+      if (drone.piloting) drone.onMouseMove(dx, dy);
+      else player.onMouseMove(dx, dy);
+      break;
+    }
+  }
+}, { passive: true });
+
+const endLook = (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) {
+      lookTouchId = null;
+      break;
+    }
+  }
+};
+renderer.domElement.addEventListener('touchend', endLook, { passive: true });
+renderer.domElement.addEventListener('touchcancel', endLook, { passive: true });
+
+// Action button helpers
+const bindTap = (el, fn) => {
+  if (!el) return;
+  el.addEventListener('touchstart', (e) => {
+    if (!isMobile || !hasStarted || activeModal) return;
+    e.preventDefault();
+    e.stopPropagation();
+    fn();
+  }, { passive: false });
+  el.addEventListener('click', (e) => {
+    if (!isMobile || !hasStarted || activeModal) return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+};
+
+bindTap(tbtnInteract, () => {
+  if (!drone.piloting) handleInteract();
+});
+
+bindTap(tbtnCam, () => {
+  if (drone.piloting) {
+    stopBurst();
+    drone.stopPiloting();
+    droneHud.classList.add('hidden');
+    camera.fov = 68;
+    camera.updateProjectionMatrix();
+    applyFilmFilterVisuals();
+  } else {
+    if (isBinoculars) {
+      isBinoculars = false;
+      binocularsOverlay?.classList.add('hidden');
+    }
+    toggleAim();
+  }
+});
+
+if (tbtnSnap) {
+  tbtnSnap.addEventListener('touchstart', (e) => {
+    if (!isMobile || !hasStarted || activeModal) return;
+    e.preventDefault();
+    e.stopPropagation();
+    startBurst();
+  }, { passive: false });
+  const endSnap = () => stopBurst();
+  tbtnSnap.addEventListener('touchend', endSnap, { passive: true });
+  tbtnSnap.addEventListener('touchcancel', endSnap, { passive: true });
+}
+
+bindTap(tbtnSneak, () => {
+  mobileSneakOn = !mobileSneakOn;
+  if (mobileSneakOn) player.keys.add('KeyC');
+  else player.keys.delete('KeyC');
+  tbtnSneak.classList.toggle('active', mobileSneakOn);
+});
+
+bindTap(tbtnHide, () => {
+  if (!player.isDriving && !drone.piloting) {
+    const res = camoHide.toggle(player.playerPos, player.getYaw());
+    audio.playDoorThud();
+    showTrailCamToast(`🏕 ${res.msg}`);
+  }
+});
+
+bindTap(tbtnTrailCam, () => {
+  if (!player.isDriving && !drone.piloting) {
+    const res = trailCams.placeCamera(player.playerPos, player.getYaw(), cachedGear.tcMaxCams);
+    if (!res.ok) showTrailCamToast(`📡 ${res.reason}`);
+    else {
+      updateTrailCamCountLabel();
+      audio.playDoorThud();
+      showTrailCamToast(`📡 Trail Cam #${res.cam.id} deployed (${res.count}/${cachedGear.tcMaxCams})`);
+    }
+  }
+});
+
+bindTap(tbtnDrone, () => {
+  if (drone.piloting) {
+    stopBurst();
+    drone.stopPiloting();
+    droneHud.classList.add('hidden');
+    camera.fov = 68;
+    camera.updateProjectionMatrix();
+    applyFilmFilterVisuals();
+  } else {
+    const distToCar = player.playerPos.distanceTo(car.carGroup.position);
+    if (player.isDriving || distToCar < 14 || drone.mode !== 'docked') {
+      if (isAiming) toggleAim(false);
+      const ok = drone.deploy();
+      if (!ok) showTrailCamToast('🔋 Drone battery low! Recharge on 4x4 roof.');
+      else applyFilmFilterVisuals();
+    } else {
+      showTrailCamToast('🚁 Move closer to your 4x4 roof to deploy drone.');
+    }
+  }
+});
+
+bindTap(tbtnFilter, () => {
+  cycleFilmFilter();
+});
+
+const bindHoldKey = (el, keyCode) => {
+  if (!el) return;
+  el.addEventListener('touchstart', (e) => {
+    if (!isMobile || !hasStarted || activeModal) return;
+    e.preventDefault();
+    player.keys.add(keyCode);
+  }, { passive: false });
+  const rel = () => player.keys.delete(keyCode);
+  el.addEventListener('touchend', rel, { passive: true });
+  el.addEventListener('touchcancel', rel, { passive: true });
+};
+bindHoldKey(tbtnDroneUp, 'Space');
+bindHoldKey(tbtnDroneDown, 'ShiftLeft');
+
+bindTap(tbtnDroneReturn, () => {
+  if (drone.mode !== 'docked') {
+    stopBurst();
+    drone.recallToRoof();
+    droneHud.classList.add('hidden');
+    camera.fov = 68;
+    camera.updateProjectionMatrix();
+    applyFilmFilterVisuals();
+    showTrailCamToast('🚁 Drone returning to 4x4 roof...');
+  }
+});
+
+syncMobileClass();
 updateHudStats();
 updateTrailCamCountLabel();
 applyFilmFilterVisuals();
@@ -1336,6 +1608,17 @@ function animate() {
       lastTargetText = nextTarget;
       vfTargetName.textContent = nextTarget;
     }
+  }
+
+  if (mobileControlsEl) {
+    mobileControlsEl.classList.toggle('hidden', !isMobile || !hasStarted || !!activeModal);
+  }
+  if (isMobile) {
+    tbtnInteract?.classList.toggle('ready', !!currentNearby || player.isDriving);
+    tbtnSnap?.classList.toggle('hidden', !isAiming && !drone.piloting);
+    touchDroneRow?.classList.toggle('hidden', !drone.piloting);
+    tbtnDrone?.classList.toggle('active', drone.piloting);
+    tbtnCam?.classList.toggle('active', isAiming);
   }
 
   drawMinimap();

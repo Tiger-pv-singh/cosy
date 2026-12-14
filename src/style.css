@@ -1217,3 +1217,250 @@ html, body {
   pointer-events: none;
   z-index: 22;
 }
+
+/* =========================================================
+   MOBILE-ONLY TOUCH CONTROLS & RESPONSIVE LAYOUT
+   Strictly hidden on desktop / fine-pointer devices!
+   ========================================================= */
+#mobile-controls {
+  display: none !important;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+  touch-action: none;
+}
+
+body.is-mobile #mobile-controls:not(.hidden) {
+  display: block !important;
+}
+
+/* Smooth Virtual Thumbstick */
+#touch-joystick {
+  position: fixed;
+  left: calc(20px + env(safe-area-inset-left, 0px));
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  background: rgba(22, 32, 24, 0.48);
+  border: 2px solid rgba(251, 246, 236, 0.46);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  pointer-events: auto;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#touch-joystick-knob {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fbf6ec, #c8beaa);
+  border: 2px solid rgba(30, 46, 32, 0.55);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+  transform: translate(0px, 0px);
+  pointer-events: none;
+}
+
+/* Right-side Action Cluster */
+#touch-actions {
+  position: fixed;
+  right: calc(18px + env(safe-area-inset-right, 0px));
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.touch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.touch-btn {
+  pointer-events: auto;
+  touch-action: manipulation;
+  border: 2px solid rgba(251, 246, 236, 0.5);
+  background: rgba(22, 32, 24, 0.62);
+  color: #fbf6ec;
+  border-radius: 50%;
+  font-family: inherit;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+.touch-btn:active {
+  transform: scale(0.92);
+  background: rgba(77, 124, 79, 0.85);
+}
+.touch-btn.active {
+  background: rgba(77, 124, 79, 0.9);
+  border-color: #72f0b2;
+}
+
+.touch-sm {
+  width: 46px;
+  height: 46px;
+  font-size: 19px;
+}
+
+.touch-cam {
+  width: 60px;
+  height: 60px;
+  font-size: 25px;
+}
+
+.touch-interact {
+  width: 56px;
+  height: 56px;
+  font-size: 21px;
+  opacity: 0.72;
+}
+.touch-interact.ready {
+  opacity: 1;
+  background: rgba(217, 130, 43, 0.92);
+  border-color: #ffd97d;
+  color: #fff;
+}
+
+.touch-snap {
+  width: 72px;
+  height: 72px;
+  font-size: 30px;
+  background: rgba(251, 246, 236, 0.92);
+  color: #c92a2a;
+  border: 4px solid rgba(255, 255, 255, 0.95);
+}
+
+/* Mobile Layout Adjustments (strictly scoped to body.is-mobile) */
+body.is-mobile {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+
+body.is-mobile #hud .hud-bottom-center,
+body.is-mobile #driving-hud .car-hints,
+body.is-mobile #viewfinder .vf-hud-bottom,
+body.is-mobile #drone-hud .drone-bottom {
+  display: none !important;
+}
+
+body.is-mobile #driving-hud {
+  bottom: auto;
+  top: calc(58px + env(safe-area-inset-top, 0px));
+}
+
+body.is-mobile .hud-top-left {
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  gap: 6px;
+}
+
+body.is-mobile .hud-top-right {
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  gap: 6px;
+}
+
+body.is-mobile .pill,
+body.is-mobile .hud-btn {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+body.is-mobile .hud-btn .kbd {
+  display: none;
+}
+
+body.is-mobile .stamina-wrap {
+  width: 68px;
+  height: 8px;
+}
+
+/* Tuck compact GPS radar below top-left pills so it never collides with the left thumbstick */
+body.is-mobile #minimap-canvas {
+  bottom: auto;
+  top: calc(52px + env(safe-area-inset-top, 0px));
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  width: 96px;
+  height: 96px;
+  border-width: 2px;
+}
+
+body.is-mobile #interact-prompt {
+  top: 42%;
+  font-size: 13px;
+  padding: 7px 14px;
+}
+
+body.is-mobile #photo-toast {
+  bottom: auto;
+  top: calc(54px + env(safe-area-inset-top, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+}
+body.is-mobile .polaroid {
+  width: 170px;
+  padding: 7px 7px 10px;
+}
+body.is-mobile .polaroid img {
+  height: 98px;
+}
+
+body.is-mobile .laptop-bezel {
+  width: 98vw;
+  height: 92vh;
+  padding: 6px;
+}
+body.is-mobile .win-window {
+  margin: 8px 8px 8px 72px;
+}
+body.is-mobile .win-icon-btn {
+  width: 58px;
+  font-size: 10px;
+}
+body.is-mobile .win-ico {
+  font-size: 20px;
+}
+body.is-mobile .guide-book {
+  width: 96vw;
+  max-height: 92vh;
+  padding: 14px;
+}
+body.is-mobile .welcome-card,
+body.is-mobile .rest-card,
+body.is-mobile .pause-card {
+  padding: 20px;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+body.is-mobile .welcome-card h1 {
+  font-size: 30px;
+}
+body.is-mobile .vf-frame {
+  inset: 44px 28px 34px;
+}
+body.is-mobile .vf-hud-top,
+body.is-mobile .drone-top {
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 96vw;
+}
+body.is-mobile .vf-badge,
+body.is-mobile .drone-badge {
+  font-size: 11px;
+  padding: 3px 8px;
+}

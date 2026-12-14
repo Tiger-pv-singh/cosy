@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>MeadowSnap — Cabin, 4x4 & Wildlife Photography</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -160,6 +160,33 @@
 
     <!-- Corner GPS Minimap Radar -->
     <canvas id="minimap-canvas" width="150" height="150" aria-label="GPS Radar Minimap"></canvas>
+
+    <!-- Mobile-Only Touch Controls (hidden on desktop / fine pointer) -->
+    <div id="mobile-controls" class="hidden" aria-label="Touch Controls">
+      <div id="touch-joystick" role="application" aria-label="Move Joystick">
+        <div id="touch-joystick-knob"></div>
+      </div>
+
+      <div id="touch-actions">
+        <div class="touch-row touch-row-secondary">
+          <button type="button" class="touch-btn touch-sm" id="tbtn-sneak" title="Sneak">🐾</button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-hide" title="Camo Hide">🏕</button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-trailcam" title="Trail Cam">📡</button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-drone" title="Drone">🚁</button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-filter" title="Film Filter">🎨</button>
+        </div>
+        <div class="touch-row touch-row-drone hidden" id="touch-drone-row">
+          <button type="button" class="touch-btn touch-sm" id="tbtn-drone-up" title="Ascend">▲</button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-drone-down" title="Descend">▼</button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-drone-return" title="Return to Roof">↩</button>
+        </div>
+        <div class="touch-row touch-row-primary">
+          <button type="button" class="touch-btn touch-interact" id="tbtn-interact" title="Interact">E</button>
+          <button type="button" class="touch-btn touch-cam" id="tbtn-cam" title="Camera">📷</button>
+          <button type="button" class="touch-btn touch-snap hidden" id="tbtn-snap" title="Snap Photo">●</button>
+        </div>
+      </div>
+    </div>
 
     <div id="walk-dot"></div>
   </div>
