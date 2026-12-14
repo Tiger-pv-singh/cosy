@@ -6,6 +6,11 @@ export function createCar(scene, world) {
   const carGroup = new THREE.Group();
   const chassisGroup = new THREE.Group();
   carGroup.add(chassisGroup);
+  const suvBodyGroup = new THREE.Group();
+  const buggyBodyGroup = new THREE.Group();
+  const vanBodyGroup = new THREE.Group();
+  chassisGroup.add(suvBodyGroup, buggyBodyGroup, vanBodyGroup);
+  let activeVehicleId = 'ranger';
 
   const sageMat = new THREE.MeshStandardMaterial({ color: 0x3f5e45, roughness: 0.28, metalness: 0.35 });
   const creamMat = new THREE.MeshStandardMaterial({ color: 0xede3cf, roughness: 0.42, metalness: 0.1 });
@@ -48,19 +53,19 @@ export function createCar(scene, world) {
   contactShadow.position.y = 0.04;
   carGroup.add(contactShadow);
 
-  // Sculpted Lower Chassis & Hood
+  // Sculpted Lower Chassis & Hood (Ranger 4x4)
   const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.68, 4.18), sageMat);
   lowerBody.position.y = 0.84;
   lowerBody.castShadow = true;
   lowerBody.receiveShadow = true;
-  chassisGroup.add(lowerBody);
+  suvBodyGroup.add(lowerBody);
 
   const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.02, 1.45, 14), sageMat);
   hood.rotation.x = Math.PI / 2;
   hood.scale.set(1.04, 1.0, 0.28);
   hood.position.set(0, 1.14, 1.25);
   hood.castShadow = true;
-  chassisGroup.add(hood);
+  suvBodyGroup.add(hood);
 
   // Wheel Fenders
   for (const fx of [-1.02, 1.02]) {
@@ -69,43 +74,117 @@ export function createCar(scene, world) {
       arch.rotation.z = Math.PI / 2;
       arch.rotation.y = Math.PI / 2;
       arch.position.set(fx * 0.96, 0.62, fz);
-      chassisGroup.add(arch);
+      suvBodyGroup.add(arch);
     }
   }
 
   // Front Bumper & Grille
   const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.24, 0.28), darkMat);
   bumper.position.set(0, 0.54, 2.12);
-  chassisGroup.add(bumper);
+  suvBodyGroup.add(bumper);
 
   const grille = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.34, 0.08), chromeMat);
   grille.position.set(0, 0.9, 2.1);
-  chassisGroup.add(grille);
+  suvBodyGroup.add(grille);
 
   // Cabin Top & Windows
   const cabinTop = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.68, 2.38), creamMat);
   cabinTop.position.set(0, 1.52, -0.36);
   cabinTop.castShadow = true;
-  chassisGroup.add(cabinTop);
+  suvBodyGroup.add(cabinTop);
 
   for (const mx of [-1.06, 1.06]) {
     const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.12), darkMat);
     mirror.position.set(mx, 1.34, 0.66);
-    chassisGroup.add(mirror);
+    suvBodyGroup.add(mirror);
   }
 
   const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.54, 0.12), glassMat);
   windshield.position.set(0, 1.5, 0.84);
   windshield.rotation.x = -0.22;
-  chassisGroup.add(windshield);
+  suvBodyGroup.add(windshield);
 
   const sideWin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.44, 1.88), glassMat);
   sideWin.position.set(0, 1.52, -0.36);
-  chassisGroup.add(sideWin);
+  suvBodyGroup.add(sideWin);
 
   const rack = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.07, 1.84), darkMat);
   rack.position.set(0, 1.9, -0.36);
-  chassisGroup.add(rack);
+  suvBodyGroup.add(rack);
+
+  // Vehicle 2: Desert Dune Buggy (open roll-cage frame, fast & nimble on sandbars)
+  const buggyMat = new THREE.MeshStandardMaterial({ color: 0xd98a2b, roughness: 0.34, metalness: 0.32 });
+  const buggyFloor = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.28, 3.55), darkMat);
+  buggyFloor.position.set(0, 0.68, 0);
+  buggyFloor.castShadow = true;
+  buggyBodyGroup.add(buggyFloor);
+  const buggyNose = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.38, 1.35), buggyMat);
+  buggyNose.position.set(0, 0.94, 1.08);
+  buggyNose.rotation.x = 0.14;
+  buggyBodyGroup.add(buggyNose);
+  const buggyRear = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.46, 0.95), buggyMat);
+  buggyRear.position.set(0, 1.02, -1.25);
+  buggyBodyGroup.add(buggyRear);
+  for (const rx of [-0.72, 0.72]) {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.25, 8), darkMat);
+    rail.rotation.x = Math.PI / 2;
+    rail.position.set(rx, 1.86, -0.32);
+    buggyBodyGroup.add(rail);
+    for (const [rz, tilt] of [[0.72, -0.25], [-1.35, 0.2]]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.15, 8), darkMat);
+      post.position.set(rx, 1.32, rz);
+      post.rotation.x = tilt;
+      buggyBodyGroup.add(post);
+    }
+  }
+  buggyBodyGroup.visible = false;
+
+  // Vehicle 3: Field Camper Van (expedition van with awning & wide cabin windows)
+  const vanMat = new THREE.MeshStandardMaterial({ color: 0xf2ece0, roughness: 0.42, metalness: 0.1 });
+  const vanStripeMat = new THREE.MeshStandardMaterial({ color: 0x3b6e6c, roughness: 0.45 });
+  const vanBody = new THREE.Mesh(new THREE.BoxGeometry(2.08, 1.38, 4.4), vanMat);
+  vanBody.position.set(0, 1.24, -0.08);
+  vanBody.castShadow = true;
+  vanBody.receiveShadow = true;
+  vanBodyGroup.add(vanBody);
+  const vanStripe = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.26, 4.42), vanStripeMat);
+  vanStripe.position.set(0, 0.92, -0.08);
+  vanBodyGroup.add(vanStripe);
+  const vanWindshield = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.56, 0.12), glassMat);
+  vanWindshield.position.set(0, 1.48, 2.1);
+  vanBodyGroup.add(vanWindshield);
+  const vanSideWin = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.46, 2.85), glassMat);
+  vanSideWin.position.set(0, 1.5, -0.15);
+  vanBodyGroup.add(vanSideWin);
+  const vanAwning = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 2.8), new THREE.MeshStandardMaterial({ color: 0xc97b38, roughness: 0.7 }));
+  vanAwning.position.set(1.08, 1.92, -0.25);
+  vanBodyGroup.add(vanAwning);
+  vanBodyGroup.visible = false;
+
+  // Roof Drone Helipad (with painted orange/white landing circle & H)
+  const padBase = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.04, 1.02), darkMat);
+  padBase.position.set(0, 1.955, -0.36);
+  chassisGroup.add(padBase);
+
+  const padRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.32, 0.38, 24),
+    new THREE.MeshBasicMaterial({ color: 0xe67e22, side: THREE.DoubleSide })
+  );
+  padRing.rotation.x = -Math.PI / 2;
+  padRing.position.set(0, 1.978, -0.36);
+  chassisGroup.add(padRing);
+
+  const hMat = new THREE.MeshBasicMaterial({ color: 0xf4f1ea, side: THREE.DoubleSide });
+  for (const hx of [-0.11, 0.11]) {
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.055, 0.3), hMat);
+    bar.rotation.x = -Math.PI / 2;
+    bar.position.set(hx, 1.979, -0.36);
+    chassisGroup.add(bar);
+  }
+  const hCross = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.055), hMat);
+  hCross.rotation.x = -Math.PI / 2;
+  hCross.position.set(0, 1.979, -0.36);
+  chassisGroup.add(hCross);
 
   const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.24, 20), darkMat);
   spare.rotation.x = Math.PI / 2;
@@ -298,8 +377,10 @@ export function createCar(scene, world) {
     let forwardSpeed = vx * fwdX + vz * fwdZ;
     let lateralSpeed = vx * rightX + vz * rightZ;
 
-    const maxSpeed = hasTurboUpgrade ? 25.0 : 18.5;
-    const baseAccel = hasTurboUpgrade ? 20.5 : 14.5;
+    const speedMult = activeVehicleId === 'buggy' ? 1.24 : activeVehicleId === 'van' ? 0.92 : 1.0;
+    const accelMult = activeVehicleId === 'buggy' ? 1.32 : activeVehicleId === 'van' ? 0.86 : 1.0;
+    const maxSpeed = (hasTurboUpgrade ? 25.0 : 18.5) * speedMult;
+    const baseAccel = (hasTurboUpgrade ? 20.5 : 14.5) * accelMult;
     const brakeDecel = 25;
 
     const speedRatio = THREE.MathUtils.clamp(Math.abs(forwardSpeed) / maxSpeed, 0, 1);
@@ -520,10 +601,18 @@ export function createCar(scene, world) {
     carState.rawSpeed = 0;
   }
 
+  function setVehicle(id) {
+    activeVehicleId = id === 'buggy' || id === 'van' ? id : 'ranger';
+    suvBodyGroup.visible = activeVehicleId === 'ranger';
+    buggyBodyGroup.visible = activeVehicleId === 'buggy';
+    vanBodyGroup.visible = activeVehicleId === 'van';
+  }
+
   return {
     carGroup,
     update,
     setWorld,
+    setVehicle,
     teleportTo,
     setHeadlights,
     getExitPosition,

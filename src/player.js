@@ -578,6 +578,7 @@ export function createPlayer(camera, world, wildlife, car) {
     get isDriving() {
       return isDriving;
     },
+    getYaw: () => yaw,
     setWorldRefs,
     teleportTo,
     setAiming,

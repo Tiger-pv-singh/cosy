@@ -193,34 +193,51 @@ function buildFox(furHex = 0xd15d24, earScale = 1.0) {
   headGroup.add(nose);
 
   for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.065 * earScale, 0.18 * earScale, 10), orange);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.068 * earScale, 0.19 * earScale, 10), orange);
     ear.position.set(s * 0.1, 0.18 * earScale, -0.02);
-    ear.rotation.z = -s * 0.15;
+    ear.rotation.z = -s * 0.16;
     headGroup.add(ear);
 
+    const earTip = new THREE.Mesh(new THREE.ConeGeometry(0.03 * earScale, 0.065 * earScale, 8), dark);
+    earTip.position.set(s * 0.115, 0.245 * earScale, -0.02);
+    earTip.rotation.z = -s * 0.16;
+    headGroup.add(earTip);
+
     const innerEar = new THREE.Mesh(new THREE.ConeGeometry(0.036 * earScale, 0.12 * earScale, 8), cream);
-    innerEar.position.set(s * 0.1, 0.17 * earScale, 0.01);
-    innerEar.rotation.z = -s * 0.15;
+    innerEar.position.set(s * 0.1, 0.17 * earScale, 0.012);
+    innerEar.rotation.z = -s * 0.16;
     headGroup.add(innerEar);
+
+    // Sculpted white cheek ruff
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), cream);
+    cheek.scale.set(0.95, 0.72, 0.85);
+    cheek.position.set(s * 0.11, -0.04, 0.06);
+    headGroup.add(cheek);
   }
   addEyes(headGroup, 0.1, 0.04, 0.14);
   g.add(headGroup);
 
   for (const s of [-1, 1]) {
-    const haunch = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), orange);
-    haunch.scale.set(0.7, 1.05, 1.15);
+    const haunch = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 8), orange);
+    haunch.scale.set(0.72, 1.08, 1.18);
     haunch.position.set(s * 0.09, 0.39, -0.25);
     g.add(haunch);
   }
 
   const tailGroup = new THREE.Group();
   tailGroup.position.set(0, 0.46, -0.36);
-  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.38, 8, 12), orange);
-  tail.rotation.x = -Math.PI * 0.62;
-  tail.position.set(0, 0.08, -0.22);
-  tailGroup.add(tail);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), cream);
-  tip.position.set(0, 0.18, -0.44);
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, 0.1, -0.18),
+    new THREE.Vector3(0, 0.14, -0.36),
+    new THREE.Vector3(0, 0.08, -0.52),
+  ]);
+  const tailTube = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 12, 0.085, 10, false), orange);
+  tailTube.castShadow = true;
+  tailGroup.add(tailTube);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.19, 10), cream);
+  tip.rotation.x = -Math.PI * 0.62;
+  tip.position.set(0, 0.055, -0.59);
   tailGroup.add(tip);
   g.add(tailGroup);
 
@@ -273,16 +290,52 @@ function buildDeer() {
   chestPatch.position.set(0, 0.88, 0.42);
   g.add(chestPatch);
 
+  // Subtle cream underbelly & dark dorsal ridge for silhouette depth
+  const belly = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.62, 6, 10), cream);
+  belly.rotation.x = Math.PI / 2;
+  belly.position.set(0, 0.77, -0.02);
+  g.add(belly);
+
+  const shoulderHump = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), tan);
+  shoulderHump.scale.set(0.82, 0.78, 1.1);
+  shoulderHump.position.set(0, 1.04, 0.28);
+  g.add(shoulderHump);
+
   for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 10), tan);
-    ear.position.set(s * 0.14, 0.64, 0.1);
-    ear.rotation.z = -s * 0.45;
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.2, 10), tan);
+    ear.position.set(s * 0.15, 0.64, 0.1);
+    ear.rotation.z = -s * 0.5;
     neckGroup.add(ear);
 
-    const antler = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.028, 0.42, 8), cream);
-    antler.position.set(s * 0.09, 0.78, 0.14);
-    antler.rotation.z = -s * 0.28;
-    neckGroup.add(antler);
+    const earIn = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.13, 8), cream);
+    earIn.position.set(s * 0.15, 0.635, 0.125);
+    earIn.rotation.z = -s * 0.5;
+    neckGroup.add(earIn);
+
+    // Multi-tine branched antlers
+    const mainBeamCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(s * 0.06, 0.62, 0.14),
+      new THREE.Vector3(s * 0.18, 0.82, 0.08),
+      new THREE.Vector3(s * 0.25, 0.96, 0.16),
+      new THREE.Vector3(s * 0.22, 1.07, 0.28),
+    ]);
+    const mainBeam = new THREE.Mesh(new THREE.TubeGeometry(mainBeamCurve, 10, 0.017, 7, false), cream);
+    neckGroup.add(mainBeam);
+
+    const browTine = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.14, 6), cream);
+    browTine.position.set(s * 0.12, 0.74, 0.18);
+    browTine.rotation.set(0.6, 0, -s * 0.2);
+    neckGroup.add(browTine);
+
+    const midTine = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.18, 6), cream);
+    midTine.position.set(s * 0.21, 0.94, 0.13);
+    midTine.rotation.set(0.2, 0, -s * 0.15);
+    neckGroup.add(midTine);
+
+    const backTine = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.16, 6), cream);
+    backTine.position.set(s * 0.25, 1.01, 0.22);
+    backTine.rotation.set(-0.25, 0, -s * 0.1);
+    neckGroup.add(backTine);
   }
   addEyes(neckGroup, 0.12, 0.54, 0.31);
   g.add(neckGroup);
@@ -982,11 +1035,37 @@ function buildLongWader({
 
   const legsPivot = new THREE.Group();
   legsPivot.position.set(0, legHeight, -0.03);
+  const waderLegs = [];
   for (const lx of [-0.075, 0.075]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, legHeight, 8), legMat);
-    leg.position.set(lx, -legHeight * 0.5, 0);
-    leg.castShadow = true;
-    legsPivot.add(leg);
+    const singleLeg = new THREE.Group();
+    singleLeg.position.set(lx, 0, 0);
+
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.017, legHeight * 0.52, 8), legMat);
+    upper.position.y = -legHeight * 0.26;
+    upper.castShadow = true;
+    singleLeg.add(upper);
+
+    // Ankle (intertarsal) joint knob for authentic wader silhouette
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6), legMat);
+    joint.position.y = -legHeight * 0.52;
+    singleLeg.add(joint);
+
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.013, legHeight * 0.48, 8), legMat);
+    lower.position.y = -legHeight * 0.76;
+    lower.castShadow = true;
+    singleLeg.add(lower);
+
+    // Splayed wading toes
+    for (const ta of [-0.42, 0, 0.42]) {
+      const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.008, 0.11, 5), legMat);
+      toe.rotation.x = Math.PI / 2;
+      toe.rotation.z = -ta;
+      toe.position.set(Math.sin(ta) * 0.04, -legHeight + 0.008, 0.055);
+      singleLeg.add(toe);
+    }
+
+    legsPivot.add(singleLeg);
+    waderLegs.push(singleLeg);
   }
   g.add(legsPivot);
 
@@ -997,6 +1076,12 @@ function buildLongWader({
   const body = new THREE.Mesh(makeBirdBodyGeo(0.19, 0.58), bodyMat);
   body.castShadow = true;
   bodyTiltGroup.add(body);
+
+  // Subtle layered breast plumage contour
+  const breast = new THREE.Mesh(new THREE.SphereGeometry(0.155, 12, 10), bodyMat);
+  breast.scale.set(0.82, 0.92, 1.08);
+  breast.position.set(0, -0.01, 0.19);
+  bodyTiltGroup.add(breast);
 
   const tail = makeTailFan(0.2, 0.26, tipMat);
   tail.position.set(0, -0.02, -0.36);
@@ -1071,7 +1156,16 @@ function buildLongWader({
   bodyTiltGroup.add(headGroup);
   g.scale.setScalar(scale);
 
-  return { group: g, headGroup, bodyTiltGroup, legsPivot, leftWing, rightWing, centerOffset: legHeight * scale + 0.15 };
+  return {
+    group: g,
+    headGroup,
+    bodyTiltGroup,
+    legsPivot,
+    legs: waderLegs,
+    leftWing,
+    rightWing,
+    centerOffset: legHeight * scale + 0.15,
+  };
 }
 
 function buildCoastalBird({
@@ -2120,6 +2214,29 @@ export function createWildlife(scene, world) {
   function update(dt, elapsed, playerPos, isSneaking, stealthMult, carPos, carSpeed, timeId = 'sunny') {
     const isPredator = (id) => id === 'fox' || id === 'arabianfox' || id === 'wolf';
     const isPrey = (id) => id === 'rabbit' || id === 'plover' || id === 'raccoon';
+    const isSocialSpecies = (id) =>
+      id === 'deer' ||
+      id === 'flamingo' ||
+      id === 'spoonbill' ||
+      id === 'egret' ||
+      id === 'duck' ||
+      id === 'shoveler' ||
+      id === 'plover' ||
+      id === 'gull' ||
+      id === 'crabplover' ||
+      id === 'stilt';
+
+    const propagateAlert = (source, threat) => {
+      if (!isSocialSpecies(source.speciesId) || !threat) return;
+      for (const peer of animals) {
+        if (peer === source || !peer.group.visible || peer.speciesId !== source.speciesId) continue;
+        if (peer.state === 'flee' || peer.state === 'fly_away' || peer.state === 'return_perch') continue;
+        if (peer.group.position.distanceTo(source.group.position) < 15) {
+          peer.alertedTimer = 0.25 + Math.random() * 0.45;
+          peer.alertThreatPos = threat.clone();
+        }
+      }
+    };
 
     for (const a of animals) {
       const isActive = !a.activeTimes || a.activeTimes.includes(timeId);
@@ -2188,11 +2305,21 @@ export function createWildlife(scene, world) {
       const distCar = a.group.position.distanceTo(carPos);
       const playerSpook = a.spookRadius * (isSneaking ? 0.42 : 1.0) * stealthMult;
       const carSpook = carSpeed > 2.5 ? a.spookRadius * (1.2 + carSpeed * 0.08) : 0;
-      const threatPos =
+      let threatPos =
         carSpook > 0 && distCar < carSpook ? carPos : distPlayer < playerSpook ? playerPos : null;
+
+      // Consume delayed herd/flock social alert trigger
+      if (a.alertedTimer > 0) {
+        a.alertedTimer -= dt;
+        if (a.alertedTimer <= 0 && !threatPos && a.alertThreatPos) {
+          threatPos = a.alertThreatPos;
+          a.alertThreatPos = null;
+        }
+      }
 
       // 2. Wading Birds (Flamingos, Spoonbills, Ibises, Egrets, Herons)
       if (a.wader) {
+        const prevState = a.state;
         const flyBusy = updateFlyState(
           a,
           dt,
@@ -2205,10 +2332,23 @@ export function createWildlife(scene, world) {
           true,
           () => pickRandomWadingSpot(a.group.position, 10, 48)
         );
-        if (flyBusy) continue;
+        if (flyBusy) {
+          if (prevState !== 'fly_away' && a.state === 'fly_away') {
+            if (a.legs && a.legs.length === 2) {
+              a.legs[0].rotation.x = 0;
+              a.legs[1].rotation.x = 0;
+            }
+            propagateAlert(a, threatPos);
+          }
+          continue;
+        }
 
         a.timer -= dt;
         if (a.state === 'idle') {
+          if (a.legs && a.legs.length === 2) {
+            a.legs[0].rotation.x = THREE.MathUtils.lerp(a.legs[0].rotation.x, 0, Math.min(1, dt * 6));
+            a.legs[1].rotation.x = THREE.MathUtils.lerp(a.legs[1].rotation.x, 0, Math.min(1, dt * 6));
+          }
           a.strikeTimer -= dt;
           if (a.strikeTimer <= -1.2) {
             a.strikeTimer = 10 + Math.random() * 14;
@@ -2257,6 +2397,11 @@ export function createWildlife(scene, world) {
             const targetYaw = Math.atan2(tmpVec.x, tmpVec.z);
             const diff = (((targetYaw - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
             a.group.rotation.y += diff * Math.min(1, dt * 4);
+            if (a.legs && a.legs.length === 2) {
+              const stride = Math.sin(elapsed * 4.2 + a.phase) * 0.26;
+              a.legs[0].rotation.x = stride;
+              a.legs[1].rotation.x = -stride;
+            }
             if (a.headGroup) a.headGroup.rotation.x = Math.sin(elapsed * 1.8 + a.phase) * 0.12;
             a.behaviorLabel = 'Wading Through Shallows';
           }
@@ -2353,6 +2498,7 @@ export function createWildlife(scene, world) {
         a.huntTarget = null;
         a.state = 'flee';
         a.timer = 2.6 + Math.random() * 1.4;
+        propagateAlert(a, threatPos);
         if (a.aquatic) {
           a.targetPos = pickWaterTarget(a.group.position);
         } else if (a.shorebird) {
@@ -2403,19 +2549,33 @@ export function createWildlife(scene, world) {
         }
 
         if (a.speciesId === 'deer' || a.speciesId === 'moose') {
-          a.headGroup.rotation.x = 0.48 + Math.sin(elapsed * 1.8 + a.phase) * 0.08;
-          a.behaviorLabel = distPlayer < playerSpook + 4 ? 'Alert & Listening' : 'Grazing Meadow';
+          if (distPlayer < playerSpook + 10) {
+            const toPlayerYaw = Math.atan2(playerPos.x - a.group.position.x, playerPos.z - a.group.position.z);
+            const rel = (((toPlayerYaw - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+            a.headGroup.rotation.y = THREE.MathUtils.lerp(a.headGroup.rotation.y, THREE.MathUtils.clamp(rel, -0.85, 0.85), Math.min(1, dt * 4.5));
+            a.headGroup.rotation.x = THREE.MathUtils.lerp(a.headGroup.rotation.x, -0.08, Math.min(1, dt * 4.5));
+            a.behaviorLabel = 'Alert & Watching You';
+          } else {
+            a.headGroup.rotation.y = THREE.MathUtils.lerp(a.headGroup.rotation.y, 0, Math.min(1, dt * 3));
+            a.headGroup.rotation.x = 0.48 + Math.sin(elapsed * 1.8 + a.phase) * 0.08;
+            a.behaviorLabel = 'Grazing Meadow';
+          }
         } else if (a.speciesId === 'fox' || a.speciesId === 'arabianfox' || a.speciesId === 'wolf') {
-          a.headGroup.rotation.y = Math.sin(elapsed * 1.5 + a.phase) * 0.35;
+          if (distPlayer < playerSpook + 9) {
+            const toPlayerYaw = Math.atan2(playerPos.x - a.group.position.x, playerPos.z - a.group.position.z);
+            const rel = (((toPlayerYaw - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+            a.headGroup.rotation.y = THREE.MathUtils.lerp(a.headGroup.rotation.y, THREE.MathUtils.clamp(rel, -0.9, 0.9), Math.min(1, dt * 5));
+            a.behaviorLabel = 'Curious Glance';
+          } else {
+            a.headGroup.rotation.y = Math.sin(elapsed * 1.5 + a.phase) * 0.35;
+            a.behaviorLabel =
+              a.speciesId === 'wolf'
+                ? 'Scanning Forest'
+                : a.speciesId === 'arabianfox'
+                ? 'Sniffing Desert Palms'
+                : 'Sniffing Wildflowers';
+          }
           if (a.tailGroup) a.tailGroup.rotation.y = Math.sin(elapsed * 3 + a.phase) * 0.25;
-          a.behaviorLabel =
-            distPlayer < playerSpook + 3
-              ? 'Curious Glance'
-              : a.speciesId === 'wolf'
-              ? 'Scanning Forest'
-              : a.speciesId === 'arabianfox'
-              ? 'Sniffing Desert Palms'
-              : 'Sniffing Wildflowers';
         } else if (a.speciesId === 'bear') {
           a.headGroup.rotation.x = 0.25 + Math.sin(elapsed * 1.2 + a.phase) * 0.1;
           a.behaviorLabel = 'Foraging in Pines';
@@ -2533,7 +2693,22 @@ export function createWildlife(scene, world) {
           const headingDiff =
             (((desiredHeading - a.wanderHeading + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
           const meanderOffset = a.state === 'flee' ? 0 : Math.sin(elapsed * 0.65 + a.phase) * 0.35 + a.wanderTurn * 0.25;
-          a.wanderHeading += (headingDiff * 1.45 + meanderOffset) * dt;
+          // Gentle separation steering so nearby animals do not clip through each other
+          let sepTurn = 0;
+          if (a.state === 'move') {
+            for (const other of animals) {
+              if (other === a || !other.group.visible) continue;
+              const dx = a.group.position.x - other.group.position.x;
+              const dz = a.group.position.z - other.group.position.z;
+              const dSq = dx * dx + dz * dz;
+              if (dSq > 0.01 && dSq < 10.2) {
+                const awayYaw = Math.atan2(dx, dz);
+                const awayDiff = (((awayYaw - a.wanderHeading + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+                sepTurn += THREE.MathUtils.clamp(awayDiff, -1.2, 1.2) * (1 - Math.sqrt(dSq) / 3.2) * 1.4;
+              }
+            }
+          }
+          a.wanderHeading += (headingDiff * 1.45 + meanderOffset + sepTurn) * dt;
 
           const dirX = Math.sin(a.wanderHeading);
           const dirZ = Math.cos(a.wanderHeading);
@@ -2571,8 +2746,15 @@ export function createWildlife(scene, world) {
             a.group.position.y = baseY;
             if (a.aquatic) {
               a.group.rotation.z = THREE.MathUtils.clamp(-diff * 0.25, -0.15, 0.15);
-            } else if (a.speciesId === 'raccoon' || a.speciesId === 'badger') {
-              a.group.rotation.z = Math.sin(elapsed * 10 + a.phase) * 0.06;
+            } else {
+              // Subtle terrain slope pitch alignment on hills for grounded locomotion
+              const aheadH = getTerrainHeight(a.group.position.x + dirX * 0.9, a.group.position.z + dirZ * 0.9);
+              const behindH = getTerrainHeight(a.group.position.x - dirX * 0.9, a.group.position.z - dirZ * 0.9);
+              const slopePitch = THREE.MathUtils.clamp(-Math.atan2(aheadH - behindH, 1.8), -0.28, 0.28);
+              a.group.rotation.x = THREE.MathUtils.lerp(a.group.rotation.x, slopePitch, Math.min(1, dt * 6));
+              if (a.speciesId === 'raccoon' || a.speciesId === 'badger') {
+                a.group.rotation.z = Math.sin(elapsed * 10 + a.phase) * 0.06;
+              }
             }
             a.behaviorLabel =
               a.state === 'flee'

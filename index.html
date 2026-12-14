@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MeadowSnap — Cabin, 4x4 & Wildlife Photography</title>
-  <link rel="icon" href="data:," />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -42,11 +42,13 @@
     <div class="vf-hud-top">
       <span class="vf-badge">PHOTO ●</span>
       <span class="vf-badge" id="vf-lens">35mm</span>
+      <span class="vf-badge vf-filter-badge" id="vf-filter">🎨 Natural</span>
       <span class="vf-badge" id="vf-time-badge">Sunny Noon</span>
     </div>
     <div class="vf-hud-bottom">
       <span>Scroll / +/- : Zoom</span>
-      <span>Left-Click : Snap Photo</span>
+      <span>Left-Click (Hold) : Burst</span>
+      <span>Q : Film Filter</span>
       <span>Right-Click / F : Lower Camera</span>
     </div>
   </div>
@@ -95,6 +97,7 @@
         <span><b>WASD</b> Drive</span>
         <span><b>Space</b> Brake</span>
         <span><b>Right-Click / F</b> Shoot Out Window</span>
+        <span><b>G</b> Deploy Drone</span>
         <span><b>L</b> Lights (<b id="lights-state">ON</b>)</span>
         <span><b>V</b> Cam</span>
         <span><b>E</b> Exit</span>
@@ -104,12 +107,59 @@
     <!-- On-Foot Controls Hint -->
     <div class="hud-bottom-center" id="controls-hint">
       <span><b>WASD</b> Move</span>
-      <span><b>Shift</b> Sprint</span>
       <span><b>C</b> Sneak</span>
-      <span><b>Space</b> Jump</span>
-      <span><b>Right-Click / F</b> Camera</span>
+      <span><b>Right-Click/F</b> Cam</span>
+      <span><b>B</b> Binocs</span>
+      <span><b>H</b> Hide</span>
+      <span><b>G</b> Drone</span>
+      <span><b>T</b> Trail Cam (<b id="trailcam-count">0/3</b>)</span>
+      <span><b>M</b> Radar</span>
       <span><b>E</b> Interact</span>
     </div>
+
+    <!-- Field Binoculars Overlay -->
+    <div id="binoculars-overlay" class="hidden">
+      <div class="binoc-lens left"></div>
+      <div class="binoc-lens right"></div>
+      <div class="binoc-hud">
+        <span class="binoc-badge">🔭 8× BINOCULARS</span>
+        <span class="binoc-badge" id="binoc-target">Scanning...</span>
+      </div>
+      <div class="binoc-cross"></div>
+    </div>
+
+    <!-- Roof Drone FPV Overlay -->
+    <div id="drone-hud" class="hidden">
+      <div class="drone-corner tl"></div>
+      <div class="drone-corner tr"></div>
+      <div class="drone-corner bl"></div>
+      <div class="drone-corner br"></div>
+      <div class="drone-top">
+        <span class="drone-badge">🚁 DRONE FPV</span>
+        <span class="drone-badge">ALT <b id="drone-alt">0</b>m</span>
+        <span class="drone-badge">SPD <b id="drone-spd">0</b> km/h</span>
+        <span class="drone-badge">DIST <b id="drone-dist">0</b>m</span>
+        <span class="drone-badge" id="drone-bat-badge">BAT <b id="drone-bat">100</b>%</span>
+        <span class="drone-badge vf-filter-badge" id="drone-filter">🎨 Natural</span>
+      </div>
+      <div class="drone-center-reticle"></div>
+      <div class="drone-bottom">
+        <span><b>WASD</b> Fly</span>
+        <span><b>Space</b> Up</span>
+        <span><b>Shift/C</b> Down</span>
+        <span><b>Left-Click (Hold)</b> Burst</span>
+        <span><b>Q</b> Filter</span>
+        <span><b>Scroll</b> Zoom</span>
+        <span><b>R</b> Return to Roof</span>
+        <span><b>G</b> Exit FPV</span>
+      </div>
+    </div>
+
+    <!-- Trail Cam Motion Capture Notice -->
+    <div id="trailcam-toast" class="hidden"></div>
+
+    <!-- Corner GPS Minimap Radar -->
+    <canvas id="minimap-canvas" width="150" height="150" aria-label="GPS Radar Minimap"></canvas>
 
     <div id="walk-dot"></div>
   </div>
@@ -138,6 +188,14 @@
           <button class="win-icon-btn" data-app="photos">
             <div class="win-ico">🖼️</div>
             <span>Photos</span>
+          </button>
+          <button class="win-icon-btn" data-app="trailcams">
+            <div class="win-ico">📡</div>
+            <span>Trail Cams</span>
+          </button>
+          <button class="win-icon-btn" data-app="missions">
+            <div class="win-ico">📰</div>
+            <span>Missions</span>
           </button>
           <button class="win-icon-btn" data-app="locations">
             <div class="win-ico">🗺️</div>
@@ -176,6 +234,8 @@
           <div class="start-header">Pinned Apps</div>
           <div class="start-pinned">
             <button class="start-app" data-app="photos">🖼️ Photos & Guide</button>
+            <button class="start-app" data-app="trailcams">📡 Trail Cam Log</button>
+            <button class="start-app" data-app="missions">📰 Commissions & Rank</button>
             <button class="start-app" data-app="locations">🗺️ Expeditions (Travel)</button>
             <button class="start-app" data-app="shop">🛒 TrailGear Shop</button>
             <button class="start-app" data-app="info">💻 System Info</button>
@@ -195,6 +255,8 @@
           <div class="taskbar-center">
             <button class="tb-btn start-btn" id="btn-win-start" title="Start Menu">⊞</button>
             <button class="tb-btn app-pin active" data-app="photos" title="Photos">🖼️</button>
+            <button class="tb-btn app-pin" data-app="trailcams" title="Trail Cams">📡</button>
+            <button class="tb-btn app-pin" data-app="missions" title="Commissions">📰</button>
             <button class="tb-btn app-pin" data-app="locations" title="Expeditions">🗺️</button>
             <button class="tb-btn app-pin" data-app="shop" title="TrailGear Store">🛒</button>
             <button class="tb-btn app-pin" data-app="info" title="This PC">💻</button>

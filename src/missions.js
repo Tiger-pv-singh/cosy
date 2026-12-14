@@ -1,0 +1,143 @@
+export const PHOTOGRAPHER_RANKS = [
+  { level: 1, title: 'Apprentice', minXp: 0 },
+  { level: 2, title: 'Trail Scout', minXp: 180 },
+  { level: 3, title: 'Field Shooter', minXp: 450 },
+  { level: 4, title: 'Wildlife Pro', minXp: 850 },
+  { level: 5, title: 'Master Naturalist', minXp: 1400 },
+  { level: 6, title: 'National Feature', minXp: 2200 },
+];
+
+export function getRankInfo(xp = 0) {
+  let current = PHOTOGRAPHER_RANKS[0];
+  let next = PHOTOGRAPHER_RANKS[1];
+  for (let i = 0; i < PHOTOGRAPHER_RANKS.length; i++) {
+    if (xp >= PHOTOGRAPHER_RANKS[i].minXp) {
+      current = PHOTOGRAPHER_RANKS[i];
+      next = PHOTOGRAPHER_RANKS[i + 1] || null;
+    }
+  }
+  const progress = next
+    ? Math.max(0, Math.min(1, (xp - current.minXp) / (next.minXp - current.minXp)))
+    : 1;
+  return { current, next, progress };
+}
+
+export const MISSIONS = [
+  {
+    id: 'first_shot',
+    title: 'First Field Frame',
+    client: 'MeadowSnap Journal',
+    reward: 65,
+    xp: 60,
+    desc: 'Photograph any wild animal or bird in either reserve.',
+    check: (shot) => !!shot,
+  },
+  {
+    id: 'discover_5',
+    title: 'Weekend Naturalist',
+    client: 'Forest & Trail Mag',
+    reward: 140,
+    xp: 120,
+    desc: 'Discover 5 different species in your Field Guide.',
+    check: (_, state) => Object.keys(state.album || {}).length >= 5,
+  },
+  {
+    id: 'fox_portrait',
+    title: 'Russet Hunter',
+    client: 'Pinewood Press',
+    reward: 160,
+    xp: 130,
+    desc: 'Capture a 2★+ photo of a Red Fox or Arabian Red Fox.',
+    check: (shot) =>
+      shot &&
+      (shot.animal.speciesId === 'fox' || shot.animal.speciesId === 'arabianfox') &&
+      shot.stars >= 2,
+  },
+  {
+    id: 'action_predator',
+    title: 'Wild Action',
+    client: 'GeoField Weekly',
+    reward: 220,
+    xp: 180,
+    desc: 'Capture an animal Stalking, Chasing, Feeding, Diving, or Catching Fish!',
+    check: (shot) =>
+      shot &&
+      /Stalking|Chasing|Feeding|Diving|Catching/i.test(shot.behavior || ''),
+  },
+  {
+    id: 'flamingo_khawr',
+    title: 'Pink on the Khawr',
+    client: 'Oman Nature Digest',
+    reward: 210,
+    xp: 170,
+    desc: 'Photograph a Greater Flamingo in Khor Al Dahariz.',
+    check: (shot) => shot && shot.animal.speciesId === 'flamingo',
+  },
+  {
+    id: 'golden_3star',
+    title: 'Golden Hour Cover',
+    client: 'Aperture Monthly',
+    reward: 260,
+    xp: 210,
+    desc: 'Snap a 3★ wildlife photo during Golden Hour.',
+    check: (shot, _, timeId) => shot && shot.stars === 3 && timeId === 'golden',
+  },
+  {
+    id: 'dusk_nocturnal',
+    title: 'After Sunset',
+    client: 'Night Watch Field',
+    reward: 240,
+    xp: 190,
+    desc: 'Photograph an Owl, Wolf, Badger, Raccoon, or Fox at Firefly Dusk.',
+    check: (shot, _, timeId) =>
+      shot &&
+      timeId === 'dusk' &&
+      ['owl', 'wolf', 'badger', 'raccoon', 'fox', 'arabianfox'].includes(shot.animal.speciesId),
+  },
+  {
+    id: 'discover_12',
+    title: 'Regional Biologist',
+    client: 'EcoAtlas International',
+    reward: 360,
+    xp: 280,
+    desc: 'Discover 12 different species across both reserves.',
+    check: (_, state) => Object.keys(state.album || {}).length >= 12,
+  },
+  {
+    id: 'rare_raptor',
+    title: 'Wings Over Water',
+    client: 'Raptor Review',
+    reward: 320,
+    xp: 250,
+    desc: 'Photograph a Bald Eagle, Osprey, or Red-tailed Hawk.',
+    check: (shot) =>
+      shot && ['eagle', 'osprey', 'hawk'].includes(shot.animal.speciesId),
+  },
+  {
+    id: 'discover_20',
+    title: 'National Feature',
+    client: 'World Wildlife Annual',
+    reward: 650,
+    xp: 450,
+    desc: 'Discover 20 different species in your Field Guide.',
+    check: (_, state) => Object.keys(state.album || {}).length >= 20,
+  },
+];
+
+export function evaluateMissions(saveState, shot, timeId) {
+  if (!Array.isArray(saveState.completedMissions)) saveState.completedMissions = [];
+  const doneSet = new Set(saveState.completedMissions);
+  const newlyCompleted = [];
+
+  for (const m of MISSIONS) {
+    if (doneSet.has(m.id)) continue;
+    if (m.check(shot, saveState, timeId)) {
+      doneSet.add(m.id);
+      saveState.completedMissions.push(m.id);
+      saveState.credits += m.reward;
+      saveState.xp = (saveState.xp || 0) + m.xp;
+      newlyCompleted.push(m);
+    }
+  }
+  return newlyCompleted;
+}

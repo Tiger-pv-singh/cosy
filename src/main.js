@@ -10,6 +10,10 @@ import { createWildlife, SPECIES_CATALOG } from './wildlife.js';
 import { createCar } from './car.js';
 import { createPlayer } from './player.js';
 import { createAudio } from './audio.js';
+import { createDrone } from './drone.js';
+import { createTrailCameras, MAX_TRAIL_CAMS } from './trailcam.js';
+import { createCamoHide } from './hide.js';
+import { evaluateMissions } from './missions.js';
 import { buildSpeciesCard, computeGearStats, renderLaptopContent } from './laptop.js';
 
 const STORAGE_KEY = 'meadowsnap_save_v3';
@@ -46,6 +50,22 @@ const drivingHud = document.getElementById('driving-hud');
 const carSpeedEl = document.getElementById('car-speed');
 const lightsStateEl = document.getElementById('lights-state');
 const controlsHint = document.getElementById('controls-hint');
+const trailCamCountEl = document.getElementById('trailcam-count');
+const trailCamToast = document.getElementById('trailcam-toast');
+const binocularsOverlay = document.getElementById('binoculars-overlay');
+const binocTargetEl = document.getElementById('binoc-target');
+
+// Drone FPV HUD DOM
+const droneHud = document.getElementById('drone-hud');
+const droneAltEl = document.getElementById('drone-alt');
+const droneSpdEl = document.getElementById('drone-spd');
+const droneDistEl = document.getElementById('drone-dist');
+const droneBatEl = document.getElementById('drone-bat');
+const droneBatBadge = document.getElementById('drone-bat-badge');
+const vfFilterEl = document.getElementById('vf-filter');
+const droneFilterEl = document.getElementById('drone-filter');
+const minimapCanvas = document.getElementById('minimap-canvas');
+const minimapCtx = minimapCanvas ? minimapCanvas.getContext('2d') : null;
 
 const btnGuide = document.getElementById('btn-guide');
 const pocketGuide = document.getElementById('pocket-guide');
@@ -131,8 +151,200 @@ scene.environmentIntensity = 0.65;
 let world = createWorld(scene, 'valley');
 let wildlife = createWildlife(scene, world);
 const car = createCar(scene, world);
+const drone = createDrone(scene, car);
+const trailCams = createTrailCameras(scene);
+const camoHide = createCamoHide(scene);
 const player = createPlayer(camera, world, wildlife, car);
 const audio = createAudio();
+let trailCamToastTimer = null;
+let isBinoculars = false;
+let showMinimap = true;
+
+// Film Filters (live viewfinder preview + baked onto polaroid JPEG)
+const FILM_FILTERS = [
+  { id: 'natural', label: 'Natural', css: 'none' },
+  { id: 'vintage', label: 'Vintage Film', css: 'sepia(0.32) contrast(1.08) saturate(0.86) brightness(0.98)' },
+  { id: 'golden', label: 'Warm Golden', css: 'sepia(0.22) saturate(1.24) brightness(1.04) hue-rotate(-6deg)' },
+  { id: 'bw', label: 'Black & White', css: 'grayscale(1) contrast(1.22) brightness(1.02)' },
+];
+let filmFilterIndex = 0;
+
+function applyFilmFilterVisuals() {
+  const f = FILM_FILTERS[filmFilterIndex];
+  const label = `🎨 ${f.label}`;
+  if (vfFilterEl) vfFilterEl.textContent = label;
+  if (droneFilterEl) droneFilterEl.textContent = label;
+  const activeLensView = (isAiming || drone.piloting) && !activeModal;
+  renderer.domElement.style.filter = activeLensView && f.css !== 'none' ? f.css : '';
+}
+
+function cycleFilmFilter() {
+  filmFilterIndex = (filmFilterIndex + 1) % FILM_FILTERS.length;
+  applyFilmFilterVisuals();
+  showTrailCamToast(`🎨 Film Filter: ${FILM_FILTERS[filmFilterIndex].label}`);
+}
+
+// Photo Burst Mode state (hold Left-Click up to 5 frames at 0.22s spacing)
+let burstTimer = null;
+let burstCount = 0;
+
+function stopBurst() {
+  if (burstTimer !== null) {
+    clearInterval(burstTimer);
+    burstTimer = null;
+  }
+  burstCount = 0;
+}
+
+function startBurst() {
+  stopBurst();
+  if ((!isAiming && !drone.piloting) || activeModal) return;
+  takePhoto();
+  burstCount = 1;
+  burstTimer = setInterval(() => {
+    if ((!isAiming && !drone.piloting) || activeModal || burstCount >= 5) {
+      stopBurst();
+      return;
+    }
+    takePhoto();
+    burstCount += 1;
+  }, 220);
+}
+
+function updateTrailCamCountLabel() {
+  if (trailCamCountEl) {
+    trailCamCountEl.textContent = `${trailCams.count}/${cachedGear.tcMaxCams}`;
+  }
+}
+
+function drawMinimap() {
+  if (!minimapCtx || !minimapCanvas) return;
+  const hidden = !showMinimap || !hasStarted || !!activeModal;
+  minimapCanvas.classList.toggle('hidden', hidden);
+  if (hidden) return;
+
+  const w = minimapCanvas.width;
+  const h = minimapCanvas.height;
+  const cx = w / 2;
+  const cy = h / 2;
+  const r = Math.min(cx, cy) - 2;
+  const biomeId = getActiveBiomeId();
+  const scale = 0.72; // world meters -> px
+
+  minimapCtx.clearRect(0, 0, w, h);
+  minimapCtx.save();
+  minimapCtx.beginPath();
+  minimapCtx.arc(cx, cy, r, 0, Math.PI * 2);
+  minimapCtx.clip();
+
+  // Base terrain fill
+  minimapCtx.fillStyle = biomeId === 'dahariz' ? '#2c3d2d' : '#1e3123';
+  minimapCtx.fillRect(0, 0, w, h);
+
+  // Subtle radar rings
+  minimapCtx.strokeStyle = 'rgba(251, 246, 236, 0.14)';
+  minimapCtx.lineWidth = 1;
+  for (const ringR of [r * 0.35, r * 0.68]) {
+    minimapCtx.beginPath();
+    minimapCtx.arc(cx, cy, ringR, 0, Math.PI * 2);
+    minimapCtx.stroke();
+  }
+
+  const px = player.playerPos.x;
+  const pz = player.playerPos.z;
+  const toMap = (wx, wz) => [cx + (wx - px) * scale, cy + (wz - pz) * scale];
+
+  // Biome landmark water (pond or khawr lagoon)
+  if (biomeId === 'dahariz') {
+    const [lx, lz] = toMap(0, 0);
+    minimapCtx.fillStyle = 'rgba(72, 165, 168, 0.52)';
+    minimapCtx.beginPath();
+    minimapCtx.ellipse(lx, lz, 58 * scale, 46 * scale, -0.15, 0, Math.PI * 2);
+    minimapCtx.fill();
+  } else {
+    const [lx, lz] = toMap(0, 32);
+    minimapCtx.fillStyle = 'rgba(76, 152, 198, 0.52)';
+    minimapCtx.beginPath();
+    minimapCtx.ellipse(lx, lz, 26 * scale, 18 * scale, 0, 0, Math.PI * 2);
+    minimapCtx.fill();
+  }
+
+  // Deployed Trail Cameras (mint green dots)
+  minimapCtx.fillStyle = '#72f0b2';
+  for (const c of trailCams.cameras) {
+    const [tx, tz] = toMap(c.x, c.z);
+    minimapCtx.beginPath();
+    minimapCtx.arc(tx, tz, 3.5, 0, Math.PI * 2);
+    minimapCtx.fill();
+  }
+
+  // Camo Hide Tent (olive diamond)
+  if (camoHide.active) {
+    const [hx, hz] = toMap(camoHide.position.x, camoHide.position.z);
+    minimapCtx.fillStyle = '#d6c26b';
+    minimapCtx.beginPath();
+    minimapCtx.moveTo(hx, hz - 4.5);
+    minimapCtx.lineTo(hx + 4.5, hz);
+    minimapCtx.lineTo(hx, hz + 4.5);
+    minimapCtx.lineTo(hx - 4.5, hz);
+    minimapCtx.closePath();
+    minimapCtx.fill();
+  }
+
+  // Vehicle / 4x4 (amber square)
+  const [vx, vz] = toMap(car.carGroup.position.x, car.carGroup.position.z);
+  minimapCtx.fillStyle = '#f2b705';
+  minimapCtx.fillRect(vx - 4, vz - 4, 8, 8);
+  minimapCtx.strokeStyle = '#1b1d21';
+  minimapCtx.lineWidth = 1;
+  minimapCtx.strokeRect(vx - 4, vz - 4, 8, 8);
+
+  // Airborne Drone (cyan triangle)
+  if (drone.mode !== 'docked') {
+    const [dx, dz] = toMap(drone.pos.x, drone.pos.z);
+    minimapCtx.fillStyle = '#5ce1e6';
+    minimapCtx.beginPath();
+    minimapCtx.moveTo(dx, dz - 5);
+    minimapCtx.lineTo(dx + 4.5, dz + 4);
+    minimapCtx.lineTo(dx - 4.5, dz + 4);
+    minimapCtx.closePath();
+    minimapCtx.fill();
+  }
+
+  // Oriented Player Arrow at center
+  const yaw = player.getYaw();
+  minimapCtx.save();
+  minimapCtx.translate(cx, cy);
+  minimapCtx.rotate(-yaw);
+  minimapCtx.fillStyle = '#fffdf8';
+  minimapCtx.strokeStyle = '#1d241c';
+  minimapCtx.lineWidth = 1.4;
+  minimapCtx.beginPath();
+  minimapCtx.moveTo(0, -7);
+  minimapCtx.lineTo(5, 5);
+  minimapCtx.lineTo(0, 2.5);
+  minimapCtx.lineTo(-5, 5);
+  minimapCtx.closePath();
+  minimapCtx.fill();
+  minimapCtx.stroke();
+  minimapCtx.restore();
+
+  // North indicator
+  minimapCtx.fillStyle = 'rgba(255, 226, 138, 0.9)';
+  minimapCtx.font = '800 10px Nunito, sans-serif';
+  minimapCtx.textAlign = 'center';
+  minimapCtx.fillText('N', cx, 13);
+
+  minimapCtx.restore();
+}
+
+function showTrailCamToast(text) {
+  if (!trailCamToast) return;
+  trailCamToast.textContent = text;
+  trailCamToast.classList.remove('hidden');
+  clearTimeout(trailCamToastTimer);
+  trailCamToastTimer = setTimeout(() => trailCamToast.classList.add('hidden'), 3800);
+}
 
 function sanitizeAlbum(rawAlbum) {
   const clean = {};
@@ -172,6 +384,11 @@ function loadSave() {
         equippedBody: typeof parsed.equippedBody === 'string' ? parsed.equippedBody : 'canmon_r70',
         equippedLens: typeof parsed.equippedLens === 'string' ? parsed.equippedLens : 'canmon_24_105',
         cameraFinish: typeof parsed.cameraFinish === 'string' ? parsed.cameraFinish : 'canmon_black',
+        ownedVehicles: Array.isArray(parsed.ownedVehicles) ? parsed.ownedVehicles : ['ranger'],
+        equippedVehicle: typeof parsed.equippedVehicle === 'string' ? parsed.equippedVehicle : 'ranger',
+        xp: Math.max(0, Math.round(Number(parsed.xp) || 0)),
+        completedMissions: Array.isArray(parsed.completedMissions) ? parsed.completedMissions : [],
+        trailCamLog: Array.isArray(parsed.trailCamLog) ? parsed.trailCamLog.slice(0, 30) : [],
         album: sanitizeAlbum(parsed.album),
       };
     }
@@ -186,12 +403,18 @@ function loadSave() {
     equippedBody: 'canmon_r70',
     equippedLens: 'canmon_24_105',
     cameraFinish: 'canmon_black',
+    ownedVehicles: ['ranger'],
+    equippedVehicle: 'ranger',
+    xp: 0,
+    completedMissions: [],
+    trailCamLog: [],
     album: {},
   };
 }
 
 let saveState = loadSave();
 let cachedGear = computeGearStats(saveState);
+car.setVehicle(saveState.equippedVehicle || 'ranger');
 
 function persistSave() {
   try {
@@ -258,10 +481,20 @@ function unlockCursor() {
 }
 
 function openModal(name) {
+  stopBurst();
   activeModal = name;
   player.keys.clear();
   audio.silenceEngine();
   if (isAiming) toggleAim(false);
+  if (isBinoculars) {
+    isBinoculars = false;
+    binocularsOverlay?.classList.add('hidden');
+    camera.fov = 68;
+    camera.updateProjectionMatrix();
+  }
+  if (drone.piloting) drone.stopPiloting();
+  droneHud?.classList.add('hidden');
+  applyFilmFilterVisuals();
   unlockCursor();
 
   pauseOverlay.classList.add('hidden');
@@ -327,6 +560,10 @@ function switchBiome(biomeId) {
 
   car.setWorld(world);
   car.teleportTo(biome.carPos, biome.carHeading);
+  drone.snapToDock();
+  trailCams.clearAll();
+  camoHide.clear();
+  updateTrailCamCountLabel();
 
   player.setWorldRefs(world, wildlife);
   player.teleportTo(biome.spawnPos, biome.spawnYaw);
@@ -352,6 +589,7 @@ function refreshLaptopUI() {
     state: saveState,
     activeApp: activeWinApp,
     activeBiomeId: getActiveBiomeId(),
+    activeTrailCams: trailCams.count,
     galleryEl: laptopGallery,
     locationsEl: laptopLocations,
     shopEl: laptopShop,
@@ -365,6 +603,7 @@ function refreshLaptopUI() {
         saveState.credits -= item.price;
         saveState.ownedGear.push(item.id);
         cachedGear = computeGearStats(saveState);
+        updateTrailCamCountLabel();
         persistSave();
         updateHudStats();
         audio.playPurchaseChime();
@@ -377,6 +616,7 @@ function refreshLaptopUI() {
         saveState.ownedBodies.push(body.id);
         saveState.equippedBody = body.id;
         cachedGear = computeGearStats(saveState);
+        updateTrailCamCountLabel();
         persistSave();
         updateHudStats();
         audio.playPurchaseChime();
@@ -397,6 +637,7 @@ function refreshLaptopUI() {
         saveState.ownedLenses.push(lens.id);
         saveState.equippedLens = lens.id;
         cachedGear = computeGearStats(saveState);
+        updateTrailCamCountLabel();
         persistSave();
         updateHudStats();
         audio.playPurchaseChime();
@@ -416,6 +657,26 @@ function refreshLaptopUI() {
       cachedGear = computeGearStats(saveState);
       persistSave();
       refreshLaptopUI();
+    },
+    onBuyVehicle: (v) => {
+      if (saveState.credits >= v.price && !saveState.ownedVehicles.includes(v.id)) {
+        saveState.credits -= v.price;
+        saveState.ownedVehicles.push(v.id);
+        saveState.equippedVehicle = v.id;
+        car.setVehicle(v.id);
+        persistSave();
+        updateHudStats();
+        audio.playPurchaseChime();
+        refreshLaptopUI();
+      }
+    },
+    onEquipVehicle: (vehicleId) => {
+      if (saveState.ownedVehicles.includes(vehicleId)) {
+        saveState.equippedVehicle = vehicleId;
+        car.setVehicle(vehicleId);
+        persistSave();
+        refreshLaptopUI();
+      }
     },
   });
 }
@@ -472,17 +733,21 @@ function renderPocketGuide() {
 
 function toggleAim(force) {
   if (activeModal) {
+    stopBurst();
     isAiming = false;
     player.setAiming(false);
     viewfinder.classList.add('hidden');
     timePillTop.classList.remove('hidden');
+    applyFilmFilterVisuals();
     return;
   }
   isAiming = typeof force === 'boolean' ? force : !isAiming;
+  if (!isAiming) stopBurst();
   player.setAiming(isAiming);
   viewfinder.classList.toggle('hidden', !isAiming);
   timePillTop.classList.toggle('hidden', isAiming);
   walkDot.classList.toggle('hidden', isAiming || player.isDriving);
+  applyFilmFilterVisuals();
 }
 
 function showToast({ photo, title, stars, subtitle, isNew }) {
@@ -504,7 +769,7 @@ function showToast({ photo, title, stars, subtitle, isNew }) {
 }
 
 function takePhoto() {
-  if (!isAiming || activeModal) return;
+  if ((!isAiming && !drone.piloting) || activeModal) return;
 
   audio.playShutter();
   shutterFlash.classList.add('flash');
@@ -513,7 +778,10 @@ function takePhoto() {
 
   // Render synchronously right before blitting so backbuffer is guaranteed valid without preserveDrawingBuffer
   renderer.render(scene, camera);
+  const activeFilter = FILM_FILTERS[filmFilterIndex];
+  thumbCtx.filter = activeFilter.css !== 'none' ? activeFilter.css : 'none';
   thumbCtx.drawImage(renderer.domElement, 0, 0, thumbCanvas.width, thumbCanvas.height);
+  thumbCtx.filter = 'none';
   const photoDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.76);
 
   const preset = TIME_PRESETS[timeIndex];
@@ -524,32 +792,41 @@ function takePhoto() {
       photo: photoDataUrl,
       title: 'Scenic Snapshot',
       stars: 0,
-      subtitle: `${preset.label} • No wildlife in frame`,
+      subtitle: `${preset.label} • ${activeFilter.label} • No wildlife in frame`,
       isNew: false,
     });
     return;
   }
 
-  const { animal, points, stars, payout, behavior } = result;
+  let { animal, points, stars, payout, behavior } = result;
+  if (drone.piloting && cachedGear.droneGimbal) {
+    points += 28;
+    payout += 14;
+    if (points >= 180) stars = Math.min(3, Math.max(stars, 3));
+  }
   const existing = saveState.album[animal.speciesId];
   const isNew = !existing;
 
-  const earned = isNew || points > existing.points ? payout : Math.max(4, Math.round(payout * 0.2));
+  // Rebalanced economy (0.72x base payout) for slower, rewarding progression
+  const balancedPayout = Math.max(8, Math.round(payout * 0.72));
+  const earned = isNew || points > existing.points ? balancedPayout : Math.max(3, Math.round(balancedPayout * 0.15));
   saveState.credits += earned;
+  saveState.xp = (saveState.xp || 0) + (isNew ? 45 + stars * 15 : points > existing.points ? 25 : 8);
 
   if (isNew || points > existing.points) {
     saveState.album[animal.speciesId] = {
       photo: photoDataUrl,
       points,
       stars,
-      payout,
+      payout: balancedPayout,
       behavior,
     };
   }
 
+  const completed = evaluateMissions(saveState, result, preset.id);
   persistSave();
   updateHudStats();
-  if (isNew) audio.playDiscoveryChime();
+  if (isNew || completed.length > 0) audio.playDiscoveryChime();
 
   showToast({
     photo: photoDataUrl,
@@ -558,12 +835,21 @@ function takePhoto() {
     subtitle: `${behavior} • +$${earned}`,
     isNew,
   });
+  if (completed.length > 0) {
+    const m = completed[0];
+    showTrailCamToast(`📰 Commission Complete: ${m.title}! +$${m.reward} (+${m.xp} XP)`);
+  }
 }
 
 function handleInteract() {
   if (!currentNearby || activeModal) return;
 
-  if (currentNearby.id === 'laptop') {
+  if (currentNearby.id === 'pickup_trailcam') {
+    trailCams.pickupCamera(currentNearby.camId);
+    updateTrailCamCountLabel();
+    audio.playDoorThud();
+    showTrailCamToast(`📡 Picked up Trail Cam #${currentNearby.camId}`);
+  } else if (currentNearby.id === 'laptop') {
     activeModal = 'sitting';
     player.keys.clear();
     if (isAiming) toggleAim(false);
@@ -604,6 +890,7 @@ document.addEventListener('pointerlockerror', () => {
 });
 
 window.addEventListener('blur', () => {
+  stopBurst();
   player.keys.clear();
   audio.silenceEngine();
 });
@@ -630,9 +917,18 @@ btnResetSave.addEventListener('click', () => {
     equippedBody: 'canmon_r70',
     equippedLens: 'canmon_24_105',
     cameraFinish: 'canmon_black',
+    ownedVehicles: ['ranger'],
+    equippedVehicle: 'ranger',
+    xp: 0,
+    completedMissions: [],
+    trailCamLog: [],
     album: {},
   };
+  car.setVehicle('ranger');
+  camoHide.clear();
+  trailCams.clearAll();
   cachedGear = computeGearStats(saveState);
+  updateTrailCamCountLabel();
   persistSave();
   updateHudStats();
   lockCursor();
@@ -699,22 +995,37 @@ window.addEventListener('mousedown', (e) => {
   }
 
   if (e.button === 2) {
-    toggleAim();
-  } else if (e.button === 0 && isAiming) {
-    takePhoto();
+    if (drone.piloting) {
+      stopBurst();
+      drone.stopPiloting();
+      droneHud.classList.add('hidden');
+      applyFilmFilterVisuals();
+    } else {
+      toggleAim();
+    }
+  } else if (e.button === 0 && (isAiming || drone.piloting)) {
+    startBurst();
   }
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 0) stopBurst();
 });
 
 window.addEventListener('mousemove', (e) => {
   if (document.pointerLockElement === renderer.domElement && !activeModal) {
-    player.onMouseMove(e.movementX, e.movementY);
+    if (drone.piloting) drone.onMouseMove(e.movementX, e.movementY);
+    else player.onMouseMove(e.movementX, e.movementY);
   }
 });
 
 window.addEventListener(
   'wheel',
   (e) => {
-    if (isAiming && !activeModal) {
+    if (activeModal) return;
+    if (drone.piloting) {
+      drone.adjustZoom(e.deltaY < 0 ? 1 : -1, cachedGear.droneGimbal);
+    } else if (isAiming) {
       player.adjustZoom(e.deltaY < 0 ? 1 : -1, cachedGear);
     }
   },
@@ -740,13 +1051,72 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
 
   if (e.code === 'KeyE') {
-    handleInteract();
+    if (!drone.piloting) handleInteract();
   } else if (e.code === 'KeyF') {
-    toggleAim();
-  } else if (e.code === 'KeyL' && player.isDriving) {
+    if (!drone.piloting) {
+      if (isBinoculars) {
+        isBinoculars = false;
+        binocularsOverlay?.classList.add('hidden');
+      }
+      toggleAim();
+    }
+  } else if (e.code === 'KeyB' && !drone.piloting) {
+    if (isAiming) toggleAim(false);
+    isBinoculars = !isBinoculars;
+    binocularsOverlay?.classList.toggle('hidden', !isBinoculars);
+    if (!isBinoculars) {
+      camera.fov = 68;
+      camera.updateProjectionMatrix();
+    }
+  } else if (e.code === 'KeyH' && !player.isDriving && !drone.piloting) {
+    const res = camoHide.toggle(player.playerPos, player.getYaw());
+    audio.playDoorThud();
+    showTrailCamToast(`🏕 ${res.msg}`);
+  } else if (e.code === 'KeyG') {
+    if (drone.piloting) {
+      stopBurst();
+      drone.stopPiloting();
+      droneHud.classList.add('hidden');
+      camera.fov = 68;
+      camera.updateProjectionMatrix();
+      applyFilmFilterVisuals();
+    } else {
+      const distToCar = player.playerPos.distanceTo(car.carGroup.position);
+      if (player.isDriving || distToCar < 14 || drone.mode !== 'docked') {
+        if (isAiming) toggleAim(false);
+        const ok = drone.deploy();
+        if (!ok) showTrailCamToast('🔋 Drone battery low! Recharge on 4x4 roof.');
+        else applyFilmFilterVisuals();
+      } else {
+        showTrailCamToast('🚁 Move closer to your 4x4 roof to deploy drone.');
+      }
+    }
+  } else if (e.code === 'KeyR' && drone.mode !== 'docked') {
+    stopBurst();
+    drone.recallToRoof();
+    droneHud.classList.add('hidden');
+    camera.fov = 68;
+    camera.updateProjectionMatrix();
+    applyFilmFilterVisuals();
+    showTrailCamToast('🚁 Drone returning to 4x4 roof...');
+  } else if (e.code === 'KeyQ' && (isAiming || drone.piloting)) {
+    cycleFilmFilter();
+  } else if (e.code === 'KeyM') {
+    showMinimap = !showMinimap;
+    showTrailCamToast(showMinimap ? '🗺️ GPS Radar ON' : '🗺️ GPS Radar OFF');
+  } else if (e.code === 'KeyT' && !player.isDriving && !drone.piloting) {
+    const res = trailCams.placeCamera(player.playerPos, player.getYaw(), cachedGear.tcMaxCams);
+    if (!res.ok) {
+      showTrailCamToast(`📡 ${res.reason}`);
+    } else {
+      updateTrailCamCountLabel();
+      audio.playDoorThud();
+      showTrailCamToast(`📡 Trail Cam #${res.cam.id} deployed (${res.count}/${cachedGear.tcMaxCams})`);
+    }
+  } else if (e.code === 'KeyL' && player.isDriving && !drone.piloting) {
     car.setHeadlights(!car.headlightsOn);
     lightsStateEl.textContent = car.headlightsOn ? 'ON' : 'OFF';
-  } else if (e.code === 'KeyV' && player.isDriving) {
+  } else if (e.code === 'KeyV' && player.isDriving && !drone.piloting) {
     player.toggleCarCam();
   } else if ((e.code === 'Equal' || e.code === 'NumpadAdd') && isAiming) {
     player.adjustZoom(1, cachedGear);
@@ -767,6 +1137,8 @@ window.addEventListener('resize', () => {
 });
 
 updateHudStats();
+updateTrailCamCountLabel();
+applyFilmFilterVisuals();
 setTimeOfDay(1);
 
 const clock = new THREE.Clock();
@@ -785,20 +1157,63 @@ function animate() {
   }
   renderedOnce = true;
 
-  const pState = player.update(dt, elapsed, cachedGear);
+  const pState = drone.piloting
+    ? {
+        isDriving: player.isDriving,
+        isSittingAnim: false,
+        carState: null,
+        isSneaking: false,
+        isSprinting: false,
+        isAiming: false,
+        isMovingOnFoot: false,
+        stamina: 100,
+        surface: 'grass',
+        nearby: null,
+        focalMm: 24,
+        targetAnimal: null,
+      }
+    : player.update(dt, elapsed, cachedGear);
+  if (drone.piloting) {
+    car.update(dt, { throttle: 0, steer: 0, handbrake: true, isOccupied: false }, cachedGear.turboTires);
+  }
+  const droneState = drone.update(dt, elapsed, player.keys, camera, cachedGear);
   const carSpeed = pState.carState ? pState.carState.speedKmh / 3.6 : 0;
+  const focusPos = drone.piloting ? drone.pos : player.playerPos;
+
+  const inHide = !drone.piloting && !pState.isDriving && camoHide.isPlayerInside(player.playerPos);
+  const effectiveStealth = inHide ? cachedGear.stealthMult * 0.28 : cachedGear.stealthMult;
+  const droneStealthAlt = cachedGear.droneStealth ? 5 : 14;
 
   wildlife.update(
     dt,
     elapsed,
-    player.playerPos,
-    pState.isSneaking,
-    cachedGear.stealthMult,
+    focusPos,
+    drone.piloting ? drone.pos.y > droneStealthAlt : pState.isSneaking || inHide,
+    effectiveStealth,
     car.carGroup.position,
     carSpeed,
     TIME_PRESETS[timeIndex].id
   );
-  world.update(dt, elapsed, player.playerPos);
+  trailCams.update(dt, elapsed, wildlife.animals, TIME_PRESETS[timeIndex], (cap) => {
+    saveState.credits += cap.payout;
+    if (!Array.isArray(saveState.trailCamLog)) saveState.trailCamLog = [];
+    saveState.trailCamLog.unshift({
+      camId: cap.camId,
+      speciesId: cap.animal.speciesId,
+      speciesName: cap.animal.name,
+      behavior: cap.behavior,
+      stars: cap.stars,
+      payout: cap.payout,
+      dist: cap.dist,
+      timeLabel: cap.timeLabel,
+    });
+    if (saveState.trailCamLog.length > 30) saveState.trailCamLog.length = 30;
+    persistSave();
+    updateHudStats();
+    audio.playShutter();
+    showTrailCamToast(`📡 Trail Cam #${cap.camId}: ${cap.animal.name} (${'★'.repeat(cap.stars)}) • +$${cap.payout}`);
+  }, cachedGear);
+  world.update(dt, elapsed, focusPos);
   audio.update(dt, {
     isDriving: pState.isDriving,
     carSpeed,
@@ -851,8 +1266,11 @@ function animate() {
     stanceIndicator.textContent = nextStance;
   }
 
-  currentNearby = pState.nearby;
-  if (currentNearby && !pState.isDriving && !pState.isAiming && !activeModal) {
+  const nearCam = !pState.isDriving && !drone.piloting ? trailCams.getNearestCamera(player.playerPos) : null;
+  currentNearby = nearCam
+    ? { id: 'pickup_trailcam', camId: nearCam.id, label: `Pick Up Trail Cam #${nearCam.id}` }
+    : pState.nearby;
+  if (currentNearby && !pState.isDriving && !pState.isAiming && !drone.piloting && !activeModal) {
     interactPrompt.classList.remove('hidden');
     if (currentNearby.label !== lastNearbyText) {
       lastNearbyText = currentNearby.label;
@@ -860,6 +1278,48 @@ function animate() {
     }
   } else {
     interactPrompt.classList.add('hidden');
+  }
+
+  droneHud.classList.toggle('hidden', !drone.piloting || !!activeModal);
+  if (drone.piloting) {
+    controlsHint.classList.add('hidden');
+    drivingHud.classList.add('hidden');
+    walkDot.classList.add('hidden');
+    droneAltEl.textContent = String(droneState.altitude);
+    droneSpdEl.textContent = String(droneState.speedKmh);
+    droneDistEl.textContent = String(droneState.distToCar);
+    droneBatEl.textContent = String(droneState.battery);
+    droneBatBadge.classList.toggle('low-bat', droneState.battery < 25);
+    stanceIndicator.textContent = '🚁 Piloting Drone';
+  }
+
+  if (isBinoculars && !drone.piloting && !activeModal) {
+    camera.fov = THREE.MathUtils.lerp(camera.fov, 16, Math.min(1, dt * 10));
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    let bestAnimal = null;
+    let bestScreen = 0.22;
+    const tmpP = new THREE.Vector3();
+    for (const a of wildlife.animals) {
+      if (!a.group.visible) continue;
+      tmpP.copy(a.group.position);
+      tmpP.y += a.centerOffset;
+      const d = camera.position.distanceTo(tmpP);
+      if (d > 160) continue;
+      tmpP.project(camera);
+      const sd = Math.hypot(tmpP.x, tmpP.y);
+      if (tmpP.z >= -1 && tmpP.z <= 1 && sd < bestScreen) {
+        bestScreen = sd;
+        bestAnimal = { a, d: Math.round(d) };
+      }
+    }
+    binocTargetEl.textContent = bestAnimal
+      ? `${bestAnimal.a.name} • ${bestAnimal.d}m • ${bestAnimal.a.behaviorLabel}`
+      : 'Scanning...';
+  }
+
+  if (inHide) {
+    stanceIndicator.textContent = '🏕 Inside Camo Hide';
   }
 
   if (pState.isAiming) {
@@ -878,6 +1338,7 @@ function animate() {
     }
   }
 
+  drawMinimap();
   renderer.render(scene, camera);
 }
 

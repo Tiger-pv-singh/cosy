@@ -1,5 +1,30 @@
 import { SPECIES_CATALOG } from './wildlife.js';
 import { BIOMES } from './world.js';
+import { getRankInfo, MISSIONS } from './missions.js';
+
+export const VEHICLES = [
+  {
+    id: 'ranger',
+    name: 'Ranger 4x4',
+    category: 'SUV • Starter',
+    price: 0,
+    desc: 'Dependable forest & coastal SUV with roof drone helipad and balanced suspension.',
+  },
+  {
+    id: 'buggy',
+    name: 'Dune Buggy',
+    category: 'Off-Road • Fast',
+    price: 680,
+    desc: 'Open roll-cage desert buggy (+24% top speed, +32% acceleration). Built for Khor Al Dahariz sandbars!',
+  },
+  {
+    id: 'van',
+    name: 'Field Camper Van',
+    category: 'Expedition • Mobile Base',
+    price: 1250,
+    desc: 'Cozy camper van with awning & mobile base comfort — press R near it to rest or check FieldOS anytime!',
+  },
+];
 
 export const CAMERA_BODIES = [
   {
@@ -136,6 +161,41 @@ export const GEAR_SHOP_ITEMS = [
     price: 420,
     desc: 'Upgrades your Ranger 4x4 with higher top speed, torque, and sand/gravel grip.',
   },
+  {
+    id: 'drone_battery',
+    name: 'Extended LiPo Battery',
+    category: 'Drone',
+    price: 340,
+    desc: 'More than doubles flight time (0.48× drain) and boosts roof dock recharge speed.',
+  },
+  {
+    id: 'drone_stealth',
+    name: 'Stealth Carbon Props',
+    category: 'Drone',
+    price: 420,
+    desc: 'Low-noise shrouded blades let you fly down to 5m altitude without spooking wildlife.',
+  },
+  {
+    id: 'drone_gimbal',
+    name: '4K Telephoto Gimbal',
+    category: 'Drone',
+    price: 560,
+    desc: 'Unlocks 8× aerial zoom in Drone FPV and adds +28 pts sharpness to aerial shots.',
+  },
+  {
+    id: 'trailcam_pro',
+    name: 'Pro PIR Trail Cam Mk II',
+    category: 'Trail Cam',
+    price: 300,
+    desc: 'Deploy up to 5 cams with 24m trigger range, 9s cooldown, and +30% auto-capture payouts.',
+  },
+  {
+    id: 'trailcam_4k',
+    name: '4K Cellular Trail Cam',
+    category: 'Trail Cam',
+    price: 620,
+    desc: 'Deploy up to 6 cams with 30m trigger range, 6s cooldown, and +60% auto-capture payouts.',
+  },
 ];
 
 export function computeGearStats(stateOrIds) {
@@ -154,6 +214,9 @@ export function computeGearStats(stateOrIds) {
   if (ownedGear.has('ghillie')) stealthMult = 0.45;
   else if (ownedGear.has('softBoots')) stealthMult = 0.7;
 
+  const hasTc4k = ownedGear.has('trailcam_4k');
+  const hasTcPro = ownedGear.has('trailcam_pro');
+
   return {
     body,
     lens,
@@ -168,6 +231,13 @@ export function computeGearStats(stateOrIds) {
     stealthMult,
     fullFrame: body.payoutMult > 1.0,
     turboTires: ownedGear.has('turboTires'),
+    droneBattery: ownedGear.has('drone_battery'),
+    droneStealth: ownedGear.has('drone_stealth'),
+    droneGimbal: ownedGear.has('drone_gimbal'),
+    tcMaxCams: hasTc4k ? 6 : hasTcPro ? 5 : 3,
+    tcRange: hasTc4k ? 30 : hasTcPro ? 24 : 18,
+    tcCooldown: hasTc4k ? 6 : hasTcPro ? 9 : 14,
+    tcPayMult: hasTc4k ? 1.6 : hasTcPro ? 1.3 : 1.0,
     lensLabel: `${body.name} • ${lens.shortName}`,
   };
 }
@@ -237,6 +307,9 @@ export function renderLaptopContent({
   onBuyLens,
   onEquipLens,
   onSelectFinish,
+  onBuyVehicle,
+  onEquipVehicle,
+  activeTrailCams = 0,
 }) {
   const stats = computeGearStats(state);
   creditsEl.textContent = `$${state.credits}`;
@@ -253,6 +326,81 @@ export function renderLaptopContent({
     galleryEl.innerHTML = '';
     for (const species of SPECIES_CATALOG) {
       galleryEl.appendChild(buildSpeciesCard(species, state.album[species.id]));
+    }
+  } else if (activeApp === 'missions') {
+    const rank = getRankInfo(state.xp || 0);
+    windowTitleEl.textContent = `📰 Commissions — Rank ${rank.current.level}: ${rank.current.title}`;
+    statsEl.classList.remove('hidden');
+    statsEl.innerHTML = '';
+
+    const rankBox = document.createElement('div');
+    rankBox.className = 'rank-banner';
+    const pct = Math.round(rank.progress * 100);
+    const nextTxt = rank.next ? `${state.xp || 0} / ${rank.next.minXp} XP to ${rank.next.title}` : `${state.xp || 0} XP (Max Rank!)`;
+    rankBox.innerHTML = `
+      <div class="rank-row"><strong>🏅 ${rank.current.title} (Lv ${rank.current.level})</strong><span>${nextTxt}</span></div>
+      <div class="rank-bar"><div class="rank-bar-fill" style="width:${pct}%"></div></div>
+    `;
+    statsEl.appendChild(rankBox);
+
+    const doneSet = new Set(state.completedMissions || []);
+    const grid = document.createElement('div');
+    grid.className = 'tc-list';
+    for (const m of MISSIONS) {
+      const done = doneSet.has(m.id);
+      const card = document.createElement('div');
+      card.className = `tc-card ${done ? 'mission-done' : ''}`;
+      card.innerHTML = `
+        <div class="tc-head"><span>${done ? '✓ ' : ''}${m.title}</span><span class="tc-pay">+$${m.reward}</span></div>
+        <div class="tc-meta">${m.client} • +${m.xp} XP</div>
+        <div class="shop-desc">${m.desc}</div>
+        <div class="tc-pay">${done ? 'Completed' : 'Active Commission'}</div>
+      `;
+      grid.appendChild(card);
+    }
+    statsEl.appendChild(grid);
+  } else if (activeApp === 'trailcams') {
+    windowTitleEl.textContent = `📡 Trail Cams — ${activeTrailCams} / 3 Deployed`;
+    statsEl.classList.remove('hidden');
+    statsEl.innerHTML = '';
+
+    const log = Array.isArray(state.trailCamLog) ? state.trailCamLog : [];
+    const header = document.createElement('p');
+    header.style.cssText = 'font-size:13px;color:var(--muted);margin-bottom:12px;';
+    header.textContent =
+      'Press T anywhere in the field to deploy up to 3 motion-triggered Trail Cameras (press E near one to pick it up). Captures pay out automatically!';
+    statsEl.appendChild(header);
+
+    if (log.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'sys-card';
+      empty.textContent = 'No motion captures yet. Place a Trail Camera near trails, creeks, or lagoon shoals!';
+      statsEl.appendChild(empty);
+    } else {
+      const grid = document.createElement('div');
+      grid.className = 'tc-list';
+      for (const entry of log) {
+        const card = document.createElement('div');
+        card.className = 'tc-card';
+        const head = document.createElement('div');
+        head.className = 'tc-head';
+        const name = document.createElement('span');
+        name.textContent = entry.speciesName;
+        const stars = document.createElement('span');
+        stars.className = 'stars';
+        stars.textContent = '★'.repeat(entry.stars) + '☆'.repeat(3 - entry.stars);
+        head.append(name, stars);
+
+        const meta = document.createElement('div');
+        meta.className = 'tc-meta';
+        meta.textContent = `Cam #${entry.camId} • ${entry.behavior} • ${entry.timeLabel} • ${entry.dist}m`;
+        const pay = document.createElement('div');
+        pay.className = 'tc-pay';
+        pay.textContent = `Auto-Captured • +$${entry.payout}`;
+        card.append(head, meta, pay);
+        grid.appendChild(card);
+      }
+      statsEl.appendChild(grid);
     }
   } else if (activeApp === 'locations') {
     windowTitleEl.textContent = '🗺️ Expeditions — Field Travel & Locations';
@@ -439,10 +587,28 @@ export function renderLaptopContent({
       });
     }
 
-    addSectionTitle('🥾 Stealth & 4x4 Upgrades');
+    addSectionTitle('🚙 Vehicles & Mobile Base');
+    const ownedVehicles = new Set(state.ownedVehicles || ['ranger']);
+    for (const v of VEHICLES) {
+      makeRigCard({
+        cat: v.category,
+        title: v.name,
+        desc: v.desc,
+        price: v.price,
+        owned: ownedVehicles.has(v.id),
+        equipped: (state.equippedVehicle || 'ranger') === v.id,
+        canAfford: state.credits >= v.price,
+        onBuyClick: () => onBuyVehicle?.(v),
+        onEquipClick: () => onEquipVehicle?.(v.id),
+      });
+    }
+
+    addSectionTitle('🥾 Field, Drone & Trail Cam Upgrades');
     for (const item of GEAR_SHOP_ITEMS) {
       const owned = ownedGear.has(item.id);
-      const superseded = item.id === 'softBoots' && ownedGear.has('ghillie');
+      const superseded =
+        (item.id === 'softBoots' && ownedGear.has('ghillie')) ||
+        (item.id === 'trailcam_pro' && ownedGear.has('trailcam_4k'));
       const isUnlocked = owned || superseded;
       const canAfford = state.credits >= item.price;
 
@@ -478,14 +644,19 @@ export function renderLaptopContent({
 
     const grid = document.createElement('div');
     grid.className = 'sys-grid';
+    const rank = getRankInfo(state.xp || 0);
+    const vehicleObj = VEHICLES.find((v) => v.id === (state.equippedVehicle || 'ranger')) || VEHICLES[0];
     const rows = [
       ['Operating System', 'FieldOS 11 Pro (Cabin Edition)'],
+      ['Photographer Rank', `Lv ${rank.current.level} ${rank.current.title} (${state.xp || 0} XP)`],
+      ['Commissions Done', `${(state.completedMissions || []).length} / ${MISSIONS.length}`],
+      ['Active Vehicle', vehicleObj.name],
       ['Camera Body', `${stats.body.name} (${stats.body.sensor})`],
       ['Mounted Lens', `${stats.lens.name} (${stats.lens.minMm}–${stats.lens.maxMm}mm)`],
       ['Stealth Rating', `${Math.round((1 - stats.stealthMult) * 100)}% Noise Reduction`],
       ['Species Logged', `${discovered} / ${SPECIES_CATALOG.length} Species`],
       ['Total Score', `${totalPts} pts`],
-      ['4x4 Drivetrain', stats.turboTires ? 'All-Terrain Turbo Kit' : 'Stock Ranger 4x4'],
+      ['4x4 Drivetrain', stats.turboTires ? 'All-Terrain Turbo Kit' : 'Stock Drivetrain'],
     ];
     for (const [lbl, val] of rows) {
       const c = document.createElement('div');

@@ -1000,3 +1000,220 @@ html, body {
   border-color: var(--moss);
   box-shadow: 0 4px 12px rgba(77, 124, 79, 0.14);
 }
+
+/* Roof Drone FPV HUD */
+#drone-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  pointer-events: none;
+  background: radial-gradient(circle at center, transparent 58%, rgba(8, 16, 20, 0.42) 100%);
+}
+.drone-corner {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border: 2.5px solid rgba(114, 240, 178, 0.85);
+}
+.drone-corner.tl { top: 28px; left: 28px; border-right: none; border-bottom: none; }
+.drone-corner.tr { top: 28px; right: 28px; border-left: none; border-bottom: none; }
+.drone-corner.bl { bottom: 28px; left: 28px; border-right: none; border-top: none; }
+.drone-corner.br { bottom: 28px; right: 28px; border-left: none; border-top: none; }
+.drone-top {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.drone-badge {
+  background: rgba(14, 22, 26, 0.72);
+  color: #e6fff2;
+  border: 1px solid rgba(114, 240, 178, 0.42);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(4px);
+}
+.drone-badge.low-bat {
+  border-color: #ff5f56;
+  color: #ffd5d2;
+}
+.drone-center-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid rgba(114, 240, 178, 0.75);
+  border-radius: 50%;
+}
+.drone-center-reticle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  background: #72f0b2;
+  border-radius: 50%;
+}
+.drone-bottom {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(14, 22, 26, 0.72);
+  color: #e6fff2;
+  border: 1px solid rgba(114, 240, 178, 0.3);
+  border-radius: 999px;
+  padding: 7px 16px;
+  display: flex;
+  gap: 14px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.drone-bottom b { color: #72f0b2; }
+
+/* Trail Cam Capture Toast */
+#trailcam-toast {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  background: rgba(34, 48, 36, 0.92);
+  color: #f4f1ea;
+  border: 1.5px solid #72f0b2;
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+  pointer-events: none;
+}
+
+.tc-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+}
+.tc-card {
+  background: #fffdf8;
+  border-radius: 12px;
+  padding: 12px;
+  border: 1.5px solid rgba(110, 95, 79, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tc-head {
+  font-family: 'Fraunces', serif;
+  font-size: 16px;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+}
+.tc-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+.tc-pay {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--moss-dark);
+}
+.tc-card.mission-done {
+  background: #edf6ee;
+  border-color: var(--moss);
+}
+.rank-banner {
+  background: linear-gradient(135deg, #213627 0%, #31543a 100%);
+  color: #f4f1ea;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+.rank-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13.5px;
+  margin-bottom: 8px;
+}
+.rank-bar {
+  width: 100%;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.rank-bar-fill {
+  height: 100%;
+  background: #72f0b2;
+  border-radius: 999px;
+}
+
+/* Field Binoculars 8x Overlay */
+#binoculars-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  background: radial-gradient(circle at 36% 50%, transparent 21%, rgba(8, 12, 10, 0.94) 26%),
+              radial-gradient(circle at 64% 50%, transparent 21%, rgba(8, 12, 10, 0.94) 26%);
+}
+.binoc-hud {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+}
+.binoc-badge {
+  background: rgba(14, 22, 18, 0.8);
+  color: #f2efe4;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.binoc-cross {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+}
+
+/* Film Filter Badge */
+.vf-filter-badge {
+  color: #ffe28a !important;
+  border: 1px solid rgba(255, 226, 138, 0.35);
+}
+
+/* Live GPS Radar Minimap */
+#minimap-canvas {
+  position: fixed;
+  bottom: 20px;
+  left: 20px;
+  width: 146px;
+  height: 146px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(251, 246, 236, 0.72);
+  box-shadow: 0 10px 28px rgba(10, 14, 10, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+  background: rgba(24, 34, 26, 0.84);
+  pointer-events: none;
+  z-index: 22;
+}
