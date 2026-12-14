@@ -1244,18 +1244,49 @@ if (touchJoystickEl) {
   touchJoystickEl.addEventListener('touchcancel', endJoy, { passive: true });
 }
 
-// Open-canvas touch drag to look around (independent from joystick!)
+// Open-canvas touch drag to look around + 2-finger pinch-to-zoom (independent from joystick!)
+let pinchActive = false;
+let lastPinchDist = 0;
+let pinchAccum = 0;
+
+function getTouchDist(t1, t2) {
+  return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+}
+
 renderer.domElement.addEventListener('touchstart', (e) => {
   if (!isMobile || !hasStarted || activeModal) return;
-  if (lookTouchId !== null) return;
+  if (e.touches.length === 2 && (isAiming || drone.piloting)) {
+    e.preventDefault();
+    pinchActive = true;
+    lookTouchId = null;
+    lastPinchDist = getTouchDist(e.touches[0], e.touches[1]);
+    pinchAccum = 0;
+    return;
+  }
+  if (lookTouchId !== null || pinchActive) return;
   const t = e.changedTouches[0];
   lookTouchId = t.identifier;
   lastLookX = t.clientX;
   lastLookY = t.clientY;
-}, { passive: true });
+}, { passive: false });
 
 renderer.domElement.addEventListener('touchmove', (e) => {
-  if (!isMobile || lookTouchId === null || activeModal) return;
+  if (!isMobile || activeModal) return;
+  if (pinchActive && e.touches.length >= 2 && (isAiming || drone.piloting)) {
+    e.preventDefault();
+    const dist = getTouchDist(e.touches[0], e.touches[1]);
+    pinchAccum += dist - lastPinchDist;
+    lastPinchDist = dist;
+    const stepPx = 18;
+    while (Math.abs(pinchAccum) >= stepPx) {
+      const dir = pinchAccum > 0 ? 1 : -1;
+      pinchAccum -= dir * stepPx;
+      if (drone.piloting) drone.adjustZoom(dir, cachedGear.droneGimbal);
+      else if (isAiming) player.adjustZoom(dir, cachedGear);
+    }
+    return;
+  }
+  if (lookTouchId === null) return;
   for (const t of e.changedTouches) {
     if (t.identifier === lookTouchId) {
       const dx = (t.clientX - lastLookX) * 1.45;
@@ -1267,9 +1298,13 @@ renderer.domElement.addEventListener('touchmove', (e) => {
       break;
     }
   }
-}, { passive: true });
+}, { passive: false });
 
 const endLook = (e) => {
+  if (e.touches.length < 2) {
+    pinchActive = false;
+    pinchAccum = 0;
+  }
   for (const t of e.changedTouches) {
     if (t.identifier === lookTouchId) {
       lookTouchId = null;
