@@ -54,6 +54,11 @@ const lightsStateEl = document.getElementById('lights-state');
 const controlsHint = document.getElementById('controls-hint');
 const trailCamCountEl = document.getElementById('trailcam-count');
 const trailCamToast = document.getElementById('trailcam-toast');
+const oobWarningEl = document.getElementById('oob-warning');
+const oobTextEl = document.getElementById('oob-text');
+const SOFT_BOUND_RADIUS = 114;
+const OOB_RETURN_DELAY = 2.0;
+let oobTimer = 0;
 const binocularsOverlay = document.getElementById('binoculars-overlay');
 const binocTargetEl = document.getElementById('binoc-target');
 
@@ -1741,6 +1746,48 @@ function animate() {
   }
 
   drawMinimap();
+
+  // Soft Out-of-Bounds Warning + 2.0s Forced Return to Playable Reserve
+  if (hasStarted && !activeModal) {
+    const activePos = drone.piloting ? drone.pos : player.isDriving ? car.carGroup.position : player.playerPos;
+    const distFromCenter = Math.hypot(activePos.x, activePos.z);
+    if (distFromCenter > SOFT_BOUND_RADIUS) {
+      oobTimer += dt;
+      const remain = Math.max(0, OOB_RETURN_DELAY - oobTimer);
+      oobWarningEl?.classList.remove('hidden');
+      if (oobTextEl) {
+        oobTextEl.textContent = `Turn back! Returning to reserve in ${remain.toFixed(1)}s…`;
+      }
+      if (oobTimer >= OOB_RETURN_DELAY || distFromCenter > SOFT_BOUND_RADIUS + 26) {
+        oobTimer = 0;
+        oobWarningEl?.classList.add('hidden');
+        const ang = Math.atan2(activePos.z, activePos.x);
+        const safeR = SOFT_BOUND_RADIUS - 16;
+        const safeX = Math.cos(ang) * safeR;
+        const safeZ = Math.sin(ang) * safeR;
+        const backYaw = Math.atan2(-safeX, -safeZ);
+        if (drone.piloting) {
+          drone.recallToRoof();
+          droneHud.classList.add('hidden');
+          applyFilmFilterVisuals();
+          showTrailCamToast('🚁 Signal limit reached — drone returning to 4x4 roof!');
+        } else if (player.isDriving) {
+          car.teleportTo(new THREE.Vector3(safeX, 0, safeZ), backYaw);
+          showTrailCamToast('⚠️ Returned inside reserve boundary.');
+        } else {
+          player.teleportTo(new THREE.Vector3(safeX, 2.2, safeZ), backYaw);
+          showTrailCamToast('⚠️ Returned inside reserve boundary.');
+        }
+      }
+    } else if (oobTimer > 0) {
+      oobTimer = 0;
+      oobWarningEl?.classList.add('hidden');
+    }
+  } else {
+    oobTimer = 0;
+    oobWarningEl?.classList.add('hidden');
+  }
+
   renderer.render(scene, camera);
 }
 

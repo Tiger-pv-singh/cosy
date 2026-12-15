@@ -1004,6 +1004,49 @@ export function createWorld(scene, biomeId = 'valley') {
     }
     hawkRockPos.set(16, 12.2, -33.5);
     turtleRockPos.set(-12, WATER_LEVEL + 0.12, -2);
+
+    // Wadi Darbat Story Props: Overlook bench, warm deck lantern posts, lush Khareef fern clusters
+    const dbBench = new THREE.Group();
+    const dbSeat = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.56), floorMat);
+    dbSeat.position.y = 0.48;
+    dbBench.add(dbSeat);
+    const dbBack = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.44, 0.1), floorMat);
+    dbBack.position.set(0, 0.78, 0.24);
+    dbBench.add(dbBack);
+    for (const bx of [-0.9, 0.9]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.48, 0.48), darkWoodMat);
+      leg.position.set(bx, 0.24, 0);
+      dbBench.add(leg);
+    }
+    dbBench.position.set(-3.2, deckY, 22.8);
+    worldRoot.add(dbBench);
+
+    const lanternGlassMat = new THREE.MeshBasicMaterial({ color: 0xffe49e });
+    for (const lx of [-6.0, 6.0]) {
+      const lp = new THREE.Group();
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.85, 0.16), darkWoodMat);
+      post.position.y = 0.92;
+      lp.add(post);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.24), lanternGlassMat);
+      lamp.position.y = 1.98;
+      lp.add(lamp);
+      lp.position.set(lx, deckY, 24.1);
+      worldRoot.add(lp);
+    }
+    const bushMat = new THREE.MeshStandardMaterial({ color: 0x3b7d37, roughness: 0.9 });
+    for (let i = 0; i < 48; i++) {
+      const bx = (rand() - 0.5) * 90;
+      const bz = -28 + rand() * 76;
+      if (isDeepWater(bx, bz) || getRoadDistance(bx, bz) < 4.0) continue;
+      if (Math.abs(bx) < 9 && bz > 16 && bz < 26) continue;
+      const by = getTerrainHeight(bx, bz);
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55 + rand() * 0.45, 1), bushMat);
+      bush.scale.set(1.25, 0.65, 1.15);
+      bush.position.set(bx, by + 0.28, bz);
+      bush.castShadow = true;
+      bush.receiveShadow = true;
+      worldRoot.add(bush);
+    }
   }
 
   // ==========================================================
@@ -1979,6 +2022,50 @@ export function createWorld(scene, biomeId = 'valley') {
       galleryFrames.push({ mat: artMat, lastSrc: '' });
     }
     worldRoot.userData.galleryFrames = galleryFrames;
+
+    // Pinewood Valley Story Props: Rustic trail bench by Mirror Pond, porch firewood rack, lantern path posts
+    const vBench = new THREE.Group();
+    const vSeat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.12, 0.56), floorMat);
+    vSeat.position.y = 0.48;
+    vBench.add(vSeat);
+    const vBack = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.42, 0.1), floorMat);
+    vBack.position.set(0, 0.78, -0.24);
+    vBench.add(vBack);
+    for (const bx of [-0.85, 0.85]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.48, 0.48), darkWoodMat);
+      leg.position.set(bx, 0.24, 0);
+      vBench.add(leg);
+    }
+    const benchY = getTerrainHeight(22, -16);
+    vBench.position.set(22, benchY, -16);
+    vBench.rotation.y = 0.65;
+    worldRoot.add(vBench);
+
+    const fwRack = new THREE.Group();
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 5; col++) {
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.68, 7), darkWoodMat);
+        log.rotation.x = Math.PI / 2;
+        log.position.set((col - 2) * 0.17, 0.1 + row * 0.15, 0);
+        fwRack.add(log);
+      }
+    }
+    fwRack.position.set(-37.8, getTerrainHeight(-37.8, 42.1), 42.1);
+    worldRoot.add(fwRack);
+
+    const vLampMat = new THREE.MeshBasicMaterial({ color: 0xffdf8c });
+    for (const [lx, lz] of [[-35.0, 43.2], [-35.0, 48.8], [-22.5, 36.2], [-17.5, 16.5]]) {
+      const ly = getTerrainHeight(lx, lz);
+      const lp = new THREE.Group();
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.7, 0.15), darkWoodMat);
+      post.position.y = 0.85;
+      lp.add(post);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.22), vLampMat);
+      head.position.y = 1.82;
+      lp.add(head);
+      lp.position.set(lx, ly, lz);
+      worldRoot.add(lp);
+    }
   }
 
   // Ambient Butterflies (both biomes)
