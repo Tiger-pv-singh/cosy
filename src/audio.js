@@ -6,8 +6,12 @@ export function createAudio() {
 
   let engineOsc = null;
   let engineGain = null;
+  let waterfallGain = null;
+  let fireGain = null;
   let stepNoiseBuffer = null;
   let shutterNoiseBuffer = null;
+  let callTimer = 4.5;
+  let frogTimer = 2.0;
 
   function ensureCtx() {
     try {
@@ -87,6 +91,123 @@ export function createAudio() {
     engFilter.connect(engineGain);
     engineGain.connect(ctx.destination);
     engineOsc.start();
+
+    // Spatial Waterfall Roar layer (scales cleanly with distance in Wadi Darbat)
+    const wfSrc = ctx.createBufferSource();
+    wfSrc.buffer = buffer;
+    wfSrc.loop = true;
+    const wfFilter = ctx.createBiquadFilter();
+    wfFilter.type = 'bandpass';
+    wfFilter.frequency.value = 520;
+    wfFilter.Q.value = 0.5;
+    waterfallGain = ctx.createGain();
+    waterfallGain.gain.value = 0;
+    wfSrc.connect(wfFilter);
+    wfFilter.connect(waterfallGain);
+    waterfallGain.connect(ctx.destination);
+    wfSrc.start();
+
+    // Soft Campfire Crackle layer (near Pinewood cabin firepit)
+    const fireSrc = ctx.createBufferSource();
+    fireSrc.buffer = buffer;
+    fireSrc.loop = true;
+    const fireFilter = ctx.createBiquadFilter();
+    fireFilter.type = 'highpass';
+    fireFilter.frequency.value = 1100;
+    fireGain = ctx.createGain();
+    fireGain.gain.value = 0;
+    fireSrc.connect(fireFilter);
+    fireFilter.connect(fireGain);
+    fireGain.connect(ctx.destination);
+    fireSrc.start();
+  }
+
+  function createPanner(panVal = 0) {
+    if (ctx && typeof ctx.createStereoPanner === 'function') {
+      const p = ctx.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, panVal));
+      p.connect(ctx.destination);
+      return p;
+    }
+    return ctx.destination;
+  }
+
+  function playOwlHoot(pan = 0) {
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const dest = createPanner(pan);
+    for (const [offset, dur, f0, f1] of [[0, 0.28, 360, 325], [0.46, 0.42, 340, 290]]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + offset + dur);
+      gain.gain.setValueAtTime(0.001, now + offset);
+      gain.gain.linearRampToValueAtTime(0.045, now + offset + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.start(now + offset);
+      osc.stop(now + offset + dur + 0.02);
+    }
+  }
+
+  function playRaptorCry(pan = 0) {
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const dest = createPanner(pan);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(2150, now);
+    osc.frequency.exponentialRampToValueAtTime(1180, now + 0.55);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.028, now + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+    osc.connect(gain);
+    gain.connect(dest);
+    osc.start(now);
+    osc.stop(now + 0.65);
+  }
+
+  function playFrogCroak(pan = 0) {
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const dest = createPanner(pan);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 320;
+    osc.frequency.setValueAtTime(92 + Math.random() * 20, now);
+    osc.frequency.linearRampToValueAtTime(76, now + 0.16);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.022, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest);
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+
+  function playWhistle() {
+    if (!ensureCtx()) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1040, now);
+    osc.frequency.exponentialRampToValueAtTime(1560, now + 0.16);
+    osc.frequency.exponentialRampToValueAtTime(1280, now + 0.34);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.075, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.4);
   }
 
   function playChirp() {
@@ -206,13 +327,53 @@ export function createAudio() {
     }
   }
 
-  function update(dt, { isDriving, carSpeed, carRpm, isMovingOnFoot, isSprinting, isSneaking, surface }) {
+  function update(dt, { isDriving, carSpeed, carRpm, isMovingOnFoot, isSprinting, isSneaking, surface, biomeId, timeId, playerPos }) {
     if (!started) return;
 
     chirpTimer -= dt;
     if (chirpTimer <= 0) {
       playChirp();
       chirpTimer = 3.5 + Math.random() * 6;
+    }
+
+    // Spatial distance-based soundscape & time-of-day wildlife calls
+    callTimer -= dt;
+    if (callTimer <= 0) {
+      const pan = (Math.random() - 0.5) * 1.6;
+      if (timeId === 'dusk' && biomeId === 'valley') {
+        playOwlHoot(pan);
+      } else if (biomeId === 'darbat' || biomeId === 'dahariz') {
+        playRaptorCry(pan);
+      } else if (Math.random() < 0.45) {
+        playRaptorCry(pan);
+      }
+      callTimer = 9 + Math.random() * 11;
+    }
+
+    if (timeId === 'dusk' || timeId === 'morning') {
+      frogTimer -= dt;
+      if (frogTimer <= 0) {
+        playFrogCroak((Math.random() - 0.5) * 1.5);
+        frogTimer = biomeId === 'darbat' ? 2.2 + Math.random() * 2.5 : 3.5 + Math.random() * 4.0;
+      }
+    }
+
+    if (waterfallGain && ctx) {
+      let targetWf = 0;
+      if (biomeId === 'darbat' && playerPos) {
+        const dWf = Math.hypot(playerPos.x, playerPos.z + 32);
+        targetWf = Math.max(0, Math.min(0.22, (1 - dWf / 72) * 0.22));
+      }
+      waterfallGain.gain.setTargetAtTime(targetWf, ctx.currentTime, 0.2);
+    }
+
+    if (fireGain && ctx) {
+      let targetFire = 0;
+      if (biomeId === 'valley' && playerPos) {
+        const dFire = Math.hypot(playerPos.x + 29, playerPos.z - 39);
+        targetFire = Math.max(0, Math.min(0.085, (1 - dFire / 18) * 0.085));
+      }
+      fireGain.gain.setTargetAtTime(targetFire, ctx.currentTime, 0.15);
     }
 
     if (engineGain && engineOsc) {
@@ -242,6 +403,7 @@ export function createAudio() {
     startAmbience,
     playShutter,
     playDoorThud,
+    playWhistle,
     silenceEngine,
     playDiscoveryChime: () => playChime([523.25, 659.25, 783.99, 1046.5]),
     playPurchaseChime: () => playChime([587.33, 739.99, 880, 1174.66]),

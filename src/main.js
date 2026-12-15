@@ -192,6 +192,8 @@ const audio = createAudio();
 let trailCamToastTimer = null;
 let isBinoculars = false;
 let showMinimap = true;
+let tripodActive = false;
+let whistleCooldown = 0;
 
 // Film Filters (live viewfinder preview + baked onto polaroid JPEG)
 const FILM_FILTERS = [
@@ -620,6 +622,7 @@ function switchBiome(biomeId) {
   player.teleportTo(biome.spawnPos, biome.spawnYaw);
 
   biomeLabel.textContent = biome.name;
+  world.updateGalleryFrames?.(saveState.album);
   lastNearbyText = '';
   lastTargetText = '';
   lastSpeed = -1;
@@ -874,6 +877,7 @@ function takePhoto() {
       payout: balancedPayout,
       behavior,
     };
+    world.updateGalleryFrames?.(saveState.album);
   }
 
   const completed = evaluateMissions(saveState, result, preset.id);
@@ -1203,6 +1207,16 @@ window.addEventListener('keydown', (e) => {
     showTrailCamToast('🚁 Drone returning to 4x4 roof...');
   } else if (e.code === 'KeyQ' && (isAiming || drone.piloting)) {
     cycleFilmFilter();
+  } else if (e.code === 'KeyP' && !player.isDriving && !drone.piloting) {
+    tripodActive = !tripodActive;
+    showTrailCamToast(tripodActive ? '📷 Tripod Deployed (0% Camera Sway)' : '📷 Tripod Packed');
+  } else if (e.code === 'KeyK' && !player.isDriving && !drone.piloting) {
+    if (whistleCooldown <= 0) {
+      whistleCooldown = 6.0;
+      audio.playWhistle?.();
+      const n = wildlife.attractNearby?.(player.playerPos, 28) || 0;
+      showTrailCamToast(n > 0 ? `🎵 Whistle called ${n} curious ${n === 1 ? 'animal' : 'animals'}!` : '🎵 Whistle echoed across the reserve...');
+    }
   } else if (e.code === 'KeyM') {
     showMinimap = !showMinimap;
     showTrailCamToast(showMinimap ? '🗺️ GPS Radar ON' : '🗺️ GPS Radar OFF');
@@ -1510,6 +1524,7 @@ syncMobileClass();
 updateHudStats();
 updateTrailCamCountLabel();
 applyFilmFilterVisuals();
+world.updateGalleryFrames?.(saveState.album);
 setTimeOfDay(1);
 
 const clock = new THREE.Clock();
@@ -1528,6 +1543,8 @@ function animate() {
   }
   renderedOnce = true;
 
+  if (whistleCooldown > 0) whistleCooldown = Math.max(0, whistleCooldown - dt);
+  const gearForPlayer = tripodActive ? { ...cachedGear, swayMult: 0 } : cachedGear;
   const pState = drone.piloting
     ? {
         isDriving: player.isDriving,
@@ -1543,7 +1560,7 @@ function animate() {
         focalMm: 24,
         targetAnimal: null,
       }
-    : player.update(dt, elapsed, cachedGear);
+    : player.update(dt, elapsed, gearForPlayer);
   if (drone.piloting) {
     car.update(dt, { throttle: 0, steer: 0, handbrake: true, isOccupied: false }, cachedGear.turboTires);
   }
@@ -1593,6 +1610,9 @@ function animate() {
     isSprinting: pState.isSprinting,
     isSneaking: pState.isSneaking,
     surface: pState.surface,
+    biomeId: getActiveBiomeId(),
+    timeId: TIME_PRESETS[timeIndex].id,
+    playerPos: player.playerPos,
   });
 
   // Dirty-checked HUD Updates (GPU transform for stamina, minimal DOM writes)

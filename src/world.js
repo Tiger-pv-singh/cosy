@@ -1834,6 +1834,75 @@ export function createWorld(scene, biomeId = 'valley') {
     };
     addSignpost(-25, 38, 0.6);
     addSignpost(20, -14, -0.4);
+
+    // Outdoor Crackling Campfire (stone ring + crossed logs + flickering flames + embers!)
+    const fireX = -29;
+    const fireZ = 39;
+    const fireY = getTerrainHeight(fireX, fireZ);
+    const fireGroup = new THREE.Group();
+    fireGroup.position.set(fireX, fireY, fireZ);
+    for (let s = 0; s < 10; s++) {
+      const ang = (s / 10) * Math.PI * 2;
+      const stone = makeSmoothRock(0.24 + rand() * 0.08);
+      stone.scale.set(1.1, 0.65, 0.9);
+      stone.position.set(Math.cos(ang) * 0.92, 0.08, Math.sin(ang) * 0.92);
+      stone.castShadow = true;
+      stone.receiveShadow = true;
+      fireGroup.add(stone);
+    }
+    for (let l = 0; l < 3; l++) {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.15, 7), darkWoodMat);
+      log.position.set(0, 0.18, 0);
+      log.rotation.z = Math.PI * 0.36;
+      log.rotation.y = (l / 3) * Math.PI * 2;
+      fireGroup.add(log);
+    }
+    const flameOuter = new THREE.Mesh(
+      new THREE.ConeGeometry(0.32, 0.85, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff7b22, transparent: true, opacity: 0.88 })
+    );
+    flameOuter.position.y = 0.52;
+    fireGroup.add(flameOuter);
+    const flameInner = new THREE.Mesh(
+      new THREE.ConeGeometry(0.18, 0.52, 7),
+      new THREE.MeshBasicMaterial({ color: 0xffe26a, transparent: true, opacity: 0.95 })
+    );
+    flameInner.position.y = 0.42;
+    fireGroup.add(flameInner);
+
+    const emberLight = new THREE.PointLight(0xff8e36, 2.2, 16, 1.6);
+    emberLight.position.set(0, 0.95, 0);
+    fireGroup.add(emberLight);
+    nightLights.push(emberLight);
+    worldRoot.add(fireGroup);
+    colliders.push({ x: fireX, z: fireZ, r: 1.05 });
+
+    // Store campfire animation refs
+    worldRoot.userData.campfire = { flameOuter, flameInner, emberLight };
+
+    // Cabin Wall Photo Frame Gallery (4 slots updated dynamically with your best 3★ photos!)
+    const galleryFrames = [];
+    const frameSpecs = [
+      { pos: [-47.82, CABIN_FLOOR_Y + 1.85, 44.3], rotY: Math.PI * 0.5 },
+      { pos: [-47.82, CABIN_FLOOR_Y + 1.85, 47.7], rotY: Math.PI * 0.5 },
+      { pos: [-43.6, CABIN_FLOOR_Y + 1.9, 42.18], rotY: 0 },
+      { pos: [-41.6, CABIN_FLOOR_Y + 1.9, 42.18], rotY: 0 },
+    ];
+    const frameWoodMat = new THREE.MeshStandardMaterial({ color: 0x3a2517, roughness: 0.72 });
+    for (const spec of frameSpecs) {
+      const fGroup = new THREE.Group();
+      const border = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.8, 0.06), frameWoodMat);
+      fGroup.add(border);
+      const artMat = new THREE.MeshBasicMaterial({ color: 0xd8cdb6 });
+      const art = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.66), artMat);
+      art.position.z = 0.036;
+      fGroup.add(art);
+      fGroup.position.set(...spec.pos);
+      fGroup.rotation.y = spec.rotY;
+      worldRoot.add(fGroup);
+      galleryFrames.push({ mat: artMat, lastSrc: '' });
+    }
+    worldRoot.userData.galleryFrames = galleryFrames;
   }
 
   // Ambient Butterflies (both biomes)
@@ -1910,6 +1979,13 @@ export function createWorld(scene, biomeId = 'valley') {
     if (cabinLight) {
       cabinLight.intensity = baseCabinLightIntensity + Math.sin(elapsed * 7.5) * 0.16;
     }
+    const cf = worldRoot.userData.campfire;
+    if (cf) {
+      const flick = Math.sin(elapsed * 12.5) * 0.08 + Math.cos(elapsed * 19.3) * 0.05;
+      cf.flameOuter.scale.set(1 + flick * 0.7, 1 + flick * 1.4, 1 - flick * 0.6);
+      cf.flameInner.scale.set(1 - flick * 0.5, 1 + flick * 1.8, 1 + flick * 0.5);
+      cf.emberLight.intensity = baseCabinLightIntensity * 1.45 + Math.sin(elapsed * 14.0) * 0.45;
+    }
 
     for (const wm of waveMeshes) {
       const cycle = (elapsed * 0.22 + wm.phase) % 1;
@@ -1966,6 +2042,31 @@ export function createWorld(scene, biomeId = 'valley') {
 
   applyTimePreset(TIME_PRESETS[1]);
 
+  function updateGalleryFrames(album) {
+    const frames = worldRoot.userData.galleryFrames;
+    if (!frames || !album) return;
+    const topShots = Object.values(album)
+      .filter((e) => e && typeof e.photo === 'string' && e.photo.startsWith('data:image/'))
+      .sort((a, b) => (b.stars || 0) * 1000 + (b.points || 0) - ((a.stars || 0) * 1000 + (a.points || 0)))
+      .slice(0, frames.length);
+    frames.forEach((f, idx) => {
+      const shot = topShots[idx];
+      if (!shot || shot.photo === f.lastSrc) return;
+      f.lastSrc = shot.photo;
+      const img = new Image();
+      img.onload = () => {
+        const tex = new THREE.Texture(img);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        if (f.mat.map) f.mat.map.dispose();
+        f.mat.map = tex;
+        f.mat.color.setHex(0xffffff);
+        f.mat.needsUpdate = true;
+      };
+      img.src = shot.photo;
+    });
+  }
+
   return {
     biomeId,
     colliders,
@@ -1981,6 +2082,7 @@ export function createWorld(scene, biomeId = 'valley') {
     laptopLidPivot,
     laptopScreenMat,
     applyTimePreset,
+    updateGalleryFrames,
     update,
     dispose,
   };

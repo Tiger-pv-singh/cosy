@@ -46,6 +46,11 @@ export const SPECIES_CATALOG = [
   { id: 'omanikingfisher', biome: 'dahariz', name: 'White-breasted Kingfisher', rarity: 'Uncommon', basePay: 48, description: 'Electric turquoise and chestnut kingfisher perched on bridge rails and farm walls.' },
   { id: 'osprey', biome: 'dahariz', name: 'Osprey', rarity: 'Rare', basePay: 86, description: 'Coastal fish-hawk with a dark bandit eye-stripe soaring above the khawr.' },
   { id: 'arabianfox', biome: 'dahariz', name: 'Arabian Red Fox', rarity: 'Uncommon', basePay: 54, description: 'Slender sandy-coated fox with oversized ears prowling the coastal palm dunes.' },
+  // Iconic Oman Mountain & Coastal Additions (4 Species — 39 Total!)
+  { id: 'leopard', biome: 'darbat', name: 'Arabian Leopard', rarity: 'Legendary', basePay: 185, description: 'Ultra-rare golden spotted ghost of the Dhofar limestone cliffs above Wadi Darbat.' },
+  { id: 'ibex', biome: 'darbat', name: 'Nubian Ibex', rarity: 'Rare', basePay: 96, description: 'Sure-footed mountain goat sporting massive backward-sweeping ridged scimitar horns.' },
+  { id: 'camel', biome: 'darbat', name: 'Dromedary Camel', rarity: 'Uncommon', basePay: 62, description: 'Tall desert ship grazing the Khareef hills of Wadi Darbat and coastal sandbars.' },
+  { id: 'seaturtle', biome: 'dahariz', name: 'Green Sea Turtle', rarity: 'Rare', basePay: 88, description: 'Graceful marine reptile resting and gliding in the shallow surf of Khor Al Dahariz.' },
 ];
 
 function mat(color, roughness = 0.78) {
@@ -157,6 +162,248 @@ function makeWingPivot(side, shoulderX, shoulderY, shoulderZ, span, chord, wingM
   }
 
   return pivot;
+}
+
+function buildArabianLeopard() {
+  const g = new THREE.Group();
+  const coat = mat(0xd8b473, 0.8);
+  const cream = mat(0xf2e4c7, 0.84);
+  const spotMat = mat(0x3a2a1d, 0.86);
+
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.92, 10, 16), coat);
+  body.rotation.x = Math.PI / 2;
+  body.position.y = 0.58;
+  body.castShadow = true;
+  g.add(body);
+
+  const belly = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.72, 6, 12), cream);
+  belly.rotation.x = Math.PI / 2;
+  belly.position.set(0, 0.48, 0.02);
+  g.add(belly);
+
+  for (const [sx, sy, sz] of [
+    [-0.22, 0.64, 0.25], [0.22, 0.64, 0.22], [-0.23, 0.6, -0.05], [0.23, 0.62, -0.08],
+    [-0.21, 0.64, -0.32], [0.21, 0.64, -0.3], [0, 0.79, 0.12], [0, 0.8, -0.18],
+  ]) {
+    const spot = new THREE.Mesh(new THREE.SphereGeometry(0.048, 7, 6), spotMat);
+    spot.scale.set(0.45, 0.9, 1.0);
+    spot.position.set(sx, sy, sz);
+    g.add(spot);
+  }
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.76, 0.6);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.185, 14, 12), coat);
+  head.scale.set(1.02, 0.88, 1.06);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  const muzzle = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.1, 8, 10), cream);
+  muzzle.rotation.x = Math.PI / 2;
+  muzzle.position.set(0, -0.05, 0.16);
+  headGroup.add(muzzle);
+
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), spotMat);
+  nose.position.set(0, -0.03, 0.24);
+  headGroup.add(nose);
+
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), coat);
+    ear.position.set(s * 0.12, 0.15, -0.01);
+    headGroup.add(ear);
+  }
+  addEyes(headGroup, 0.085, 0.04, 0.145, 0.025);
+  g.add(headGroup);
+
+  const tailGroup = new THREE.Group();
+  tailGroup.position.set(0, 0.6, -0.52);
+  const tCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, -0.08, -0.22),
+    new THREE.Vector3(0, -0.02, -0.46),
+    new THREE.Vector3(0, 0.18, -0.62),
+  ]);
+  const tail = new THREE.Mesh(new THREE.TubeGeometry(tCurve, 12, 0.042, 8, false), coat);
+  tail.castShadow = true;
+  tailGroup.add(tail);
+  g.add(tailGroup);
+
+  const legs = [];
+  for (const [lx, lz] of [[-0.14, 0.36], [0.14, 0.36], [-0.14, -0.36], [0.14, -0.36]]) {
+    const leg = makeLegPivot(lx, 0.48, lz, 0.06, 0.046, coat, cream);
+    g.add(leg);
+    legs.push(leg);
+  }
+  return { group: g, headGroup, tailGroup, legs, centerOffset: 0.68 };
+}
+
+function buildNubianIbex() {
+  const g = new THREE.Group();
+  const coat = mat(0xb5956b, 0.84);
+  const cream = mat(0xebe0c9, 0.86);
+  const dark = mat(0x2d241c, 0.86);
+  const hornMat = mat(0x4a3f34, 0.72);
+
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.68, 8, 14), coat);
+  body.rotation.x = Math.PI / 2;
+  body.position.y = 0.82;
+  body.castShadow = true;
+  g.add(body);
+
+  const belly = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.56, 6, 10), cream);
+  belly.rotation.x = Math.PI / 2;
+  belly.position.set(0, 0.7, 0);
+  g.add(belly);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.98, 0.42);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.42, 10), coat);
+  neck.rotation.x = 0.32;
+  neck.position.set(0, 0.16, 0.08);
+  headGroup.add(neck);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), coat);
+  head.scale.set(0.85, 0.88, 1.32);
+  head.position.set(0, 0.38, 0.22);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 7), dark);
+  beard.rotation.x = Math.PI;
+  beard.position.set(0, 0.23, 0.28);
+  headGroup.add(beard);
+
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.14, 8), coat);
+    ear.position.set(s * 0.12, 0.45, 0.12);
+    ear.rotation.z = -s * 0.55;
+    headGroup.add(ear);
+
+    const hCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(s * 0.06, 0.48, 0.18),
+      new THREE.Vector3(s * 0.16, 0.78, 0.06),
+      new THREE.Vector3(s * 0.22, 0.96, -0.22),
+      new THREE.Vector3(s * 0.2, 0.82, -0.52),
+    ]);
+    const horn = new THREE.Mesh(new THREE.TubeGeometry(hCurve, 14, 0.028, 7, false), hornMat);
+    horn.castShadow = true;
+    headGroup.add(horn);
+  }
+  addEyes(headGroup, 0.11, 0.41, 0.28, 0.024);
+  g.add(headGroup);
+
+  const legs = [];
+  for (const [lx, lz] of [[-0.16, 0.32], [0.16, 0.32], [-0.16, -0.32], [0.16, -0.32]]) {
+    const leg = makeLegPivot(lx, 0.66, lz, 0.05, 0.038, dark, cream);
+    g.add(leg);
+    legs.push(leg);
+  }
+  return { group: g, headGroup, legs, centerOffset: 0.95 };
+}
+
+function buildCamel() {
+  const g = new THREE.Group();
+  const sand = mat(0xcba675, 0.88);
+  const dark = mat(0x7c5d3a, 0.88);
+  const padMat = mat(0x4f3d2b, 0.9);
+
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.46, 0.96, 10, 14), sand);
+  body.rotation.x = Math.PI / 2;
+  body.position.y = 1.48;
+  body.castShadow = true;
+  g.add(body);
+
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.48, 14, 12), sand);
+  hump.scale.set(0.84, 1.08, 1.05);
+  hump.position.set(0, 1.96, -0.04);
+  hump.castShadow = true;
+  g.add(hump);
+
+  const humpCap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), dark);
+  humpCap.scale.set(0.95, 0.65, 1.15);
+  humpCap.position.set(0, 2.34, -0.04);
+  g.add(humpCap);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 1.56, 0.68);
+  const neckCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, -0.1, 0.34),
+    new THREE.Vector3(0, 0.32, 0.56),
+    new THREE.Vector3(0, 0.72, 0.62),
+  ]);
+  const neck = new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 12, 0.16, 10, false), sand);
+  neck.castShadow = true;
+  headGroup.add(neck);
+
+  const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.32, 8, 12), sand);
+  head.rotation.x = Math.PI / 2.05;
+  head.position.set(0, 0.78, 0.8);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), sand);
+    ear.position.set(s * 0.13, 0.9, 0.66);
+    headGroup.add(ear);
+  }
+  addEyes(headGroup, 0.13, 0.84, 0.79, 0.028);
+  g.add(headGroup);
+
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.042, 0.58, 7), dark);
+  tail.position.set(0, 1.24, -0.78);
+  tail.rotation.x = -0.15;
+  g.add(tail);
+
+  const legs = [];
+  for (const [lx, lz] of [[-0.24, 0.44], [0.24, 0.44], [-0.24, -0.44], [0.24, -0.44]]) {
+    const leg = makeLegPivot(lx, 1.28, lz, 0.072, 0.056, sand, padMat);
+    g.add(leg);
+    legs.push(leg);
+  }
+  return { group: g, headGroup, legs, centerOffset: 1.55 };
+}
+
+function buildSeaTurtle() {
+  const g = new THREE.Group();
+  const shellMat = mat(0x3f5e43, 0.58);
+  const rimMat = mat(0x6c7c56, 0.72);
+  const skinMat = mat(0x7c8f68, 0.72);
+
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), shellMat);
+  shell.scale.set(1.0, 0.58, 1.28);
+  shell.position.y = 0.08;
+  shell.castShadow = true;
+  g.add(shell);
+
+  const plastron = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.36, 0.06, 14), rimMat);
+  plastron.scale.set(1.0, 1.0, 1.25);
+  plastron.position.y = 0.06;
+  g.add(plastron);
+
+  for (const s of [-1, 1]) {
+    const front = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), skinMat);
+    front.scale.set(1.45, 0.16, 0.48);
+    front.position.set(s * 0.46, 0.06, 0.22);
+    front.rotation.y = -s * 0.48;
+    g.add(front);
+
+    const rear = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), skinMat);
+    rear.scale.set(1.0, 0.15, 0.65);
+    rear.position.set(s * 0.28, 0.05, -0.44);
+    rear.rotation.y = s * 0.45;
+    g.add(rear);
+  }
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.12, 0.52);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), skinMat);
+  head.scale.set(0.88, 0.78, 1.24);
+  headGroup.add(head);
+  addEyes(headGroup, 0.075, 0.03, 0.09, 0.02);
+  g.add(headGroup);
+
+  return { group: g, headGroup, centerOffset: 0.22 };
 }
 
 function buildFox(furHex = 0xd15d24, earScale = 1.0) {
@@ -1419,6 +1666,10 @@ export function createWildlife(scene, world) {
     let built;
     if (speciesId === 'fox') built = buildFox();
     else if (speciesId === 'arabianfox') built = buildFox(0xd9a15f, 1.3);
+    else if (speciesId === 'leopard') built = buildArabianLeopard();
+    else if (speciesId === 'ibex') built = buildNubianIbex();
+    else if (speciesId === 'camel') built = buildCamel();
+    else if (speciesId === 'seaturtle') built = buildSeaTurtle();
     else if (speciesId === 'deer') built = buildDeer();
     else if (speciesId === 'moose') built = buildMoose();
     else if (speciesId === 'bear') built = buildBear();
@@ -1702,6 +1953,32 @@ export function createWildlife(scene, world) {
       spookRadius: 9,
       defaultBehavior: 'Pecking River Pebbles',
     });
+
+    spawnAnimal('leopard', -28, -22, {
+      speed: 2.25,
+      spookRadius: 18,
+      defaultBehavior: 'Stalking Limestone Cliffs',
+    });
+    spawnAnimal('ibex', 28, -26, {
+      speed: 1.5,
+      spookRadius: 15,
+      defaultBehavior: 'Climbing Gorge Ridges',
+    });
+    spawnAnimal('ibex', -34, -10, {
+      speed: 1.45,
+      spookRadius: 15,
+      defaultBehavior: 'Grazing Hilltop Scrub',
+    });
+    spawnAnimal('camel', 26, 20, {
+      speed: 1.15,
+      spookRadius: 11,
+      defaultBehavior: 'Wandering Khareef Valley',
+    });
+    spawnAnimal('camel', -26, 28, {
+      speed: 1.1,
+      spookRadius: 11,
+      defaultBehavior: 'Grazing Valley Grass',
+    });
   } else if (isDahariz) {
     // ==========================================================
     // KHOR AL DAHARIZ (SALALAH, OMAN) — REALISTIC SPACED WILDLIFE
@@ -1882,6 +2159,24 @@ export function createWildlife(scene, world) {
     // 9. Two Arabian Red Foxes roaming the palm groves & northern dunes
     spawnAnimal('arabianfox', -42, -28, { speed: 2.45, spookRadius: 10.5, defaultBehavior: 'Prowling Coastal Palms' });
     spawnAnimal('arabianfox', 40, 18, { speed: 2.45, spookRadius: 10.5, defaultBehavior: 'Trotting Along Dunes' });
+
+    spawnAnimal('camel', 36, 22, {
+      speed: 1.05,
+      spookRadius: 12,
+      defaultBehavior: 'Resting Near Amazing Beach',
+    });
+    spawnAnimal('seaturtle', 10, 38, {
+      stationary: true,
+      fixedPos: new THREE.Vector3(10, 0.56, 38),
+      spookRadius: 8,
+      defaultBehavior: 'Basking on Sandbar',
+    });
+    spawnAnimal('seaturtle', -18, 40, {
+      stationary: true,
+      fixedPos: new THREE.Vector3(-18, 0.56, 40),
+      spookRadius: 8,
+      defaultBehavior: 'Heading to Arabian Sea',
+    });
 
     // 10. Time-of-Day Dynamic Wildlife (Dawn/Golden Flocks + Dusk Nocturnal Hunters)
     const morningFlam = pickSpacedWader(-30, 10, 10);
@@ -2953,5 +3248,24 @@ export function createWildlife(scene, world) {
     });
   }
 
-  return { animals, update, dispose };
+  function attractNearby(pos, radius = 28) {
+    let lured = 0;
+    for (const a of animals) {
+      if (!a.group.visible || a.soaring || a.stationary) continue;
+      if (a.state === 'flee' || a.state === 'fly_away') continue;
+      const d = a.group.position.distanceTo(pos);
+      if (d > radius || d < 4) continue;
+      const dir = new THREE.Vector3().subVectors(pos, a.group.position).setY(0).normalize();
+      const target = a.group.position.clone().addScaledVector(dir, Math.min(8, d - 3.5));
+      if (!a.aquatic && isDeepWater(target.x, target.z)) continue;
+      a.targetPos.set(target.x, a.aquatic ? WATER_LEVEL - 0.04 : getTerrainHeight(target.x, target.z), target.z);
+      a.state = a.wader ? 'wade_step' : 'move';
+      a.timer = 4.5;
+      a.wanderHeading = Math.atan2(dir.x, dir.z);
+      lured += 1;
+    }
+    return lured;
+  }
+
+  return { animals, attractNearby, update, dispose };
 }
