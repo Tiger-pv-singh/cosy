@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const WORLD_RADIUS = 142;
+export const WORLD_RADIUS = 195;
 export const POND_CENTER = new THREE.Vector2(38, -24);
 export const POND_RADIUS = 16.0;
 export const WATER_LEVEL = -0.45;
@@ -442,28 +442,42 @@ function createSkyDome() {
   const skyUniforms = {
     topColor: { value: new THREE.Color(0x3b86c9) },
     bottomColor: { value: new THREE.Color(0xb7dff0) },
+    sunDir: { value: new THREE.Vector3(0.4, 0.5, 0.4).normalize() },
+    sunColor: { value: new THREE.Color(0xfff0c8) },
+    warmAmt: { value: 0.35 },
   };
-  const skyGeo = new THREE.SphereGeometry(250, 32, 20);
+  const skyGeo = new THREE.SphereGeometry(680, 32, 20);
   const skyMat = new THREE.ShaderMaterial({
     uniforms: skyUniforms,
     side: THREE.BackSide,
     depthWrite: false,
+    fog: false,
     vertexShader: `
-      varying vec3 vWorldPos;
+      varying vec3 vLocalDir;
       void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
+        vLocalDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: `
       uniform vec3 topColor;
       uniform vec3 bottomColor;
-      varying vec3 vWorldPos;
+      uniform vec3 sunDir;
+      uniform vec3 sunColor;
+      uniform float warmAmt;
+      varying vec3 vLocalDir;
       void main() {
-        float h = normalize(vWorldPos).y;
-        float t = pow(max(h, 0.0), 0.55);
-        gl_FragColor = vec4(mix(bottomColor, topColor, t), 1.0);
+        vec3 d = normalize(vLocalDir);
+        float h = max(d.y, 0.0);
+        float t = pow(h, 0.52);
+        vec3 col = mix(bottomColor, topColor, t);
+        // Subtle atmospheric horizon haze band
+        float horBand = pow(1.0 - h, 5.5);
+        col = mix(col, mix(bottomColor, sunColor, warmAmt * 0.45), horBand * 0.65);
+        // Painterly Mie-style solar glow around the sun
+        float sunAmt = max(dot(d, normalize(sunDir)), 0.0);
+        col += sunColor * (pow(sunAmt, 14.0) * (0.28 + warmAmt * 0.25) + pow(sunAmt, 96.0) * 0.45);
+        gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
@@ -472,21 +486,33 @@ function createSkyDome() {
 
 function makeGroundDetailTexture() {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = 512;
+  c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#e8e8e8';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 4500; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
-    const v = 205 + Math.floor(Math.random() * 50);
+  ctx.fillStyle = '#ecebe6';
+  ctx.fillRect(0, 0, 512, 512);
+  // Broad soft organic mottling
+  for (let i = 0; i < 420; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const r = 10 + Math.random() * 26;
+    const v = 228 + Math.floor(Math.random() * 26);
+    ctx.fillStyle = `rgba(${v},${v + 2},${v - 4},0.16)`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Fine micro-grain for grounded crispness up close
+  for (let i = 0; i < 9000; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const v = 200 + Math.floor(Math.random() * 54);
     ctx.fillStyle = `rgb(${v},${v + 3},${v - 4})`;
     ctx.fillRect(x, y, 2, 3);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(36, 36);
+  tex.repeat.set(44, 44);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -532,10 +558,60 @@ export function createWorld(scene, biomeId = 'valley') {
   worldRoot.add(sky.mesh);
 
   const sunDisc = new THREE.Mesh(
-    new THREE.SphereGeometry(7.5, 24, 16),
+    new THREE.SphereGeometry(14, 24, 16),
     new THREE.MeshBasicMaterial({ color: 0xfff5d6, fog: false })
   );
   worldRoot.add(sunDisc);
+
+  // Soft additive solar halo sprite (painterly glow around the sun)
+  const haloCanvas = document.createElement('canvas');
+  haloCanvas.width = 128;
+  haloCanvas.height = 128;
+  const hctx = haloCanvas.getContext('2d');
+  const hg = hctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  hg.addColorStop(0, 'rgba(255, 244, 200, 0.9)');
+  hg.addColorStop(0.35, 'rgba(255, 214, 140, 0.35)');
+  hg.addColorStop(1, 'rgba(255, 200, 120, 0)');
+  hctx.fillStyle = hg;
+  hctx.fillRect(0, 0, 128, 128);
+  const sunHalo = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(haloCanvas),
+      color: 0xffe8b0,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    })
+  );
+  sunHalo.scale.set(140, 140, 1);
+  worldRoot.add(sunHalo);
+
+  // Night Starfield (fades in gracefully at Firefly Dusk)
+  const starCount = 520;
+  const starPos = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    const theta = rand() * Math.PI * 2;
+    const phi = Math.acos(0.08 + rand() * 0.92);
+    const sr = 580;
+    starPos[i * 3] = sr * Math.sin(phi) * Math.cos(theta);
+    starPos[i * 3 + 1] = sr * Math.cos(phi);
+    starPos[i * 3 + 2] = sr * Math.sin(phi) * Math.sin(theta);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  const starMat = new THREE.PointsMaterial({
+    color: 0xf4f6ff,
+    size: 2.2,
+    sizeAttenuation: false,
+    transparent: true,
+    opacity: 0,
+    fog: false,
+    depthWrite: false,
+  });
+  const stars = new THREE.Points(starGeo, starMat);
+  worldRoot.add(stars);
 
   // Soft Drifting Clouds
   const cloudMat = new THREE.MeshStandardMaterial({
@@ -566,10 +642,10 @@ export function createWorld(scene, biomeId = 'valley') {
   const sunLight = new THREE.DirectionalLight(0xfff7e4, 1.9);
   sunLight.position.set(52, 82, 42);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(1024, 1024);
+  sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 5;
-  sunLight.shadow.camera.far = 210;
-  const d = 56;
+  sunLight.shadow.camera.far = 260;
+  const d = 76;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
@@ -578,9 +654,9 @@ export function createWorld(scene, biomeId = 'valley') {
   worldRoot.add(sunLight);
   worldRoot.add(sunLight.target);
 
-  // Terrain Mesh
-  const segs = 144;
-  const size = WORLD_RADIUS * 2.25;
+  // Wider, smoother terrain mesh (WORLD_RADIUS=195 -> ~89% more area!)
+  const segs = 180;
+  const size = WORLD_RADIUS * 2.5;
   const terrainGeo = new THREE.PlaneGeometry(size, size, segs, segs);
   terrainGeo.rotateX(-Math.PI / 2);
 
@@ -1955,13 +2031,23 @@ export function createWorld(scene, biomeId = 'valley') {
   function applyTimePreset(preset) {
     sky.uniforms.topColor.value.setHex(preset.skyTop);
     sky.uniforms.bottomColor.value.setHex(preset.skyHorizon);
-    scene.fog = new THREE.FogExp2(preset.fog, preset.fogDensity);
+    sky.uniforms.sunDir.value.copy(preset.sunPos).normalize();
+    sky.uniforms.sunColor.value.setHex(preset.sunColor);
+    sky.uniforms.warmAmt.value = preset.id === 'golden' ? 0.95 : preset.id === 'dusk' ? 0.55 : preset.id === 'morning' ? 0.6 : 0.25;
+    // Gentle aerial perspective linear fog (keeps distant mountains crisp & wide!)
+    const fogNear = preset.id === 'morning' ? 75 : preset.id === 'dusk' ? 85 : 115;
+    const fogFar = preset.id === 'morning' ? 360 : preset.id === 'dusk' ? 340 : 490;
+    scene.fog = new THREE.Fog(preset.fog, fogNear, fogFar);
     sunLight.color.setHex(preset.sunColor);
     sunLight.intensity = preset.sunIntensity;
     currentSunDir.copy(preset.sunPos);
     sunLight.position.copy(currentSunDir);
-    sunDisc.position.copy(preset.sunPos).normalize().multiplyScalar(220);
+    sunDisc.position.copy(preset.sunPos).normalize().multiplyScalar(540);
     sunDisc.material.color.setHex(preset.sunColor);
+    sunHalo.position.copy(sunDisc.position);
+    sunHalo.material.color.setHex(preset.sunColor);
+    sunHalo.material.opacity = preset.id === 'golden' ? 0.85 : preset.id === 'dusk' ? 0.45 : 0.55;
+    starMat.opacity = preset.id === 'dusk' ? 0.85 : preset.id === 'golden' ? 0.22 : 0.0;
     hemiLight.color.setHex(preset.hemiSky);
     hemiLight.groundColor.setHex(preset.hemiGround);
     hemiLight.intensity = preset.hemiIntensity;
@@ -2004,7 +2090,9 @@ export function createWorld(scene, biomeId = 'valley') {
 
     if (focusPos) {
       sky.mesh.position.set(focusPos.x, 0, focusPos.z);
-      sunDisc.position.copy(currentSunDir).normalize().multiplyScalar(220).add(sky.mesh.position);
+      stars.position.set(focusPos.x, 0, focusPos.z);
+      sunDisc.position.copy(currentSunDir).normalize().multiplyScalar(540).add(sky.mesh.position);
+      sunHalo.position.copy(sunDisc.position);
       sunLight.target.position.set(focusPos.x, 0, focusPos.z);
       sunLight.position.set(
         focusPos.x + currentSunDir.x,

@@ -155,7 +155,7 @@ thumbCanvas.height = 270;
 const thumbCtx = thumbCanvas.getContext('2d');
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 650);
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 950);
 
 function createEnvMap() {
   const c = document.createElement('canvas');
