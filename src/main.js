@@ -15,6 +15,7 @@ import { createTrailCameras, MAX_TRAIL_CAMS } from './trailcam.js';
 import { createCamoHide } from './hide.js';
 import { evaluateMissions } from './missions.js';
 import { buildSpeciesCard, computeGearStats, renderLaptopContent } from './laptop.js';
+import { APPEARANCE_OPTIONS, createAvatar, DEFAULT_APPEARANCE } from './avatar.js';
 
 const STORAGE_KEY = 'meadowsnap_save_v3';
 
@@ -132,6 +133,10 @@ const laptopDiscovered = document.getElementById('laptop-discovered');
 
 const restModal = document.getElementById('rest-modal');
 const btnCancelRest = document.getElementById('btn-cancel-rest');
+const mirrorModal = document.getElementById('mirror-modal');
+const mirrorPreviewCanvas = document.getElementById('mirror-preview');
+const btnCloseMirror = document.getElementById('btn-close-mirror');
+const mirGlassesBtn = document.getElementById('mir-glasses-btn');
 
 const photoToast = document.getElementById('photo-toast');
 const toastImg = document.getElementById('toast-img');
@@ -443,6 +448,7 @@ function loadSave() {
         xp: Math.max(0, Math.round(Number(parsed.xp) || 0)),
         completedMissions: Array.isArray(parsed.completedMissions) ? parsed.completedMissions : [],
         trailCamLog: Array.isArray(parsed.trailCamLog) ? parsed.trailCamLog.slice(0, 30) : [],
+        appearance: parsed.appearance && typeof parsed.appearance === 'object' ? { ...DEFAULT_APPEARANCE, ...parsed.appearance } : { ...DEFAULT_APPEARANCE },
         album: sanitizeAlbum(parsed.album),
       };
     }
@@ -467,8 +473,109 @@ function loadSave() {
 }
 
 let saveState = loadSave();
+if (!saveState.appearance || typeof saveState.appearance !== 'object') {
+  saveState.appearance = { ...DEFAULT_APPEARANCE };
+} else {
+  saveState.appearance = { ...DEFAULT_APPEARANCE, ...saveState.appearance };
+}
 let cachedGear = computeGearStats(saveState);
 car.setVehicle(saveState.equippedVehicle || 'ranger');
+
+// 3D Player Avatar (visible in Third-Person, Wide Orbit, and seated inside vehicles!)
+const playerAvatar = createAvatar(saveState.appearance);
+scene.add(playerAvatar.group);
+playerAvatar.group.visible = false;
+
+// Lazy-initialized Live 3D Mirror Preview Renderer
+let mirrorRenderer = null;
+let mirrorScene = null;
+let mirrorCamera = null;
+let mirrorAvatar = null;
+let mirrorRotY = 0;
+let mirrorDragX = null;
+
+function ensureMirrorPreview() {
+  if (mirrorRenderer || !mirrorPreviewCanvas) return;
+  mirrorRenderer = new THREE.WebGLRenderer({ canvas: mirrorPreviewCanvas, antialias: true, alpha: true });
+  mirrorRenderer.setSize(380, 460, false);
+  mirrorScene = new THREE.Scene();
+  mirrorCamera = new THREE.PerspectiveCamera(36, 380 / 460, 0.1, 20);
+  mirrorCamera.position.set(0, 1.18, 3.65);
+  mirrorCamera.lookAt(0, 1.0, 0);
+  mirrorScene.add(new THREE.HemisphereLight(0xfff8eb, 0x3b4d3f, 1.15));
+  const keyL = new THREE.DirectionalLight(0xfff1d6, 1.5);
+  keyL.position.set(2.5, 4, 3);
+  mirrorScene.add(keyL);
+  mirrorAvatar = createAvatar(saveState.appearance);
+  mirrorScene.add(mirrorAvatar.group);
+
+  mirrorPreviewCanvas.addEventListener('pointerdown', (e) => { mirrorDragX = e.clientX; });
+  window.addEventListener('pointermove', (e) => {
+    if (mirrorDragX === null || activeModal !== 'mirror') return;
+    mirrorRotY += (e.clientX - mirrorDragX) * 0.012;
+    mirrorDragX = e.clientX;
+  });
+  window.addEventListener('pointerup', () => { mirrorDragX = null; });
+}
+
+function applyLookEverywhere() {
+  playerAvatar.applyAppearance(saveState.appearance);
+  mirrorAvatar?.applyAppearance(saveState.appearance);
+  persistSave();
+}
+
+function buildMirrorUI() {
+  const renderSwatches = (id, colors, key) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = '';
+    for (const hex of colors) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `mir-swatch ${saveState.appearance[key] === hex ? 'active' : ''}`;
+      b.style.background = hex;
+      b.addEventListener('click', () => {
+        saveState.appearance[key] = hex;
+        applyLookEverywhere();
+        buildMirrorUI();
+      });
+      el.appendChild(b);
+    }
+  };
+  const renderPills = (id, items, key) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = '';
+    for (const item of items) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `mir-pill ${saveState.appearance[key] === item.id ? 'active' : ''}`;
+      b.textContent = item.label;
+      b.addEventListener('click', () => {
+        saveState.appearance[key] = item.id;
+        applyLookEverywhere();
+        buildMirrorUI();
+      });
+      el.appendChild(b);
+    }
+  };
+  renderSwatches('mir-skin', APPEARANCE_OPTIONS.skinTones, 'skin');
+  renderPills('mir-hair-style', APPEARANCE_OPTIONS.hairStyles, 'hairStyle');
+  renderSwatches('mir-hair-color', APPEARANCE_OPTIONS.hairColors, 'hairColor');
+  renderPills('mir-hat', APPEARANCE_OPTIONS.hatStyles, 'hatStyle');
+  renderSwatches('mir-jacket', APPEARANCE_OPTIONS.jacketColors, 'jacket');
+  renderSwatches('mir-pants', APPEARANCE_OPTIONS.pantsColors, 'pants');
+  if (mirGlassesBtn) {
+    mirGlassesBtn.textContent = saveState.appearance.glasses ? 'On' : 'Off';
+    mirGlassesBtn.className = saveState.appearance.glasses ? 'btn-primary' : 'btn-secondary';
+  }
+}
+
+mirGlassesBtn?.addEventListener('click', () => {
+  saveState.appearance.glasses = !saveState.appearance.glasses;
+  applyLookEverywhere();
+  buildMirrorUI();
+});
 
 function persistSave() {
   try {
@@ -558,6 +665,7 @@ function openModal(name) {
   pauseOverlay.classList.add('hidden');
   laptopModal.classList.add('hidden');
   restModal.classList.add('hidden');
+  mirrorModal?.classList.add('hidden');
   pocketGuide.classList.add('hidden');
 
   if (name === 'laptop') {
@@ -565,6 +673,10 @@ function openModal(name) {
     laptopModal.classList.remove('hidden');
   } else if (name === 'rest') {
     restModal.classList.remove('hidden');
+  } else if (name === 'mirror') {
+    ensureMirrorPreview();
+    buildMirrorUI();
+    mirrorModal?.classList.remove('hidden');
   } else if (name === 'pocket') {
     renderPocketGuide();
     pocketGuide.classList.remove('hidden');
@@ -588,6 +700,7 @@ function closeModalsAndResume() {
   }
   activeModal = null;
   restModal.classList.add('hidden');
+  mirrorModal?.classList.add('hidden');
   pocketGuide.classList.add('hidden');
   pauseOverlay.classList.add('hidden');
   lockCursor();
@@ -921,6 +1034,8 @@ function handleInteract() {
     });
   } else if (currentNearby.id === 'bed') {
     openModal('rest');
+  } else if (currentNearby.id === 'mirror') {
+    openModal('mirror');
   } else if (currentNearby.id === 'enter_car') {
     if (isAiming) toggleAim(false);
     player.setDriving(true);
@@ -1055,6 +1170,7 @@ btnClosePocket.addEventListener('click', closeModalsAndResume);
 btnCloseLaptop.addEventListener('click', closeModalsAndResume);
 btnStandupTb.addEventListener('click', closeModalsAndResume);
 btnCancelRest.addEventListener('click', closeModalsAndResume);
+btnCloseMirror?.addEventListener('click', closeModalsAndResume);
 
 // Windows Desktop Events
 document.querySelectorAll('.win-icon-btn, .start-app, .tb-btn.app-pin').forEach((el) => {
@@ -1237,8 +1353,14 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyL' && player.isDriving && !drone.piloting) {
     car.setHeadlights(!car.headlightsOn);
     lightsStateEl.textContent = car.headlightsOn ? 'ON' : 'OFF';
-  } else if (e.code === 'KeyV' && player.isDriving && !drone.piloting) {
-    player.toggleCarCam();
+  } else if (e.code === 'KeyV' && !drone.piloting) {
+    if (player.isDriving) {
+      player.toggleCarCam();
+    } else {
+      const m = player.cycleViewMode();
+      const label = m === 'third' ? 'Third-Person View' : m === 'wide' ? 'Wide Orbit View' : 'First-Person View';
+      showTrailCamToast(`👁 ${label}`);
+    }
   } else if ((e.code === 'Equal' || e.code === 'NumpadAdd') && isAiming) {
     player.adjustZoom(1, cachedGear);
   } else if ((e.code === 'Minus' || e.code === 'NumpadSubtract') && isAiming) {
@@ -1542,6 +1664,15 @@ function animate() {
   const isPaused = !hasStarted || !pauseOverlay.classList.contains('hidden');
   const isModalBlocking = activeModal === 'laptop' || activeModal === 'rest' || activeModal === 'pocket';
 
+  // Keep live 3D mirror preview animating smoothly while mirror modal is open
+  if (activeModal === 'mirror' && mirrorRenderer && mirrorScene && mirrorCamera && mirrorAvatar) {
+    if (mirrorDragX === null) mirrorRotY += dt * 0.45;
+    mirrorAvatar.group.rotation.y = mirrorRotY;
+    mirrorAvatar.animate(dt, elapsed, { moving: false });
+    mirrorRenderer.render(mirrorScene, mirrorCamera);
+    return;
+  }
+
   // Skip heavy world/wildlife/GPU render behind static full-screen modals after initial frame
   if ((isPaused || isModalBlocking) && renderedOnce) {
     return;
@@ -1743,6 +1874,33 @@ function animate() {
     touchDroneRow?.classList.toggle('hidden', !drone.piloting);
     tbtnDrone?.classList.toggle('active', drone.piloting);
     tbtnCam?.classList.toggle('active', isAiming);
+  }
+
+  // Keep player 3D avatar synced & visible in Third-Person, Wide Orbit, and inside vehicles!
+  if (pState.isDriving) {
+    if (playerAvatar.group.parent !== car.carGroup) car.carGroup.add(playerAvatar.group);
+    const vId = saveState.equippedVehicle || 'ranger';
+    const seatZ = vId === 'van' ? 1.4 : vId === 'buggy' ? -0.18 : 0.12;
+    const seatY = vId === 'buggy' ? 0.25 : 0.42;
+    const seatX = vId === 'buggy' ? -0.38 : -0.44;
+    playerAvatar.group.position.set(seatX, seatY, seatZ);
+    playerAvatar.group.rotation.set(0, 0, 0);
+    playerAvatar.group.visible = !pState.isAiming;
+    playerAvatar.animate(dt, elapsed, { seated: true });
+  } else {
+    if (playerAvatar.group.parent !== scene) scene.add(playerAvatar.group);
+    const showBody = !isAiming && !drone.piloting && !pState.isSittingAnim && (player.viewMode === 'third' || player.viewMode === 'wide');
+    playerAvatar.group.visible = showBody;
+    if (showBody) {
+      playerAvatar.group.position.set(player.playerPos.x, player.playerPos.y - 1.7, player.playerPos.z);
+      playerAvatar.group.rotation.set(0, player.getYaw() + Math.PI, 0);
+      playerAvatar.animate(dt, elapsed, {
+        moving: pState.isMovingOnFoot,
+        sprinting: pState.isSprinting,
+        sneaking: pState.isSneaking,
+        seated: false,
+      });
+    }
   }
 
   drawMinimap();

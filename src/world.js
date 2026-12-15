@@ -2066,6 +2066,30 @@ export function createWorld(scene, biomeId = 'valley') {
       lp.position.set(lx, ly, lz);
       worldRoot.add(lp);
     }
+
+    // Cabin Standing Wall Mirror (Interact with E to customize your character live!)
+    const mirrorGroup = new THREE.Group();
+    const mirrorFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(1.12, 1.95, 0.09),
+      new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.65 })
+    );
+    mirrorFrame.position.y = 0.98;
+    mirrorGroup.add(mirrorFrame);
+    const mirrorGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.92, 1.72),
+      new THREE.MeshStandardMaterial({ color: 0xbed8e8, roughness: 0.04, metalness: 0.92 })
+    );
+    mirrorGlass.position.set(0, 0.98, 0.052);
+    mirrorGroup.add(mirrorGlass);
+    mirrorGroup.position.set(-46.2, CABIN_FLOOR_Y, 42.32);
+    worldRoot.add(mirrorGroup);
+
+    interactables.push({
+      id: 'mirror',
+      label: 'Customize Look (Mirror)',
+      pos: new THREE.Vector3(-46.2, CABIN_FLOOR_Y + 1.25, 42.9),
+      radius: 3.0,
+    });
   }
 
   // Ambient Butterflies (both biomes)

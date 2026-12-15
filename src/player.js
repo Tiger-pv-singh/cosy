@@ -23,6 +23,7 @@ export function createPlayer(camera, world, wildlife, car) {
   let isAiming = false;
   let isDriving = false;
   let carFirstPerson = false;
+  let viewMode = 'first'; // 'first' | 'third' | 'wide'
   let zoomLevel = 1;
   const baseFov = 68;
 
@@ -432,9 +433,22 @@ export function createPlayer(camera, world, wildlife, car) {
     const swayYaw = Math.sin(elapsed * 1.9) * swayAmt;
     const swayPitch = Math.cos(elapsed * 1.4) * swayAmt;
 
-    camera.position.set(playerPos.x, playerPos.y + bobOffset, playerPos.z);
-    camera.rotation.order = 'YXZ';
-    camera.rotation.set(pitch + swayPitch, yaw + swayYaw, 0);
+    if (!isAiming && (viewMode === 'third' || viewMode === 'wide')) {
+      const distBack = viewMode === 'wide' ? 6.4 : 3.6;
+      const heightUp = viewMode === 'wide' ? 2.4 : 1.05;
+      const fx = -Math.sin(yaw);
+      const fz = -Math.cos(yaw);
+      const camX = playerPos.x - fx * distBack;
+      const camZ = playerPos.z - fz * distBack;
+      const minY = getWalkableHeight(camX, camZ) + 0.55;
+      const camY = Math.max(minY, playerPos.y + heightUp - Math.sin(pitch) * 1.6);
+      camera.position.set(camX, camY, camZ);
+      camera.lookAt(playerPos.x + fx * 1.2, playerPos.y - 0.15, playerPos.z + fz * 1.2);
+    } else {
+      camera.position.set(playerPos.x, playerPos.y + bobOffset, playerPos.z);
+      camera.rotation.order = 'YXZ';
+      camera.rotation.set(pitch + swayPitch, yaw + swayYaw, 0);
+    }
 
     const targetFov = isAiming ? getAimFov(fMm) : isSprinting && isMoving ? 74 : baseFov;
     setFovSmooth(targetFov, dt, 10);
@@ -572,11 +586,21 @@ export function createPlayer(camera, world, wildlife, car) {
     camera.rotation.set(pitch, yaw, 0);
   }
 
+  function cycleViewMode() {
+    if (viewMode === 'first') viewMode = 'third';
+    else if (viewMode === 'third') viewMode = 'wide';
+    else viewMode = 'first';
+    return viewMode;
+  }
+
   return {
     playerPos,
     keys,
     get isDriving() {
       return isDriving;
+    },
+    get viewMode() {
+      return viewMode;
     },
     getYaw: () => yaw,
     setWorldRefs,
@@ -584,6 +608,7 @@ export function createPlayer(camera, world, wildlife, car) {
     setAiming,
     setDriving,
     toggleCarCam,
+    cycleViewMode,
     adjustZoom,
     onMouseMove,
     restoreStamina,

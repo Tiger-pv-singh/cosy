@@ -1163,6 +1163,114 @@ html, body {
   pointer-events: none;
 }
 
+/* Cabin Mirror — Live 3D Character Customizer */
+.mirror-card {
+  width: min(860px, 96vw);
+  max-height: 92vh;
+  background: var(--cream);
+  border-radius: 22px;
+  padding: 20px;
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 22px;
+  box-shadow: 0 28px 70px rgba(10, 12, 10, 0.58);
+  border: 2px solid rgba(110, 95, 79, 0.22);
+  overflow-y: auto;
+}
+.mirror-preview-wrap {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #5b7c68 0%, #2b3f32 68%, #1d2a22 100%);
+  border: 4px solid #3f2818;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#mirror-preview {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.mirror-preview-hint {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(16, 22, 16, 0.72);
+  color: #fbf6ec;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.mirror-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.mirror-controls h2 {
+  font-family: 'Fraunces', serif;
+  font-size: 28px;
+}
+.mirror-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mirror-row-inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.mirror-label {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.swatch-row, .pill-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mir-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(44, 36, 27, 0.25);
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+.mir-swatch.active {
+  border-color: var(--moss-dark);
+  box-shadow: 0 0 0 2px #72f0b2;
+  transform: scale(1.12);
+}
+.mir-pill {
+  border: 1.5px solid rgba(110, 95, 79, 0.25);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mir-pill.active {
+  background: var(--moss);
+  color: #fff;
+  border-color: var(--moss-dark);
+}
+body.is-mobile .mirror-card {
+  grid-template-columns: 1fr;
+  padding: 14px;
+}
+
 /* Soft Out-of-Bounds Return Warning */
 #oob-warning {
   position: fixed;

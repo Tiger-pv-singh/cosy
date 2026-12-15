@@ -2658,8 +2658,45 @@ export function createWildlife(scene, world) {
   }
 
   function update(dt, elapsed, playerPos, isSneaking, stealthMult, carPos, carSpeed, timeId = 'sunny') {
-    const isPredator = (id) => id === 'fox' || id === 'arabianfox' || id === 'wolf';
+    const isPredator = (id) => id === 'fox' || id === 'arabianfox' || id === 'wolf' || id === 'leopard';
     const isPrey = (id) => id === 'rabbit' || id === 'plover' || id === 'raccoon';
+    const colliders = world.colliders || [];
+
+    const resolveAnimalColliders = (a, radius = 0.65) => {
+      if (a.soaring || a.aquatic || a.stationary) return;
+      const px = a.group.position.x;
+      const pz = a.group.position.z;
+      // Keep non-cabin wildlife out of Pinewood cabin walls
+      if (!isOman && px > -48.8 && px < -36.2 && pz > 41.4 && pz < 50.6) {
+        const dxMin = Math.abs(px - -48.8);
+        const dxMax = Math.abs(px - -36.2);
+        const dzMin = Math.abs(pz - 41.4);
+        const dzMax = Math.abs(pz - 50.6);
+        const m = Math.min(dxMin, dxMax, dzMin, dzMax);
+        if (m === dxMin) a.group.position.x = -48.95;
+        else if (m === dxMax) a.group.position.x = -36.05;
+        else if (m === dzMin) a.group.position.z = 41.25;
+        else a.group.position.z = 50.75;
+        if (typeof a.wanderHeading === 'number') a.wanderHeading += Math.PI * 0.6;
+      }
+      for (let i = 0; i < colliders.length; i++) {
+        const c = colliders[i];
+        const minDist = (c.r || 0.5) + radius;
+        const dx = a.group.position.x - c.x;
+        const dz = a.group.position.z - c.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < minDist * minDist) {
+          const d = Math.sqrt(dSq) || 0.001;
+          const nx = dx / d;
+          const nz = dz / d;
+          a.group.position.x = c.x + nx * (minDist + 0.04);
+          a.group.position.z = c.z + nz * (minDist + 0.04);
+          if (typeof a.wanderHeading === 'number') {
+            a.wanderHeading = Math.atan2(nx, nz);
+          }
+        }
+      }
+    };
     const isSocialSpecies = (id) =>
       id === 'deer' ||
       id === 'flamingo' ||
@@ -3106,7 +3143,8 @@ export function createWildlife(scene, world) {
         if (!isDeepWater(nx, nz)) {
           a.group.position.x = nx;
           a.group.position.z = nz;
-          a.group.position.y = getTerrainHeight(nx, nz);
+          resolveAnimalColliders(a, 0.65);
+          a.group.position.y = getTerrainHeight(a.group.position.x, a.group.position.z);
         }
         const targetYaw = Math.atan2(tmpVec.x, tmpVec.z);
         const diff = (((targetYaw - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
@@ -3171,6 +3209,7 @@ export function createWildlife(scene, world) {
           }
           a.group.position.x = nx;
           a.group.position.z = nz;
+          resolveAnimalColliders(a, a.speciesId === 'moose' || a.speciesId === 'camel' || a.speciesId === 'bear' ? 1.05 : 0.65);
 
           const diff =
             (((a.wanderHeading - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;

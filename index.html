@@ -118,6 +118,7 @@
       <span><b>H</b> Hide</span>
       <span><b>G</b> Drone</span>
       <span><b>T</b> Trail Cam (<b id="trailcam-count">0/3</b>)</span>
+      <span><b>V</b> View</span>
       <span><b>P</b> Tripod</span>
       <span><b>K</b> Whistle</span>
       <span><b>M</b> Radar</span>
@@ -306,6 +307,49 @@
             <button class="btn-standup" id="btn-standup-tb">Stand Up</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cabin Mirror — Live 3D Character Customizer -->
+  <div id="mirror-modal" class="modal hidden">
+    <div class="mirror-card">
+      <div class="mirror-preview-wrap">
+        <canvas id="mirror-preview" width="380" height="460" aria-label="Live character preview"></canvas>
+        <div class="mirror-preview-hint">Drag or watch your live look</div>
+      </div>
+      <div class="mirror-controls">
+        <h2>Cabin Mirror</h2>
+        <p class="guide-sub">Customize your wildlife photographer — visible in Third-Person &amp; inside vehicles!</p>
+        <div class="mirror-group">
+          <div class="mirror-label">Skin Tone</div>
+          <div class="swatch-row" id="mir-skin"></div>
+        </div>
+        <div class="mirror-group">
+          <div class="mirror-label">Hair Style</div>
+          <div class="pill-choice-row" id="mir-hair-style"></div>
+        </div>
+        <div class="mirror-group">
+          <div class="mirror-label">Hair Color</div>
+          <div class="swatch-row" id="mir-hair-color"></div>
+        </div>
+        <div class="mirror-group">
+          <div class="mirror-label">Hat</div>
+          <div class="pill-choice-row" id="mir-hat"></div>
+        </div>
+        <div class="mirror-group">
+          <div class="mirror-label">Jacket Color</div>
+          <div class="swatch-row" id="mir-jacket"></div>
+        </div>
+        <div class="mirror-group">
+          <div class="mirror-label">Pants Color</div>
+          <div class="swatch-row" id="mir-pants"></div>
+        </div>
+        <div class="mirror-group mirror-row-inline">
+          <span class="mirror-label">Glasses</span>
+          <button type="button" class="btn-secondary" id="mir-glasses-btn">Off</button>
+        </div>
+        <button type="button" class="btn-primary btn-large" id="btn-close-mirror">Save &amp; Step Back</button>
       </div>
     </div>
   </div>
