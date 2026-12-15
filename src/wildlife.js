@@ -356,42 +356,70 @@ function buildDeer() {
 
 function buildBear() {
   const g = new THREE.Group();
-  const black = mat(0x232020, 0.88);
-  const muzzleMat = mat(0x6e5540, 0.85);
+  const black = mat(0x211e1d, 0.88);
+  const muzzleMat = mat(0x765a42, 0.84);
+  const innerEarMat = mat(0x4b3a30, 0.88);
+  const noseMat = mat(0x0f0e0e, 0.25);
 
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.88, 10, 16), black);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.46, 0.9, 10, 16), black);
   body.rotation.x = Math.PI / 2;
   body.position.y = 0.78;
   body.castShadow = true;
   g.add(body);
 
+  // Prominent muscular bear shoulder hump & heavy haunches
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), black);
+  hump.scale.set(0.95, 0.82, 1.15);
+  hump.position.set(0, 1.02, 0.34);
+  hump.castShadow = true;
+  g.add(hump);
+
+  for (const s of [-1, 1]) {
+    const hip = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), black);
+    hip.scale.set(0.85, 1.0, 1.15);
+    hip.position.set(s * 0.2, 0.74, -0.34);
+    g.add(hip);
+  }
+
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.98, 0.68);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), black);
-  head.scale.set(1.05, 0.95, 1.05);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 14, 12), black);
+  head.scale.set(1.06, 0.94, 1.06);
   head.castShadow = true;
   headGroup.add(head);
 
-  const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.22, 12), muzzleMat);
+  const muzzle = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.14, 8, 12), muzzleMat);
   muzzle.rotation.x = Math.PI / 2;
-  muzzle.position.set(0, -0.05, 0.28);
+  muzzle.position.set(0, -0.05, 0.27);
   headGroup.add(muzzle);
 
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), noseMat);
+  nose.scale.set(1.2, 0.85, 0.9);
+  nose.position.set(0, -0.03, 0.39);
+  headGroup.add(nose);
+
   for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), black);
-    ear.position.set(s * 0.2, 0.24, -0.02);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), black);
+    ear.position.set(s * 0.21, 0.25, -0.02);
     headGroup.add(ear);
+    const inEar = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), innerEarMat);
+    inEar.position.set(s * 0.21, 0.25, 0.032);
+    headGroup.add(inEar);
   }
   addEyes(headGroup, 0.14, 0.06, 0.24, 0.032);
   g.add(headGroup);
 
+  const tail = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), black);
+  tail.position.set(0, 0.78, -0.68);
+  g.add(tail);
+
   const legs = [];
   for (const [lx, lz] of [[-0.26, 0.42], [0.26, 0.42], [-0.26, -0.42], [0.26, -0.42]]) {
-    const leg = makeLegPivot(lx, 0.54, lz, 0.11, 0.095, black);
+    const leg = makeLegPivot(lx, 0.54, lz, 0.115, 0.098, black);
     g.add(leg);
     legs.push(leg);
   }
-  return { group: g, headGroup, legs, centerOffset: 0.85 };
+  return { group: g, headGroup, legs, centerOffset: 0.88 };
 }
 
 function buildWolf() {
@@ -417,25 +445,43 @@ function buildWolf() {
   head.castShadow = true;
   headGroup.add(head);
 
-  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.26, 12), light);
+  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.29, 12), light);
   snout.rotation.x = Math.PI / 2;
-  snout.position.set(0, -0.04, 0.24);
+  snout.position.set(0, -0.04, 0.25);
   headGroup.add(snout);
 
+  const wolfNose = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 8), mat(0x141313, 0.22));
+  wolfNose.position.set(0, -0.04, 0.39);
+  headGroup.add(wolfNose);
+
   for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.17, 10), dark);
-    ear.position.set(s * 0.11, 0.19, -0.02);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.19, 10), dark);
+    ear.position.set(s * 0.115, 0.19, -0.02);
+    ear.rotation.z = -s * 0.14;
     headGroup.add(ear);
+    const inEar = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.12, 8), light);
+    inEar.position.set(s * 0.115, 0.18, 0.015);
+    inEar.rotation.z = -s * 0.14;
+    headGroup.add(inEar);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), light);
+    cheek.scale.set(0.9, 0.68, 0.85);
+    cheek.position.set(s * 0.12, -0.04, 0.06);
+    headGroup.add(cheek);
   }
   addEyes(headGroup, 0.1, 0.05, 0.16);
   g.add(headGroup);
 
   const tailGroup = new THREE.Group();
   tailGroup.position.set(0, 0.64, -0.44);
-  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.42, 8, 12), dark);
-  tail.rotation.x = -Math.PI * 0.35;
-  tail.position.set(0, -0.06, -0.2);
-  tailGroup.add(tail);
+  const wTailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, -0.08, -0.18),
+    new THREE.Vector3(0, -0.22, -0.34),
+    new THREE.Vector3(0, -0.30, -0.46),
+  ]);
+  const tailTube = new THREE.Mesh(new THREE.TubeGeometry(wTailCurve, 10, 0.068, 9, false), dark);
+  tailTube.castShadow = true;
+  tailGroup.add(tailTube);
   g.add(tailGroup);
 
   const legs = [];
@@ -915,42 +961,78 @@ function buildFrog() {
 
 function buildMoose() {
   const g = new THREE.Group();
-  const darkBrown = mat(0x422c1d, 0.85);
-  const antlerMat = mat(0xd9cab0, 0.8);
+  const darkBrown = mat(0x3f291b, 0.86);
+  const legTan = mat(0x6d5846, 0.86);
+  const antlerMat = mat(0xd9cab0, 0.78);
 
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.46, 1.05, 10, 14), darkBrown);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.46, 1.08, 10, 14), darkBrown);
   body.rotation.x = Math.PI / 2;
   body.position.y = 1.32;
   body.castShadow = true;
   g.add(body);
 
-  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), darkBrown);
-  hump.position.set(0, 1.52, 0.4);
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 12), darkBrown);
+  hump.scale.set(0.92, 0.96, 1.15);
+  hump.position.set(0, 1.56, 0.42);
+  hump.castShadow = true;
   g.add(hump);
 
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 1.56, 0.68);
-  const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.38, 8, 12), darkBrown);
-  head.rotation.x = Math.PI / 2.2;
-  head.position.set(0, 0.1, 0.25);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.28, 0.56, 12), darkBrown);
+  neck.rotation.x = 0.82;
+  neck.position.set(0, 0.04, 0.14);
+  headGroup.add(neck);
+
+  // Iconic drooping moose snout & hanging throat bell (dewlap)
+  const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.44, 10, 14), darkBrown);
+  head.rotation.x = Math.PI / 2.15;
+  head.position.set(0, 0.1, 0.34);
+  head.castShadow = true;
   headGroup.add(head);
 
+  const bell = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.18, 6, 8), darkBrown);
+  bell.position.set(0, -0.18, 0.22);
+  headGroup.add(bell);
+
   for (const s of [-1, 1]) {
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.34), antlerMat);
-    palm.position.set(s * 0.42, 0.36, 0.08);
-    palm.rotation.z = s * 0.35;
+    // Broad sculpted ear
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 8), darkBrown);
+    ear.position.set(s * 0.18, 0.24, 0.08);
+    ear.rotation.z = -s * 0.58;
+    headGroup.add(ear);
+
+    // Authentic palmated moose antlers: curved beam + broad flattened palm + radiating tines
+    const beamCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(s * 0.1, 0.24, 0.12),
+      new THREE.Vector3(s * 0.34, 0.34, 0.1),
+      new THREE.Vector3(s * 0.56, 0.46, 0.08),
+    ]);
+    headGroup.add(new THREE.Mesh(new THREE.TubeGeometry(beamCurve, 8, 0.032, 7, false), antlerMat));
+
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), antlerMat);
+    palm.scale.set(1.25, 0.18, 0.86);
+    palm.position.set(s * 0.54, 0.45, 0.1);
+    palm.rotation.z = s * 0.42;
     headGroup.add(palm);
+
+    for (let t = 0; t < 4; t++) {
+      const tine = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.2, 6), antlerMat);
+      tine.position.set(s * (0.48 + t * 0.1), 0.52 + t * 0.04, 0.22 - t * 0.08);
+      tine.rotation.set(0.45, 0, -s * 0.18);
+      headGroup.add(tine);
+    }
   }
-  addEyes(headGroup, 0.16, 0.16, 0.25, 0.03);
+  addEyes(headGroup, 0.16, 0.16, 0.28, 0.03);
   g.add(headGroup);
 
   const legs = [];
   for (const [lx, lz] of [[-0.25, 0.5], [0.25, 0.5], [-0.25, -0.5], [0.25, -0.5]]) {
-    const leg = makeLegPivot(lx, 1.12, lz, 0.075, 0.055, darkBrown);
+    const leg = makeLegPivot(lx, 1.12, lz, 0.075, 0.055, legTan);
     g.add(leg);
     legs.push(leg);
   }
-  return { group: g, headGroup, legs, centerOffset: 1.35 };
+  return { group: g, headGroup, legs, centerOffset: 1.38 };
 }
 
 function buildBadger() {
@@ -1302,8 +1384,10 @@ export function createWildlife(scene, world) {
 
   const animals = [];
   const isDahariz = world.biomeId === 'dahariz';
-  const zMin = isDahariz ? -48 : -84;
-  const zMax = isDahariz ? 40 : 84;
+  const isDarbat = world.biomeId === 'darbat';
+  const isOman = isDahariz || isDarbat;
+  const zMin = isDahariz ? -48 : isDarbat ? -28 : -84;
+  const zMax = isDahariz ? 40 : isDarbat ? 56 : 84;
   const xMin = -84;
   const xMax = 84;
 
@@ -1551,7 +1635,74 @@ export function createWildlife(scene, world) {
       ? world.shoreSpots
       : [new THREE.Vector3(0, 0.05, 38), new THREE.Vector3(24, 0.05, 37), new THREE.Vector3(-24, 0.05, 37)];
 
-  if (isDahariz) {
+  if (isDarbat) {
+    // ==========================================================
+    // WADI DARBAT (DHOFAR MOUNTAINS, OMAN) — KHAREEF WILDLIFE
+    // ==========================================================
+    const pickWadiWader = (idx) => wadingPool[idx % wadingPool.length];
+    const darbatWaders = [
+      { id: 'flamingo', behavior: 'Filtering Emerald Pool' },
+      { id: 'flamingo', behavior: 'Filtering Emerald Pool' },
+      { id: 'egret', behavior: 'Stalking Fish in Shallows' },
+      { id: 'greyheron', behavior: 'Watching Waterfall Pool' },
+      { id: 'spoonbill', behavior: 'Sweeping Bill Side to Side' },
+      { id: 'ibis', behavior: 'Probing River Mudflats' },
+      { id: 'stilt', behavior: 'Stepping Through Shallows' },
+    ];
+    darbatWaders.forEach((w, idx) => {
+      const spot = pickWadiWader(idx * 3);
+      spawnAnimal(w.id, spot.x, spot.z, {
+        fixedPos: new THREE.Vector3(spot.x, WATER_LEVEL - 0.24, spot.z),
+        wader: true,
+        speed: 0.85,
+        spookRadius: 11.5,
+        defaultBehavior: w.behavior,
+      });
+    });
+
+    for (let i = 0; i < 3; i++) {
+      spawnAnimal('shoveler', (i - 1) * 7, -10 + (i % 2) * 5, {
+        aquatic: true,
+        speed: 1.25,
+        spookRadius: 11,
+        defaultBehavior: 'Gliding on Wadi Pool',
+      });
+    }
+
+    for (let i = 0; i < 2; i++) {
+      spawnAnimal('arabianfox', i === 0 ? -24 : 26, i === 0 ? 10 : -8, {
+        speed: 1.85,
+        spookRadius: 14,
+        defaultBehavior: 'Prowling Khareef Banks',
+      });
+    }
+
+    const perchesDarbat = world.perches && world.perches.length > 0 ? world.perches : [new THREE.Vector3(-6, 2.5, 18.1), new THREE.Vector3(6, 2.5, 18.1)];
+    for (let i = 0; i < 2; i++) {
+      const p = perchesDarbat[(i * 3) % perchesDarbat.length];
+      spawnAnimal('omanikingfisher', p.x, p.z, {
+        fixedPos: p.clone(),
+        stationary: true,
+        perchedBird: true,
+        spookRadius: 10,
+        defaultBehavior: 'Watching Emerald River',
+      });
+    }
+
+    spawnAnimal('osprey', 0, -12, {
+      soaring: true,
+      soarCenter: new THREE.Vector3(0, 22, -10),
+      soarRadius: 22,
+      defaultBehavior: 'Soaring Above Waterfall',
+    });
+
+    spawnAnimal('plover', 16, 6, {
+      shorebird: true,
+      speed: 2.1,
+      spookRadius: 9,
+      defaultBehavior: 'Pecking River Pebbles',
+    });
+  } else if (isDahariz) {
     // ==========================================================
     // KHOR AL DAHARIZ (SALALAH, OMAN) — REALISTIC SPACED WILDLIFE
     // ==========================================================
@@ -1971,7 +2122,7 @@ export function createWildlife(scene, world) {
       const nx = THREE.MathUtils.clamp(currentPos.x + Math.cos(a) * r, xMin, xMax);
       const nz = THREE.MathUtils.clamp(currentPos.z + Math.sin(a) * r, zMin, zMax);
       // Avoid walking straight through cabin interior
-      if (!isDahariz && nx > -51 && nx < -38 && nz > 41 && nz < 51) continue;
+      if (!isOman && nx > -51 && nx < -38 && nz > 41 && nz < 51) continue;
       if (!isDeepWater(nx, nz)) {
         return new THREE.Vector3(nx, getTerrainHeight(nx, nz), nz);
       }
@@ -1980,7 +2131,7 @@ export function createWildlife(scene, world) {
   }
 
   function pickWaterTarget(currentPos) {
-    if (isDahariz) {
+    if (isOman) {
       for (let i = 0; i < 16; i++) {
         const nx = -36 + Math.random() * 64;
         const nz = -56 + Math.random() * 64;
@@ -2760,8 +2911,10 @@ export function createWildlife(scene, world) {
               a.state === 'flee'
                 ? 'Startled!'
                 : a.aquatic
-                ? isDahariz
-                  ? 'Drifting on Khawr'
+                ? isOman
+                  ? isDarbat
+                    ? 'Gliding on Wadi Pool'
+                    : 'Drifting on Khawr'
                   : 'Gliding on Pond'
                 : a.shorebird
                 ? 'Scurrying Along Surf'

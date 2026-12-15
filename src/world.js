@@ -35,6 +35,19 @@ export const BIOMES = [
     carPos: new THREE.Vector3(42, 0, 6),
     carHeading: Math.PI,
   },
+  {
+    id: 'darbat',
+    name: 'Wadi Darbat',
+    subtitle: 'Emerald Khareef Valley, River Pool & Travertine Waterfall',
+    location: 'Dhofar Mountains, Oman',
+    speciesCount: 14,
+    description:
+      'Salalah’s iconic lush monsoon gorge—turquoise river pool, dramatic terraced limestone waterfall with rising mist, overhanging fig & acacia canopies, and rolling Khareef green hills.',
+    spawnPos: new THREE.Vector3(0, 2.35, 34),
+    spawnYaw: 0, // Facing North straight toward the emerald pool & waterfall cliff!
+    carPos: new THREE.Vector3(24, 0, 26),
+    carHeading: -Math.PI * 0.65,
+  },
 ];
 
 let activeBiomeId = 'valley';
@@ -44,7 +57,7 @@ export function getActiveBiomeId() {
 }
 
 export function setActiveBiomeId(id) {
-  activeBiomeId = id === 'dahariz' ? 'dahariz' : 'valley';
+  activeBiomeId = id === 'dahariz' || id === 'darbat' ? id : 'valley';
 }
 
 export const VALLEY_ROAD_POINTS = [
@@ -68,6 +81,16 @@ export const DAHARIZ_ROAD_POINTS = [
   new THREE.Vector2(44, 18),
   new THREE.Vector2(46, -12),
   new THREE.Vector2(34, -56),
+];
+
+// Scenic Wadi Darbat valley track curving past the overlook deck & river banks
+export const DARBAT_ROAD_POINTS = [
+  new THREE.Vector2(-32, 46),
+  new THREE.Vector2(-12, 34),
+  new THREE.Vector2(18, 28),
+  new THREE.Vector2(36, 12),
+  new THREE.Vector2(38, -14),
+  new THREE.Vector2(28, -32),
 ];
 
 export const TIME_PRESETS = [
@@ -162,7 +185,12 @@ function distToSegment(px, pz, ax, az, bx, bz) {
 }
 
 export function getRoadDistance(x, z) {
-  const pts = activeBiomeId === 'dahariz' ? DAHARIZ_ROAD_POINTS : VALLEY_ROAD_POINTS;
+  const pts =
+    activeBiomeId === 'dahariz'
+      ? DAHARIZ_ROAD_POINTS
+      : activeBiomeId === 'darbat'
+      ? DARBAT_ROAD_POINTS
+      : VALLEY_ROAD_POINTS;
   let minDist = Infinity;
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i];
@@ -178,10 +206,26 @@ export function getCreekDistance(x, z) {
     // Wadi inlet feeding from north hills into the lagoon
     return distToSegment(x, z, -10, -75, -4, -14);
   }
+  if (activeBiomeId === 'darbat') {
+    // Winding turquoise Wadi Darbat river flowing south from the waterfall plunge pool
+    const d1 = distToSegment(x, z, 0, -34, 4, -8);
+    const d2 = distToSegment(x, z, 4, -8, -8, 18);
+    const d3 = distToSegment(x, z, -8, 18, -2, 68);
+    return Math.min(d1, d2, d3);
+  }
   const d1 = distToSegment(x, z, -65, 28, -14, 16);
   const d2 = distToSegment(x, z, -14, 16, 12, -2);
   const d3 = distToSegment(x, z, 12, -2, 34, -20);
   return Math.min(d1, d2, d3);
+}
+
+// Wadi Darbat emerald plunge pool & river basin factor (0 = deep center, 1+ = banks)
+export function getDarbatPoolFactor(x, z) {
+  const px = x / 23;
+  const pz = (z + 10) / 22;
+  const poolD = Math.hypot(px, pz);
+  const riverD = getCreekDistance(x, z) / 8.2;
+  return Math.min(poolD, riverD);
 }
 
 // Lagoon signed distance helper matching Google Maps Khor Al Dahariz (flat west wall, wide N-S basin, curvy south coves)
@@ -203,6 +247,46 @@ export function getDaharizLagoonFactor(x, z) {
 }
 
 export function getTerrainHeight(x, z) {
+  if (activeBiomeId === 'darbat') {
+    // Lush undulating Khareef valley floor
+    let h =
+      0.8 +
+      Math.sin(x * 0.045) * Math.cos(z * 0.04) * 1.15 +
+      Math.sin(x * 0.11 + 0.8) * Math.sin(z * 0.09) * 0.38;
+
+    // Dramatic terraced limestone waterfall cliff framing the north end (z < -34)
+    if (z < -34) {
+      const t = THREE.MathUtils.clamp((-34 - z) / 14, 0, 1);
+      const terrace = t * t * (3 - 2 * t) * 20.5;
+      const crag = Math.sin(x * 0.14) * 1.9 + Math.cos(x * 0.29 + z * 0.18) * 0.8;
+      h += terrace + crag * t;
+    }
+
+    // Lush rising Dhofar gorge walls on East and West flanks
+    const wallDist = Math.abs(x) - 42;
+    if (wallDist > 0) {
+      const wt = Math.min(1.6, wallDist / 38);
+      h += wt * wt * 14.0 + Math.sin(z * 0.08 + x * 0.05) * 2.2 * Math.min(1, wt);
+    }
+
+    // Turquoise plunge pool & winding river channel
+    const pf = getDarbatPoolFactor(x, z);
+    if (pf < 1.32 && z > -36) {
+      const t = 1 - pf / 1.32;
+      const smooth = Math.pow(t, 0.85);
+      h = THREE.MathUtils.lerp(h, -1.65, smooth);
+    }
+
+    // Flatten scenic viewing area around spawn south of pool
+    const dSpawn = Math.hypot(x - 0, z - 34);
+    if (dSpawn < 12) {
+      const st = 1 - dSpawn / 12;
+      h = THREE.MathUtils.lerp(h, 0.9, st * st * 0.85);
+    }
+
+    return h;
+  }
+
   if (activeBiomeId === 'dahariz') {
     // Very flat, wide open Salalah coastal sandbar & basin + distant Dhofar mountains on far North (-Z)
     let h = 0.55 + Math.sin(x * 0.03) * Math.cos(z * 0.03) * 0.12;
@@ -296,6 +380,13 @@ export function getWalkableHeight(x, z) {
   if (activeBiomeId === 'dahariz') {
     return ground;
   }
+  if (activeBiomeId === 'darbat') {
+    // Timber viewing deck overlooking the emerald waterfall pool
+    if (x >= -6.5 && x <= 6.5 && z >= 18.0 && z <= 24.5) {
+      return Math.max(ground, 1.35);
+    }
+    return ground;
+  }
 
   if (x >= -47.8 && x <= -37.2 && z >= 42.2 && z <= 49.8) {
     return Math.max(ground, CABIN_FLOOR_Y);
@@ -317,6 +408,10 @@ export function isDeepWater(x, z) {
   if (activeBiomeId === 'dahariz') {
     return getTerrainHeight(x, z) < WATER_LEVEL - 0.16;
   }
+  if (activeBiomeId === 'darbat') {
+    if (x >= -6.5 && x <= 6.5 && z >= 18.0 && z <= 24.5) return false;
+    return getTerrainHeight(x, z) < WATER_LEVEL - 0.16;
+  }
   if (x >= -17.2 && x <= -10.8 && z >= 11.2 && z <= 20.8) return false;
   if (x >= 21.5 && x <= 26.8 && z >= -23.5 && z <= -19.2) return false;
   return getTerrainHeight(x, z) < WATER_LEVEL - 0.15;
@@ -326,6 +421,12 @@ export function getSurfaceType(x, z) {
   if (activeBiomeId === 'dahariz') {
     if (x >= -24.5 && x <= -17.5 && z >= -26.0 && z <= -14.0) return 'wood';
     if (z > 16 || getTerrainHeight(x, z) < WATER_LEVEL + 0.35) return 'sand';
+    if (getRoadDistance(x, z) < 3.4) return 'dirt';
+    return 'grass';
+  }
+  if (activeBiomeId === 'darbat') {
+    if (x >= -6.5 && x <= 6.5 && z >= 18.0 && z <= 24.5) return 'wood';
+    if (getTerrainHeight(x, z) < WATER_LEVEL + 0.35) return 'sand';
     if (getRoadDistance(x, z) < 3.4) return 'dirt';
     return 'grass';
   }
@@ -411,7 +512,7 @@ function makeBarkTexture() {
 
 export function createWorld(scene, biomeId = 'valley') {
   setActiveBiomeId(biomeId);
-  const rand = mulberry32(biomeId === 'dahariz' ? 31415 : 9124);
+  const rand = mulberry32(biomeId === 'dahariz' ? 31415 : biomeId === 'darbat' ? 77412 : 9124);
   const worldRoot = new THREE.Group();
   scene.add(worldRoot);
 
@@ -486,7 +587,37 @@ export function createWorld(scene, biomeId = 'valley') {
   const posAttr = terrainGeo.attributes.position;
   const colors = [];
 
-  if (biomeId === 'dahariz') {
+  if (biomeId === 'darbat') {
+    const khareefLush = new THREE.Color(0x4f8e3d);
+    const khareefBright = new THREE.Color(0x6da644);
+    const limestone = new THREE.Color(0xcabaa0);
+    const limestoneDark = new THREE.Color(0x9b8c74);
+    const wetPebble = new THREE.Color(0x8e8670);
+    const trackSoil = new THREE.Color(0xa68e6e);
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i);
+      const z = posAttr.getZ(i);
+      const y = getTerrainHeight(x, z);
+      posAttr.setY(i, y);
+
+      const rDist = getRoadDistance(x, z);
+      let c;
+      if (z < -34 || y > 9.5) {
+        const rockMix = (Math.sin(x * 0.22 + y * 0.35) + 1) * 0.5;
+        c = limestone.clone().lerp(limestoneDark, rockMix * 0.6);
+        if (y > 16) c.lerp(khareefLush, 0.35);
+      } else if (y < WATER_LEVEL + 0.2) {
+        c = wetPebble.clone();
+      } else if (rDist < 3.0) {
+        c = trackSoil.clone();
+      } else {
+        const patch = (Math.sin(x * 0.08) * Math.cos(z * 0.09) + 1) * 0.5;
+        c = khareefLush.clone().lerp(khareefBright, patch * 0.68);
+      }
+      colors.push(c.r, c.g, c.b);
+    }
+  } else if (biomeId === 'dahariz') {
     const sandGrey = new THREE.Color(0xdad3c2);
     const sandWarm = new THREE.Color(0xe3cca6);
     const wetMud = new THREE.Color(0x9a9178);
@@ -582,11 +713,11 @@ export function createWorld(scene, biomeId = 'valley') {
   const waterGeo = new THREE.PlaneGeometry(size * 0.95, size * 0.95, 12, 12);
   waterGeo.rotateX(-Math.PI / 2);
   const waterMat = new THREE.MeshStandardMaterial({
-    color: biomeId === 'dahariz' ? 0x3b7a78 : 0x2f7588,
-    roughness: 0.1,
-    metalness: 0.45,
+    color: biomeId === 'darbat' ? 0x1e9b8f : biomeId === 'dahariz' ? 0x3b7a78 : 0x2f7588,
+    roughness: 0.08,
+    metalness: 0.48,
     transparent: true,
-    opacity: 0.85,
+    opacity: biomeId === 'darbat' ? 0.88 : 0.85,
   });
   const water = new THREE.Mesh(waterGeo, waterMat);
   water.position.y = WATER_LEVEL;
@@ -602,10 +733,10 @@ export function createWorld(scene, biomeId = 'valley') {
   const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x452d1d, map: barkTex, roughness: 0.88 });
   const floorMat = new THREE.MeshStandardMaterial({ color: 0x8f623d, map: barkTex, roughness: 0.72 });
   const rockMat = new THREE.MeshStandardMaterial({
-    color: biomeId === 'dahariz' ? 0xb5a488 : 0x7c7970,
+    color: biomeId === 'darbat' ? 0xbcae95 : biomeId === 'dahariz' ? 0xb5a488 : 0x7c7970,
     bumpMap: groundDetailTex,
-    bumpScale: 0.2,
-    roughness: 0.92,
+    bumpScale: 0.24,
+    roughness: 0.9,
   });
 
   function makeSmoothRock(radius) {
@@ -622,10 +753,187 @@ export function createWorld(scene, biomeId = 'valley') {
     return new THREE.Mesh(geo, rockMat);
   }
 
+  const waterfallSheets = [];
+  let waterfallMist = null;
+
+  // ==========================================================
+  // BIOME 3: WADI DARBAT (DHOFAR MOUNTAINS, OMAN)
+  // ==========================================================
+  if (biomeId === 'darbat') {
+    const cascadeMat = new THREE.MeshStandardMaterial({
+      color: 0xdff8fb,
+      emissive: 0x43b5bd,
+      emissiveIntensity: 0.24,
+      roughness: 0.14,
+      transparent: true,
+      opacity: 0.84,
+      side: THREE.DoubleSide,
+    });
+    const cliffMat = new THREE.MeshStandardMaterial({
+      color: 0xc2b296,
+      bumpMap: groundDetailTex,
+      bumpScale: 0.35,
+      roughness: 0.94,
+    });
+
+    for (const [lx, ly, lz, sx, sy, sz] of [
+      [-8, 9.5, -35.5, 16, 18, 7],
+      [9, 9.8, -35.8, 17, 19, 7],
+      [0, 12.0, -37.2, 24, 15, 6],
+      [-18, 6.2, -33.2, 11, 13, 8],
+      [19, 6.6, -33.0, 12, 14, 8],
+    ]) {
+      const rock = makeSmoothRock(1);
+      rock.material = cliffMat;
+      rock.scale.set(sx * 0.55, sy * 0.55, sz * 0.55);
+      rock.position.set(lx, ly, lz);
+      rock.castShadow = true;
+      rock.receiveShadow = true;
+      worldRoot.add(rock);
+    }
+
+    for (const [wx, wWidth, wHeight, phase] of [
+      [-6.5, 5.2, 18.5, 0.0],
+      [0.0, 6.8, 19.2, 1.4],
+      [6.2, 4.8, 18.0, 2.7],
+    ]) {
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(wWidth, wHeight, 8, 14), cascadeMat.clone());
+      sheet.position.set(wx, wHeight * 0.5 - 0.6, -32.2 + Math.abs(wx) * 0.08);
+      sheet.rotation.x = 0.08;
+      worldRoot.add(sheet);
+      waterfallSheets.push({ mesh: sheet, phase, baseY: sheet.position.y });
+    }
+
+    const foam = new THREE.Mesh(
+      new THREE.CircleGeometry(11.5, 24),
+      new THREE.MeshBasicMaterial({ color: 0xe6fbfc, transparent: true, opacity: 0.42 })
+    );
+    foam.rotation.x = -Math.PI / 2;
+    foam.position.set(0, WATER_LEVEL + 0.05, -28.5);
+    foam.scale.set(1.3, 0.55, 1);
+    worldRoot.add(foam);
+
+    const mistCount = 120;
+    const mistPos = new Float32Array(mistCount * 3);
+    for (let i = 0; i < mistCount; i++) {
+      mistPos[i * 3] = (rand() - 0.5) * 20;
+      mistPos[i * 3 + 1] = WATER_LEVEL + rand() * 7.5;
+      mistPos[i * 3 + 2] = -32.5 + rand() * 8.5;
+    }
+    const mistGeo = new THREE.BufferGeometry();
+    mistGeo.setAttribute('position', new THREE.BufferAttribute(mistPos, 3));
+    const mistCanvas = document.createElement('canvas');
+    mistCanvas.width = 64;
+    mistCanvas.height = 64;
+    const mctx = mistCanvas.getContext('2d');
+    const mg = mctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    mg.addColorStop(0, 'rgba(245, 253, 255, 0.8)');
+    mg.addColorStop(0.5, 'rgba(225, 248, 252, 0.35)');
+    mg.addColorStop(1, 'rgba(225, 248, 252, 0)');
+    mctx.fillStyle = mg;
+    mctx.fillRect(0, 0, 64, 64);
+    const mistTex = new THREE.CanvasTexture(mistCanvas);
+    waterfallMist = new THREE.Points(
+      mistGeo,
+      new THREE.PointsMaterial({ color: 0xf0fcff, map: mistTex, size: 3.4, transparent: true, opacity: 0.42, depthWrite: false })
+    );
+    worldRoot.add(waterfallMist);
+
+    const deckY = 1.35;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.26, 6.5), floorMat);
+    deck.position.set(0, deckY - 0.13, 21.25);
+    deck.receiveShadow = true;
+    deck.castShadow = true;
+    worldRoot.add(deck);
+    for (const sx of [-6.0, -2.0, 2.0, 6.0]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.6, 8), darkWoodMat);
+      post.position.set(sx, deckY - 1.75, 18.2);
+      worldRoot.add(post);
+      const backPost = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.6, 8), darkWoodMat);
+      backPost.position.set(sx, deckY - 1.75, 24.2);
+      worldRoot.add(backPost);
+      const railPost = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.05, 0.16), darkWoodMat);
+      railPost.position.set(sx, deckY + 0.52, 18.1);
+      worldRoot.add(railPost);
+      perches.push(new THREE.Vector3(sx, deckY + 1.12, 18.1));
+    }
+    const railBar = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.12, 0.18), darkWoodMat);
+    railBar.position.set(0, deckY + 1.0, 18.1);
+    worldRoot.add(railBar);
+
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x357034, roughness: 0.88 });
+    const canopyAltMat = new THREE.MeshStandardMaterial({ color: 0x4c8a3a, roughness: 0.86 });
+    for (let i = 0; i < 64; i++) {
+      const side = rand() < 0.5 ? -1 : 1;
+      const tx = side * (22 + rand() * 58);
+      const tz = -30 + rand() * 88;
+      if (isDeepWater(tx, tz) || getRoadDistance(tx, tz) < 4.5) continue;
+      const ty = getTerrainHeight(tx, tz);
+      const tGroup = new THREE.Group();
+      const th = 3.2 + rand() * 2.8;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, th, 8), darkWoodMat);
+      trunk.position.y = th * 0.5;
+      trunk.castShadow = true;
+      tGroup.add(trunk);
+      const crown = new THREE.Mesh(
+        new THREE.SphereGeometry(2.6 + rand() * 1.4, 12, 9),
+        i % 2 === 0 ? canopyMat : canopyAltMat
+      );
+      crown.scale.set(1.35, 0.62, 1.25);
+      crown.position.y = th + 0.5;
+      crown.castShadow = true;
+      tGroup.add(crown);
+      tGroup.position.set(tx, ty, tz);
+      worldRoot.add(tGroup);
+      colliders.push({ x: tx, z: tz, r: 0.55 });
+      if (i % 5 === 0) perches.push(new THREE.Vector3(tx, ty + th + 1.5, tz));
+    }
+
+    const reedMat = new THREE.MeshStandardMaterial({ color: 0x5c9642, roughness: 0.8 });
+    for (let i = 0; i < 42; i++) {
+      const bx = (rand() - 0.5) * 62;
+      const bz = -28 + rand() * 64;
+      if (Math.abs(bx) < 9 && bz > 16 && bz < 26) continue;
+      const by = getTerrainHeight(bx, bz);
+      if (by > WATER_LEVEL - 0.55 && by < WATER_LEVEL + 1.6) {
+        const r = 0.65 + rand() * 1.25;
+        const b = makeSmoothRock(r);
+        b.scale.set(1.2, 0.55, 1.0);
+        b.position.set(bx, by + r * 0.25, bz);
+        b.castShadow = true;
+        b.receiveShadow = true;
+        worldRoot.add(b);
+        if (by < WATER_LEVEL + 0.15) wadingSpots.push(new THREE.Vector3(bx, WATER_LEVEL - 0.22, bz));
+      }
+    }
+    for (let i = 0; i < 120; i++) {
+      const rx = (rand() - 0.5) * 56;
+      const rz = -28 + rand() * 64;
+      const ry = getTerrainHeight(rx, rz);
+      if (ry > WATER_LEVEL - 0.22 && ry < WATER_LEVEL + 0.55) {
+        const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.055, 1.6 + rand() * 1.1, 5), reedMat);
+        blade.position.set(rx, ry + 0.8, rz);
+        blade.rotation.z = (rand() - 0.5) * 0.18;
+        worldRoot.add(blade);
+        if (i % 4 === 0) wadingSpots.push(new THREE.Vector3(rx, WATER_LEVEL - 0.22, rz));
+        if (i % 6 === 0) shoreSpots.push(new THREE.Vector3(rx, ry, rz));
+      }
+    }
+    for (let a = 0; a < 16; a++) {
+      const ang = (a / 16) * Math.PI * 2;
+      const wx = Math.cos(ang) * 14;
+      const wz = -10 + Math.sin(ang) * 12;
+      wadingSpots.push(new THREE.Vector3(wx, WATER_LEVEL - 0.22, wz));
+      shoreSpots.push(new THREE.Vector3(Math.cos(ang) * 20, Math.max(WATER_LEVEL + 0.1, getTerrainHeight(Math.cos(ang) * 20, -10 + Math.sin(ang) * 17)), -10 + Math.sin(ang) * 17));
+    }
+    hawkRockPos.set(16, 12.2, -33.5);
+    turtleRockPos.set(-12, WATER_LEVEL + 0.12, -2);
+  }
+
   // ==========================================================
   // BIOME 2: KHOR AL DAHARIZ (MATCHING GOOGLE MAPS & STREET VIEW)
   // ==========================================================
-  if (biomeId === 'dahariz') {
+  else if (biomeId === 'dahariz') {
     // 1. Arabian Sea Breaking Wave Crests behind the South Sandbar (z: 48..74)
     const foamMat = new THREE.MeshBasicMaterial({
       color: 0xf0fbff,
@@ -1541,7 +1849,7 @@ export function createWorld(scene, biomeId = 'valley') {
     bf.add(lw, rw);
 
     const bx = (rand() - 0.5) * 90;
-    const bz = biomeId === 'dahariz' ? -45 + rand() * 75 : (rand() - 0.5) * 90;
+    const bz = biomeId === 'dahariz' ? -45 + rand() * 75 : biomeId === 'darbat' ? -28 + rand() * 64 : (rand() - 0.5) * 90;
     const by = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(bx, bz)) + 1.1;
     bf.position.set(bx, by, bz);
     worldRoot.add(bf);
@@ -1555,7 +1863,7 @@ export function createWorld(scene, biomeId = 'valley') {
   const ffPhases = new Float32Array(fireflyCount);
   for (let i = 0; i < fireflyCount; i++) {
     const x = (rand() - 0.5) * 160;
-    const z = biomeId === 'dahariz' ? -48 + rand() * 82 : (rand() - 0.5) * 160;
+    const z = biomeId === 'dahariz' ? -48 + rand() * 82 : biomeId === 'darbat' ? -30 + rand() * 70 : (rand() - 0.5) * 160;
     ffPositions[i * 3] = x;
     ffPositions[i * 3 + 1] = Math.max(WATER_LEVEL + 0.5, getTerrainHeight(x, z)) + 0.6 + rand() * 3.8;
     ffPositions[i * 3 + 2] = z;
@@ -1607,6 +1915,15 @@ export function createWorld(scene, biomeId = 'valley') {
       const cycle = (elapsed * 0.22 + wm.phase) % 1;
       wm.mesh.position.z = wm.baseZ - cycle * 4.5;
       wm.mesh.material.opacity = Math.sin(cycle * Math.PI) * 0.55;
+    }
+
+    for (const ws of waterfallSheets) {
+      ws.mesh.material.opacity = 0.72 + Math.sin(elapsed * 4.6 + ws.phase) * 0.12;
+      ws.mesh.position.y = ws.baseY + Math.sin(elapsed * 5.2 + ws.phase) * 0.08;
+    }
+    if (waterfallMist) {
+      waterfallMist.position.y = Math.sin(elapsed * 0.9) * 0.45;
+      waterfallMist.rotation.y = Math.sin(elapsed * 0.25) * 0.04;
     }
 
     if (focusPos) {

@@ -287,8 +287,22 @@ function drawMinimap() {
   const pz = player.playerPos.z;
   const toMap = (wx, wz) => [cx + (wx - px) * scale, cy + (wz - pz) * scale];
 
-  // Biome landmark water (pond or khawr lagoon)
-  if (biomeId === 'dahariz') {
+  // Biome landmark water (pond, khawr lagoon, or Wadi Darbat emerald pool)
+  if (biomeId === 'darbat') {
+    const [lx, lz] = toMap(0, -10);
+    minimapCtx.fillStyle = 'rgba(30, 155, 143, 0.62)';
+    minimapCtx.beginPath();
+    minimapCtx.ellipse(lx, lz, 23 * scale, 22 * scale, 0, 0, Math.PI * 2);
+    minimapCtx.fill();
+    minimapCtx.strokeStyle = 'rgba(223, 248, 251, 0.7)';
+    minimapCtx.lineWidth = 2.5;
+    minimapCtx.beginPath();
+    const [wx1, wz1] = toMap(-10, -32);
+    const [wx2, wz2] = toMap(10, -32);
+    minimapCtx.moveTo(wx1, wz1);
+    minimapCtx.lineTo(wx2, wz2);
+    minimapCtx.stroke();
+  } else if (biomeId === 'dahariz') {
     const [lx, lz] = toMap(0, 0);
     minimapCtx.fillStyle = 'rgba(72, 165, 168, 0.52)';
     minimapCtx.beginPath();
@@ -734,6 +748,8 @@ function renderPocketGuide() {
       ? `✓ ${biome.name}`
       : biome.id === 'dahariz'
       ? '🌴 Travel to Khor Al Dahariz (Salalah, Oman)'
+      : biome.id === 'darbat'
+      ? '💧 Travel to Wadi Darbat (Waterfall, Oman)'
       : '🌲 Return to Pinewood Cabin';
     if (!isHere) {
       btn.addEventListener('click', () => switchBiome(biome.id));
