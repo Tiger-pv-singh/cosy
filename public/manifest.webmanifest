@@ -1,0 +1,19 @@
+{
+  "name": "MeadowSnap — Wildlife Photography",
+  "short_name": "MeadowSnap",
+  "description": "Cozy 3D wildlife photography game with custom cameras, 4x4, roof drone, trail cams, and 35 species across Pinewood Valley & Khor Al Dahariz.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#1e3123",
+  "theme_color": "#213627",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

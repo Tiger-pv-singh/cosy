@@ -22,6 +22,8 @@ const STORAGE_KEY = 'meadowsnap_save_v3';
 const container = document.getElementById('game-container');
 const startScreen = document.getElementById('start-screen');
 const btnStart = document.getElementById('btn-start');
+const btnInstallApp = document.getElementById('btn-install-app');
+const installTip = document.getElementById('install-tip');
 const pauseOverlay = document.getElementById('pause-overlay');
 const btnResume = document.getElementById('btn-resume');
 const btnResetSave = document.getElementById('btn-reset-save');
@@ -940,6 +942,52 @@ btnStart.addEventListener('click', () => {
   audio.startAmbience();
   lockCursor();
 });
+
+// PWA / "Add to Home Screen" Installer
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+let deferredInstallPrompt = null;
+const isStandalone =
+  window.matchMedia?.('(display-mode: standalone)').matches ||
+  window.navigator.standalone === true;
+const isIosSafari =
+  /iphone|ipad|ipod/i.test(window.navigator.userAgent) &&
+  !/crios|fxios|edgios/i.test(window.navigator.userAgent);
+
+if (btnInstallApp && !isStandalone) {
+  if (isIosSafari) {
+    btnInstallApp.classList.remove('hidden');
+  }
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    btnInstallApp.classList.remove('hidden');
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    btnInstallApp.classList.add('hidden');
+    installTip?.classList.add('hidden');
+  });
+  btnInstallApp.addEventListener('click', async () => {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      try {
+        await deferredInstallPrompt.userChoice;
+      } catch {}
+      deferredInstallPrompt = null;
+      btnInstallApp.classList.add('hidden');
+    } else if (installTip) {
+      installTip.textContent = isIosSafari
+        ? 'On iPhone/iPad: tap Share (⬆️) in Safari, then choose "Add to Home Screen".'
+        : 'Open your browser menu and choose "Add to Home Screen" / "Install App".';
+      installTip.classList.remove('hidden');
+    }
+  });
+}
 
 btnResume.addEventListener('click', () => lockCursor());
 pauseOverlay.addEventListener('click', (e) => {
