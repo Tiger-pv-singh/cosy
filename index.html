@@ -402,25 +402,59 @@
     </div>
   </div>
 
-  <!-- Pause / Cursor Lock Overlay -->
+  <!-- Pause / Field Menu Overlay -->
   <div id="pause-overlay" class="modal hidden">
-    <div class="pause-card">
-      <h2>Paused</h2>
-      <p>Cursor released. Click anywhere below to lock cursor to center and resume.</p>
+    <div class="pause-card pause-card-wide">
+      <div class="pause-head">
+        <h2>Field Pause</h2>
+        <span class="pause-sub" id="pause-hint">Cursor released — click Resume to lock cursor</span>
+      </div>
+      <div class="pause-stats-row">
+        <span class="pause-stat">📷 <strong id="pause-species">0 / 39</strong></span>
+        <span class="pause-stat">💵 <strong id="pause-credits">$0</strong></span>
+        <span class="pause-stat">🗺️ <strong id="pause-biome">Pinewood Valley</strong></span>
+        <span class="pause-stat">🌅 <strong id="pause-time">Sunny Noon</strong></span>
+      </div>
+      <div class="pause-toggles">
+        <button type="button" class="btn-secondary" id="btn-pause-weather">🌦️ Weather: Clear</button>
+        <button type="button" class="btn-secondary" id="btn-pause-radar">🗺️ Radar: ON</button>
+        <button type="button" class="btn-secondary" id="btn-pause-audio">🔊 Sound: ON</button>
+        <button type="button" class="btn-secondary" id="btn-pause-guide">📖 Pocket Guide</button>
+      </div>
+      <div class="pause-keys-grid">
+        <span><b>WASD</b> Move / Drive</span>
+        <span><b>Right-Click / F</b> Camera</span>
+        <span><b>Hold Click</b> Burst</span>
+        <span><b>Q</b> Film Filter</span>
+        <span><b>V</b> 1st / 3rd / Wide</span>
+        <span><b>G</b> Roof Drone</span>
+        <span><b>T</b> Trail Cam</span>
+        <span><b>P</b> Tripod &nbsp; <b>K</b> Whistle</span>
+      </div>
       <div class="pause-actions">
-        <button class="btn-primary btn-large" id="btn-resume">Resume & Lock Cursor</button>
+        <button class="btn-primary btn-large" id="btn-resume">Resume &amp; Lock Cursor</button>
         <button class="btn-secondary" id="btn-reset-save">Reset Progress</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Sleek Boot Loading Screen -->
+  <div id="loading-screen">
+    <div class="loading-card">
+      <div class="loading-cam-ring">📷</div>
+      <h1 class="loading-title">MeadowSnap</h1>
+      <p class="loading-sub" id="loading-status">Sculpting Pinewood Valley &amp; Oman reserves…</p>
+      <div class="loading-bar"><div class="loading-fill" id="loading-fill"></div></div>
     </div>
   </div>
 
   <!-- Start Screen -->
   <div id="start-screen" class="modal">
     <div class="welcome-card">
-      <div class="welcome-badge">Cabin • Ranger 4x4 • 39 Wildlife Species • 3 Biomes</div>
+      <div class="welcome-badge">Cabin • 3 Vehicles • 39 Wildlife Species • 3 Reserves</div>
       <h1>MeadowSnap</h1>
       <p class="welcome-desc">
-        Start in your Pinewood Valley cabin or use your FieldOS laptop to travel to Khor Al Dahariz coastal lagoon in Salalah, Oman!
+        Start at your Pinewood Valley cabin or use your FieldOS 11 laptop to travel to Khor Al Dahariz lagoon &amp; Wadi Darbat waterfalls in Oman!
       </p>
       <div class="welcome-tips">
         <div class="tip"><span>💻</span><div><b>Cabin Workstation:</b> Press <b>E</b> at your desk to sit down, open the laptop lid, and browse FieldOS 11.</div></div>

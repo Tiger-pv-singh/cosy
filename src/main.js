@@ -23,12 +23,28 @@ const STORAGE_KEY = 'meadowsnap_save_v3';
 // DOM Elements
 const container = document.getElementById('game-container');
 const startScreen = document.getElementById('start-screen');
+const loadingScreen = document.getElementById('loading-screen');
+const loadingFill = document.getElementById('loading-fill');
+const loadingStatus = document.getElementById('loading-status');
 const btnStart = document.getElementById('btn-start');
 const btnInstallApp = document.getElementById('btn-install-app');
 const installTip = document.getElementById('install-tip');
 const pauseOverlay = document.getElementById('pause-overlay');
 const btnResume = document.getElementById('btn-resume');
 const btnResetSave = document.getElementById('btn-reset-save');
+const pauseSpeciesEl = document.getElementById('pause-species');
+const pauseCreditsEl = document.getElementById('pause-credits');
+const pauseBiomeEl = document.getElementById('pause-biome');
+const pauseTimeEl = document.getElementById('pause-time');
+const btnPauseWeather = document.getElementById('btn-pause-weather');
+const btnPauseRadar = document.getElementById('btn-pause-radar');
+const btnPauseAudio = document.getElementById('btn-pause-audio');
+const btnPauseGuide = document.getElementById('btn-pause-guide');
+
+function setLoadStep(pct, txt) {
+  if (loadingFill) loadingFill.style.width = `${pct}%`;
+  if (loadingStatus && txt) loadingStatus.textContent = txt;
+}
 
 const hud = document.getElementById('hud');
 const walkDot = document.getElementById('walk-dot');
@@ -196,8 +212,11 @@ function createEnvMap() {
 scene.environment = createEnvMap();
 scene.environmentIntensity = 0.65;
 
+setLoadStep(42, 'Sculpting Pinewood Valley & sky shaders…');
 let world = createWorld(scene, 'valley');
+setLoadStep(72, 'Spawning 39 living wildlife species…');
 let wildlife = createWildlife(scene, world);
+setLoadStep(92, 'Preparing 4x4, roof drone & FieldOS 11…');
 const car = createCar(scene, world);
 const drone = createDrone(scene, car);
 const trailCams = createTrailCameras(scene);
@@ -639,6 +658,17 @@ function updateHudStats() {
   creditsDisplay.textContent = `$${saveState.credits}`;
 }
 
+function refreshPauseUI() {
+  if (pauseSpeciesEl) pauseSpeciesEl.textContent = `${Object.keys(saveState.album).length} / ${SPECIES_CATALOG.length}`;
+  if (pauseCreditsEl) pauseCreditsEl.textContent = `$${saveState.credits}`;
+  const bObj = BIOMES.find((b) => b.id === getActiveBiomeId()) || BIOMES[0];
+  if (pauseBiomeEl) pauseBiomeEl.textContent = bObj.name;
+  if (pauseTimeEl) pauseTimeEl.textContent = TIME_PRESETS[timeIndex].label;
+  if (btnPauseWeather) btnPauseWeather.textContent = `🌦️ Weather: ${WEATHER_MODES[weatherIndex].label.replace(/^[^\s]+\s/, '')}`;
+  if (btnPauseRadar) btnPauseRadar.textContent = `🗺️ Radar: ${showMinimap ? 'ON' : 'OFF'}`;
+  if (btnPauseAudio) btnPauseAudio.textContent = `🔊 Sound: ${audio.isMuted ? 'MUTED' : 'ON'}`;
+}
+
 function lockCursor() {
   if (isMobile) {
     pauseOverlay.classList.add('hidden');
@@ -649,12 +679,14 @@ function lockCursor() {
     if (p && typeof p.catch === 'function') {
       p.catch(() => {
         if (hasStarted && !activeModal && !isMobile) {
+          refreshPauseUI();
           pauseOverlay.classList.remove('hidden');
         }
       });
     }
   } catch {
     if (hasStarted && !activeModal && !isMobile) {
+      refreshPauseUI();
       pauseOverlay.classList.remove('hidden');
     }
   }
@@ -1133,6 +1165,7 @@ document.addEventListener('pointerlockchange', () => {
   if (!locked && hasStarted && !activeModal) {
     player.keys.clear();
     audio.silenceEngine();
+    refreshPauseUI();
     pauseOverlay.classList.remove('hidden');
   } else if (locked) {
     pauseOverlay.classList.add('hidden');
@@ -1143,6 +1176,7 @@ document.addEventListener('pointerlockerror', () => {
   if (isMobile) return;
   if (hasStarted && !activeModal) {
     player.keys.clear();
+    refreshPauseUI();
     pauseOverlay.classList.remove('hidden');
   }
 });
@@ -1213,7 +1247,39 @@ pauseOverlay.addEventListener('click', (e) => {
   if (e.target === pauseOverlay) lockCursor();
 });
 
+btnPauseWeather?.addEventListener('click', () => {
+  setWeather(weatherIndex + 1);
+  refreshPauseUI();
+});
+btnPauseRadar?.addEventListener('click', () => {
+  showMinimap = !showMinimap;
+  refreshPauseUI();
+});
+btnPauseAudio?.addEventListener('click', () => {
+  audio.setMuted(!audio.isMuted);
+  refreshPauseUI();
+});
+btnPauseGuide?.addEventListener('click', () => {
+  pauseOverlay.classList.add('hidden');
+  openModal('pocket');
+});
+
+let resetArmed = false;
+let resetArmedTimer = null;
 btnResetSave.addEventListener('click', () => {
+  if (!resetArmed) {
+    resetArmed = true;
+    btnResetSave.textContent = 'Click Again to Confirm Reset!';
+    clearTimeout(resetArmedTimer);
+    resetArmedTimer = setTimeout(() => {
+      resetArmed = false;
+      btnResetSave.textContent = 'Reset Progress';
+    }, 3500);
+    return;
+  }
+  resetArmed = false;
+  clearTimeout(resetArmedTimer);
+  btnResetSave.textContent = 'Reset Progress';
   saveState = {
     credits: 0,
     ownedGear: [],
@@ -1761,6 +1827,13 @@ applyFilmFilterVisuals();
 world.updateGalleryFrames?.(saveState.album);
 setTimeOfDay(1);
 setWeather(0);
+setLoadStep(100, 'Welcome to Pinewood Valley!');
+if (loadingScreen) {
+  setTimeout(() => {
+    loadingScreen.classList.add('fade-out');
+    setTimeout(() => loadingScreen.classList.add('hidden'), 480);
+  }, 420);
+}
 
 const clock = new THREE.Clock();
 

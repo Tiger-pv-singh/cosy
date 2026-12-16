@@ -1,5 +1,7 @@
 export function createAudio() {
   let ctx = null;
+  let masterGain = null;
+  let muted = false;
   let started = false;
   let chirpTimer = 3;
   let stepTimer = 0;
@@ -19,6 +21,9 @@ export function createAudio() {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return false;
         ctx = new AudioCtx();
+        masterGain = ctx.createGain();
+        masterGain.gain.value = muted ? 0 : 1;
+        masterGain.connect(ctx.destination);
       }
       if (ctx.state === 'suspended') {
         ctx.resume().catch(() => {});
@@ -71,9 +76,10 @@ export function createAudio() {
     const gain = ctx.createGain();
     gain.gain.value = 0.075;
 
+    const outNode = masterGain || ctx.destination;
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(outNode);
     noise.start();
 
     engineOsc = ctx.createOscillator();
@@ -89,7 +95,7 @@ export function createAudio() {
 
     engineOsc.connect(engFilter);
     engFilter.connect(engineGain);
-    engineGain.connect(ctx.destination);
+    engineGain.connect(outNode);
     engineOsc.start();
 
     // Spatial Waterfall Roar layer (scales cleanly with distance in Wadi Darbat)
@@ -104,7 +110,7 @@ export function createAudio() {
     waterfallGain.gain.value = 0;
     wfSrc.connect(wfFilter);
     wfFilter.connect(waterfallGain);
-    waterfallGain.connect(ctx.destination);
+    waterfallGain.connect(outNode);
     wfSrc.start();
 
     // Soft Campfire Crackle layer (near Pinewood cabin firepit)
@@ -118,18 +124,19 @@ export function createAudio() {
     fireGain.gain.value = 0;
     fireSrc.connect(fireFilter);
     fireFilter.connect(fireGain);
-    fireGain.connect(ctx.destination);
+    fireGain.connect(outNode);
     fireSrc.start();
   }
 
   function createPanner(panVal = 0) {
+    const outNode = masterGain || ctx.destination;
     if (ctx && typeof ctx.createStereoPanner === 'function') {
       const p = ctx.createStereoPanner();
       p.pan.value = Math.max(-1, Math.min(1, panVal));
-      p.connect(ctx.destination);
+      p.connect(outNode);
       return p;
     }
-    return ctx.destination;
+    return outNode;
   }
 
   function playOwlHoot(pan = 0) {
@@ -399,7 +406,19 @@ export function createAudio() {
     }
   }
 
+  function setMuted(nextMuted) {
+    muted = Boolean(nextMuted);
+    if (masterGain && ctx) {
+      masterGain.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.04);
+    }
+    return muted;
+  }
+
   return {
+    get isMuted() {
+      return muted;
+    },
+    setMuted,
     startAmbience,
     playShutter,
     playDoorThud,
