@@ -1484,6 +1484,7 @@ coopChatInput?.addEventListener('keydown', (e) => {
 const urlRoom = new URLSearchParams(window.location.search).get('room');
 if (urlRoom && /^\d{4}$/.test(urlRoom) && coopJoinInput) {
   coopJoinInput.value = urlRoom;
+  openModal('coop');
 }
 
 let resetArmed = false;

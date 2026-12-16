@@ -7,10 +7,13 @@ const ROOM_PREFIX = 'meadowsnap-room-';
 const SEND_INTERVAL_MS = 66; // ~15 Hz
 const PEER_OPTIONS = {
   debug: 0,
+  pingInterval: 5000,
   config: {
+    iceCandidatePoolSize: 6,
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' },
       { urls: 'stun:stun.cloudflare.com:3478' },
       {
         urls: 'turn:openrelay.metered.ca:80',
@@ -497,6 +500,7 @@ export function createMultiplayer({
 
     p.on('connection', (conn) => {
       if (peer !== p) return;
+      if (conn.open) hostConns.set(conn.peer, conn);
       conn.on('open', () => {
         hostConns.set(conn.peer, conn);
       });
@@ -510,6 +514,12 @@ export function createMultiplayer({
         onFeedEvent?.({ kind: 'system', text: `${leftName} left the room` });
         broadcastFromHost({ type: 'peer-left', peerId: conn.peer, name: leftName });
       });
+    });
+
+    p.on('disconnected', () => {
+      if (peer === p && !p.destroyed) {
+        try { p.reconnect(); } catch {}
+      }
     });
 
     p.on('error', (err) => {
@@ -540,18 +550,19 @@ export function createMultiplayer({
 
     connectTimeout = setTimeout(() => {
       if (role === 'client' && (!hostConn || !hostConn.open)) {
-        emitStatus('error', `Room ${code} not found or timed out`);
+        emitStatus('error', `Room ${code} timed out (host offline or strict NAT)`);
         cleanupPeer();
       }
-    }, 10000);
+    }, 25000);
 
     p.on('open', (id) => {
       if (peer !== p) return;
       myPeerId = id;
-      const conn = p.connect(ROOM_PREFIX + code, { reliable: true });
+      emitStatus('connecting', `Dialing room ${code}…`);
+      const conn = p.connect(ROOM_PREFIX + code, { reliable: true, serialization: 'json' });
       hostConn = conn;
 
-      conn.on('open', () => {
+      const sendHello = () => {
         clearTimeout(connectTimeout);
         connectTimeout = null;
         conn.send({
@@ -562,7 +573,10 @@ export function createMultiplayer({
         emitStatus('connected', `Joined room ${code}`);
         emitRoster();
         onFeedEvent?.({ kind: 'system', text: `Joined room ${code}` });
-      });
+      };
+
+      if (conn.open) sendHello();
+      else conn.on('open', sendHello);
 
       conn.on('data', handleClientIncomingData);
 
