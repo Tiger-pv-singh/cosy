@@ -17,7 +17,7 @@ import { createCamoHide } from './hide.js';
 import { evaluateMissions } from './missions.js';
 import { buildSpeciesCard, computeGearStats, renderLaptopContent } from './laptop.js';
 import { APPEARANCE_OPTIONS, createAvatar, DEFAULT_APPEARANCE } from './avatar.js';
-import { createMultiplayer } from './multiplayer.js?v=wss2';
+import { createMultiplayer } from './multiplayer.js?v=wss3';
 
 const STORAGE_KEY = 'meadowsnap_save_v3';
 
@@ -136,9 +136,12 @@ const tbtnCam = document.getElementById('tbtn-cam');
 const tbtnSnap = document.getElementById('tbtn-snap');
 
 function detectMobileTouch() {
-  const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-  const touchCapable = (navigator.maxTouchPoints || 0) > 0 && window.innerWidth <= 1024;
-  return Boolean(coarse || touchCapable);
+  const uaMobile = /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent || '');
+  const onlyCoarse =
+    window.matchMedia &&
+    window.matchMedia('(pointer: coarse)').matches &&
+    !window.matchMedia('(any-pointer: fine)').matches;
+  return Boolean(uaMobile || onlyCoarse);
 }
 let isMobile = detectMobileTouch();
 function syncMobileClass() {

@@ -8,8 +8,63 @@ const BROKER_URLS = [
   'wss://broker.hivemq.com:8884/mqtt',
 ];
 const TOPIC_PREFIX = 'meadowsnap/v1/room/';
-const SEND_INTERVAL_MS = 80; // ~12.5 Hz
+const SEND_INTERVAL_MS = 90; // ~11 Hz
 const PEER_TIMEOUT_MS = 14000;
+
+function r2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function compactState(s) {
+  if (!s) return s;
+  return {
+    b: s.biomeId,
+    x: r2(s.x),
+    y: r2(s.y),
+    z: r2(s.z),
+    yw: r2(s.yaw),
+    m: s.moving ? 1 : 0,
+    sp: s.sprinting ? 1 : 0,
+    sn: s.sneaking ? 1 : 0,
+    dr: s.driving ? 1 : 0,
+    cx: r2(s.carX),
+    cy: r2(s.carY),
+    cz: r2(s.carZ),
+    cyw: r2(s.carYaw),
+    cl: s.carLights ? 1 : 0,
+    da: s.droneActive ? 1 : 0,
+    dx: r2(s.droneX),
+    dy: r2(s.droneY),
+    dz: r2(s.droneZ),
+    dyw: r2(s.droneYaw),
+  };
+}
+
+function expandState(c) {
+  if (!c) return c;
+  if ('x' in c && 'biomeId' in c) return c;
+  return {
+    biomeId: c.b || 'valley',
+    x: c.x || 0,
+    y: c.y || 0,
+    z: c.z || 0,
+    yaw: c.yw || 0,
+    moving: !!c.m,
+    sprinting: !!c.sp,
+    sneaking: !!c.sn,
+    driving: !!c.dr,
+    carX: c.cx || 0,
+    carY: c.cy || 0,
+    carZ: c.cz || 0,
+    carYaw: c.cyw || 0,
+    carLights: !!c.cl,
+    droneActive: !!c.da,
+    droneX: c.dx || 0,
+    droneY: c.dy || 0,
+    droneZ: c.dz || 0,
+    droneYaw: c.dyw || 0,
+  };
+}
 
 const _tmpPos = new THREE.Vector3();
 const _tmpCarPos = new THREE.Vector3();
@@ -189,6 +244,13 @@ export function createMultiplayer({
     car.setVehicle(meta.vehicleId || 'ranger');
     car.setVehicleColor(meta.vehicleColor || '#3f5e45');
     car.carGroup.visible = false;
+    // Remove extra SpotLights/shadow casters on remote cars so WebGL stays 60 FPS
+    const toRemove = [];
+    car.carGroup.traverse((obj) => {
+      if (obj.isSpotLight || obj.isPointLight) toRemove.push(obj);
+      if (obj.isMesh) obj.castShadow = false;
+    });
+    for (const l of toRemove) l.parent?.remove(l);
 
     const drone = createRemoteDroneMesh();
     drone.group.visible = false;
@@ -336,46 +398,36 @@ export function createMultiplayer({
     emitRoster();
   }
 
-  function buildHostSnapshotPlayers() {
+  function buildHostSnapshotPlayers(includeMeta = false) {
     const players = [
       {
         id: myPeerId,
         name: localName,
-        meta: localMeta,
-        state: hostLatestState || {
+        ...(includeMeta ? { meta: localMeta } : {}),
+        state: compactState(hostLatestState || {
           biomeId: localWorldMeta.biomeId,
           x: 0,
           y: 0,
           z: 0,
           yaw: 0,
-          moving: false,
-          sprinting: false,
-          sneaking: false,
-          driving: false,
-          carX: 0,
-          carY: 0,
-          carZ: 0,
-          carYaw: 0,
-          carLights: false,
-          droneActive: false,
-          droneX: 0,
-          droneY: 0,
-          droneZ: 0,
-          droneYaw: 0,
-        },
+        }),
       },
     ];
     for (const [id, entry] of remotePlayers) {
       players.push({
         id,
         name: entry.name,
-        meta: {
-          appearance: entry.appearance,
-          gear: entry.gear,
-          vehicleId: entry.vehicleId,
-          vehicleColor: entry.vehicleColor,
-        },
-        state: entry.state,
+        ...(includeMeta
+          ? {
+              meta: {
+                appearance: entry.appearance,
+                gear: entry.gear,
+                vehicleId: entry.vehicleId,
+                vehicleColor: entry.vehicleColor,
+              },
+            }
+          : {}),
+        state: compactState(entry.state),
       });
     }
     return players;
@@ -401,13 +453,13 @@ export function createMultiplayer({
         biomeId: localWorldMeta.biomeId,
         timeIndex: localWorldMeta.timeIndex,
         weatherIndex: localWorldMeta.weatherIndex,
-        players: buildHostSnapshotPlayers(),
+        players: buildHostSnapshotPlayers(true),
       });
     } else if (data.type === 'state') {
       const entry = remotePlayers.get(senderId);
       if (entry) {
         entry.lastSeen = Date.now();
-        applyRemoteState(entry, data.state);
+        applyRemoteState(entry, expandState(data.state));
       }
     } else if (data.type === 'look') {
       const entry = remotePlayers.get(senderId);
@@ -415,6 +467,14 @@ export function createMultiplayer({
         entry.lastSeen = Date.now();
         applyRemoteLook(entry, data);
         emitRoster();
+        publishJson(fromHostTopic(), {
+          type: 'welcome',
+          hostId: myPeerId,
+          biomeId: localWorldMeta.biomeId,
+          timeIndex: localWorldMeta.timeIndex,
+          weatherIndex: localWorldMeta.weatherIndex,
+          players: buildHostSnapshotPlayers(true),
+        });
       }
     } else if (data.type === 'photo') {
       const entry = remotePlayers.get(senderId);
@@ -480,7 +540,7 @@ export function createMultiplayer({
           const isNewPeer = !remotePlayers.has(p.id);
           const entry = createRemoteEntry(p.id, { name: p.name, ...(p.meta || {}) });
           if (isNewPeer || p.meta) applyRemoteLook(entry, { name: p.name, ...(p.meta || {}) });
-          if (p.state) applyRemoteState(entry, p.state);
+          if (p.state) applyRemoteState(entry, expandState(p.state));
         }
         for (const id of [...remotePlayers.keys()]) {
           if (!seen.has(id)) removeRemoteEntry(id);
@@ -694,6 +754,14 @@ export function createMultiplayer({
       publishJson(toHostTopic(), { type: 'look', from: myPeerId, name: localName, ...localMeta });
     } else if (role === 'host') {
       emitRoster();
+      publishJson(fromHostTopic(), {
+        type: 'welcome',
+        hostId: myPeerId,
+        biomeId: localWorldMeta.biomeId,
+        timeIndex: localWorldMeta.timeIndex,
+        weatherIndex: localWorldMeta.weatherIndex,
+        players: buildHostSnapshotPlayers(true),
+      });
     }
   }
 
@@ -748,7 +816,7 @@ export function createMultiplayer({
           players: buildHostSnapshotPlayers(),
         });
       } else if (role === 'client' && clientJoined) {
-        publishJson(toHostTopic(), { type: 'state', from: myPeerId, state: localState });
+        publishJson(toHostTopic(), { type: 'state', from: myPeerId, state: compactState(localState) });
       }
     }
 
