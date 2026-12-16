@@ -1629,6 +1629,31 @@ export function createWildlife(scene, world) {
   const wildlifeRoot = new THREE.Group();
   scene.add(wildlifeRoot);
 
+  // Pooled Ground Animal Footprints / Tracks (allows tracking rare mammals!)
+  const TRACK_SPECIES = new Set(['leopard', 'wolf', 'deer', 'moose', 'bear', 'ibex', 'camel', 'fox', 'arabianfox']);
+  const trackPool = [];
+  const TRACK_MAX = 72;
+  let trackCursor = 0;
+  const trackGeo = new THREE.CircleGeometry(0.11, 8);
+  trackGeo.rotateX(-Math.PI / 2);
+  for (let i = 0; i < TRACK_MAX; i++) {
+    const tMat = new THREE.MeshBasicMaterial({ color: 0x3b2f21, transparent: true, opacity: 0.0, depthWrite: false });
+    const tm = new THREE.Mesh(trackGeo, tMat);
+    tm.visible = false;
+    wildlifeRoot.add(tm);
+    trackPool.push({ mesh: tm, mat: tMat, age: 99 });
+  }
+  const dropTrack = (x, y, z, yaw, scale = 1.0) => {
+    const slot = trackPool[trackCursor];
+    trackCursor = (trackCursor + 1) % TRACK_MAX;
+    slot.mesh.position.set(x, y + 0.035, z);
+    slot.mesh.rotation.y = yaw;
+    slot.mesh.scale.set(scale, 1, scale * 1.35);
+    slot.age = 0;
+    slot.mesh.visible = true;
+    slot.mat.opacity = 0.42;
+  };
+
   const animals = [];
   const isDahariz = world.biomeId === 'dahariz';
   const isDarbat = world.biomeId === 'darbat';
@@ -2662,6 +2687,18 @@ export function createWildlife(scene, world) {
     const isPrey = (id) => id === 'rabbit' || id === 'plover' || id === 'raccoon';
     const colliders = world.colliders || [];
 
+    // Fade pooled animal tracks smoothly over 24 seconds
+    for (let i = 0; i < TRACK_MAX; i++) {
+      const tp = trackPool[i];
+      if (!tp.mesh.visible) continue;
+      tp.age += dt;
+      if (tp.age >= 24) {
+        tp.mesh.visible = false;
+      } else {
+        tp.mat.opacity = 0.42 * (1 - tp.age / 24);
+      }
+    }
+
     const resolveAnimalColliders = (a, radius = 0.65) => {
       if (a.soaring || a.aquatic || a.stationary) return;
       const px = a.group.position.x;
@@ -3210,6 +3247,17 @@ export function createWildlife(scene, world) {
           a.group.position.x = nx;
           a.group.position.z = nz;
           resolveAnimalColliders(a, a.speciesId === 'moose' || a.speciesId === 'camel' || a.speciesId === 'bear' ? 1.05 : 0.65);
+          if (TRACK_SPECIES.has(a.speciesId)) {
+            a.trackTimer = (a.trackTimer || 0) - dt;
+            if (a.trackTimer <= 0) {
+              a.trackTimer = a.state === 'flee' ? 0.35 : 0.72;
+              const ty = getTerrainHeight(a.group.position.x, a.group.position.z);
+              if (ty > WATER_LEVEL + 0.05) {
+                const sc = a.speciesId === 'moose' || a.speciesId === 'camel' || a.speciesId === 'bear' ? 1.35 : 0.9;
+                dropTrack(a.group.position.x, ty, a.group.position.z, a.group.rotation.y, sc);
+              }
+            }
+          }
 
           const diff =
             (((a.wanderHeading - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;

@@ -84,6 +84,9 @@
       <div class="pill subtle" id="time-pill-top">
         🌅 <span id="time-label">Sunny Noon</span>
       </div>
+      <div class="pill subtle" id="weather-pill-top">
+        <span id="weather-label">☀️ Clear</span>
+      </div>
       <button class="hud-btn" id="btn-guide">
         📖 Pocket Guide <span class="kbd">Tab</span>
       </button>
@@ -183,6 +186,9 @@
 
       <div id="touch-actions">
         <div class="touch-row touch-row-secondary">
+          <button type="button" class="touch-btn touch-sm" id="tbtn-view" title="View">👁</button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-tripod" title="Tripod">📐</button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-whistle" title="Whistle">🎵</button>
           <button type="button" class="touch-btn touch-sm" id="tbtn-sneak" title="Sneak">🐾</button>
           <button type="button" class="touch-btn touch-sm" id="tbtn-hide" title="Camo Hide">🏕</button>
           <button type="button" class="touch-btn touch-sm" id="tbtn-trailcam" title="Trail Cam">📡</button>
@@ -334,8 +340,12 @@
           <div class="swatch-row" id="mir-hair-color"></div>
         </div>
         <div class="mirror-group">
-          <div class="mirror-label">Hat</div>
+          <div class="mirror-label">Hat / Headwear</div>
           <div class="pill-choice-row" id="mir-hat"></div>
+        </div>
+        <div class="mirror-group">
+          <div class="mirror-label">Beard</div>
+          <div class="pill-choice-row" id="mir-beard"></div>
         </div>
         <div class="mirror-group">
           <div class="mirror-label">Jacket Color</div>
@@ -344,6 +354,10 @@
         <div class="mirror-group">
           <div class="mirror-label">Pants Color</div>
           <div class="swatch-row" id="mir-pants"></div>
+        </div>
+        <div class="mirror-group">
+          <div class="mirror-label">Backpack Color</div>
+          <div class="swatch-row" id="mir-pack"></div>
         </div>
         <div class="mirror-group mirror-row-inline">
           <span class="mirror-label">Glasses</span>

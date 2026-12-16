@@ -5,6 +5,7 @@ import {
   getActiveBiomeId,
   setActiveBiomeId,
   TIME_PRESETS,
+  WEATHER_MODES,
 } from './world.js';
 import { createWildlife, SPECIES_CATALOG } from './wildlife.js';
 import { createCar } from './car.js';
@@ -45,6 +46,7 @@ const stanceIndicator = document.getElementById('stance-indicator');
 const staminaFill = document.getElementById('stamina-fill');
 const timePillTop = document.getElementById('time-pill-top');
 const timeLabel = document.getElementById('time-label');
+const weatherLabel = document.getElementById('weather-label');
 const biomeLabel = document.getElementById('biome-label');
 
 const interactPrompt = document.getElementById('interact-prompt');
@@ -57,7 +59,7 @@ const trailCamCountEl = document.getElementById('trailcam-count');
 const trailCamToast = document.getElementById('trailcam-toast');
 const oobWarningEl = document.getElementById('oob-warning');
 const oobTextEl = document.getElementById('oob-text');
-const SOFT_BOUND_RADIUS = 114;
+const SOFT_BOUND_RADIUS = 146;
 const OOB_RETURN_DELAY = 2.0;
 let oobTimer = 0;
 const binocularsOverlay = document.getElementById('binoculars-overlay');
@@ -80,6 +82,9 @@ const mobileControlsEl = document.getElementById('mobile-controls');
 const touchJoystickEl = document.getElementById('touch-joystick');
 const touchJoystickKnob = document.getElementById('touch-joystick-knob');
 const touchDroneRow = document.getElementById('touch-drone-row');
+const tbtnView = document.getElementById('tbtn-view');
+const tbtnTripod = document.getElementById('tbtn-tripod');
+const tbtnWhistle = document.getElementById('tbtn-whistle');
 const tbtnSneak = document.getElementById('tbtn-sneak');
 const tbtnHide = document.getElementById('tbtn-hide');
 const tbtnTrailCam = document.getElementById('tbtn-trailcam');
@@ -448,6 +453,8 @@ function loadSave() {
         xp: Math.max(0, Math.round(Number(parsed.xp) || 0)),
         completedMissions: Array.isArray(parsed.completedMissions) ? parsed.completedMissions : [],
         trailCamLog: Array.isArray(parsed.trailCamLog) ? parsed.trailCamLog.slice(0, 30) : [],
+        vehicleColor: typeof parsed.vehicleColor === 'string' ? parsed.vehicleColor : '#3f5e45',
+        records: parsed.records && typeof parsed.records === 'object' ? parsed.records : {},
         appearance: parsed.appearance && typeof parsed.appearance === 'object' ? { ...DEFAULT_APPEARANCE, ...parsed.appearance } : { ...DEFAULT_APPEARANCE },
         album: sanitizeAlbum(parsed.album),
       };
@@ -480,9 +487,11 @@ if (!saveState.appearance || typeof saveState.appearance !== 'object') {
 }
 let cachedGear = computeGearStats(saveState);
 car.setVehicle(saveState.equippedVehicle || 'ranger');
+car.setVehicleColor(saveState.vehicleColor || '#3f5e45');
 
 // 3D Player Avatar (visible in Third-Person, Wide Orbit, and seated inside vehicles!)
 const playerAvatar = createAvatar(saveState.appearance);
+playerAvatar.setCameraRig(cachedGear);
 scene.add(playerAvatar.group);
 playerAvatar.group.visible = false;
 
@@ -507,6 +516,7 @@ function ensureMirrorPreview() {
   keyL.position.set(2.5, 4, 3);
   mirrorScene.add(keyL);
   mirrorAvatar = createAvatar(saveState.appearance);
+  mirrorAvatar.setCameraRig(cachedGear);
   mirrorScene.add(mirrorAvatar.group);
 
   mirrorPreviewCanvas.addEventListener('pointerdown', (e) => { mirrorDragX = e.clientX; });
@@ -563,8 +573,10 @@ function buildMirrorUI() {
   renderPills('mir-hair-style', APPEARANCE_OPTIONS.hairStyles, 'hairStyle');
   renderSwatches('mir-hair-color', APPEARANCE_OPTIONS.hairColors, 'hairColor');
   renderPills('mir-hat', APPEARANCE_OPTIONS.hatStyles, 'hatStyle');
+  renderPills('mir-beard', APPEARANCE_OPTIONS.beardStyles, 'beardStyle');
   renderSwatches('mir-jacket', APPEARANCE_OPTIONS.jacketColors, 'jacket');
   renderSwatches('mir-pants', APPEARANCE_OPTIONS.pantsColors, 'pants');
+  renderSwatches('mir-pack', APPEARANCE_OPTIONS.packColors, 'packColor');
   if (mirGlassesBtn) {
     mirGlassesBtn.textContent = saveState.appearance.glasses ? 'On' : 'Off';
     mirGlassesBtn.className = saveState.appearance.glasses ? 'btn-primary' : 'btn-secondary';
@@ -588,6 +600,14 @@ function persistSave() {
 let hasStarted = false;
 let renderedOnce = false;
 let timeIndex = 1;
+let weatherIndex = 0;
+
+function setWeather(idx) {
+  weatherIndex = idx % WEATHER_MODES.length;
+  const w = WEATHER_MODES[weatherIndex];
+  world.applyWeather?.(w.id);
+  if (weatherLabel) weatherLabel.textContent = w.label;
+}
 let isAiming = false;
 let activeModal = null; // 'laptop' | 'rest' | 'pocket' | 'sitting' | null
 let activeWinApp = 'photos';
@@ -727,6 +747,7 @@ function switchBiome(biomeId) {
 
   world = createWorld(scene, biome.id);
   world.applyTimePreset(TIME_PRESETS[timeIndex]);
+  world.applyWeather?.(WEATHER_MODES[weatherIndex].id);
   wildlife = createWildlife(scene, world);
 
   car.setWorld(world);
@@ -775,6 +796,8 @@ function refreshLaptopUI() {
         saveState.credits -= item.price;
         saveState.ownedGear.push(item.id);
         cachedGear = computeGearStats(saveState);
+        playerAvatar.setCameraRig(cachedGear);
+        mirrorAvatar?.setCameraRig(cachedGear);
         updateTrailCamCountLabel();
         persistSave();
         updateHudStats();
@@ -788,6 +811,8 @@ function refreshLaptopUI() {
         saveState.ownedBodies.push(body.id);
         saveState.equippedBody = body.id;
         cachedGear = computeGearStats(saveState);
+        playerAvatar.setCameraRig(cachedGear);
+        mirrorAvatar?.setCameraRig(cachedGear);
         updateTrailCamCountLabel();
         persistSave();
         updateHudStats();
@@ -799,6 +824,8 @@ function refreshLaptopUI() {
       if (saveState.ownedBodies.includes(bodyId)) {
         saveState.equippedBody = bodyId;
         cachedGear = computeGearStats(saveState);
+        playerAvatar.setCameraRig(cachedGear);
+        mirrorAvatar?.setCameraRig(cachedGear);
         persistSave();
         refreshLaptopUI();
       }
@@ -809,6 +836,8 @@ function refreshLaptopUI() {
         saveState.ownedLenses.push(lens.id);
         saveState.equippedLens = lens.id;
         cachedGear = computeGearStats(saveState);
+        playerAvatar.setCameraRig(cachedGear);
+        mirrorAvatar?.setCameraRig(cachedGear);
         updateTrailCamCountLabel();
         persistSave();
         updateHudStats();
@@ -820,6 +849,8 @@ function refreshLaptopUI() {
       if (saveState.ownedLenses.includes(lensId)) {
         saveState.equippedLens = lensId;
         cachedGear = computeGearStats(saveState);
+        playerAvatar.setCameraRig(cachedGear);
+        mirrorAvatar?.setCameraRig(cachedGear);
         persistSave();
         refreshLaptopUI();
       }
@@ -827,6 +858,14 @@ function refreshLaptopUI() {
     onSelectFinish: (finishId) => {
       saveState.cameraFinish = finishId;
       cachedGear = computeGearStats(saveState);
+      playerAvatar.setCameraRig(cachedGear);
+      mirrorAvatar?.setCameraRig(cachedGear);
+      persistSave();
+      refreshLaptopUI();
+    },
+    onSelectVehicleColor: (hex) => {
+      saveState.vehicleColor = hex;
+      car.setVehicleColor(hex);
       persistSave();
       refreshLaptopUI();
     },
@@ -897,6 +936,26 @@ function renderPocketGuide() {
       });
     }
     pocketTravelBar.appendChild(tBtn);
+  });
+
+  const wSep = document.createElement('span');
+  wSep.className = 'pocket-travel-label';
+  wSep.style.marginLeft = '10px';
+  wSep.textContent = '🌦️ Weather:';
+  pocketTravelBar.appendChild(wSep);
+  WEATHER_MODES.forEach((wm, idx) => {
+    const wBtn = document.createElement('button');
+    const active = idx === weatherIndex;
+    wBtn.className = active ? 'btn-owned' : 'btn-secondary';
+    wBtn.disabled = active;
+    wBtn.textContent = wm.label;
+    if (!active) {
+      wBtn.addEventListener('click', () => {
+        setWeather(idx);
+        renderPocketGuide();
+      });
+    }
+    pocketTravelBar.appendChild(wBtn);
   });
 
   pocketGrid.innerHTML = '';
@@ -981,11 +1040,28 @@ function takePhoto() {
   const existing = saveState.album[animal.speciesId];
   const isNew = !existing;
 
-  // Rebalanced economy (0.72x base payout) for slower, rewarding progression
-  const balancedPayout = Math.max(8, Math.round(payout * 0.72));
+  // Moody Weather (+30%) & Rebalanced economy (0.72x base payout)
+  const wMode = WEATHER_MODES[weatherIndex];
+  const weatherMult = wMode.id === 'mist' || wMode.id === 'rain' ? 1.3 : 1.0;
+  const balancedPayout = Math.max(8, Math.round(payout * 0.72 * weatherMult));
   const earned = isNew || points > existing.points ? balancedPayout : Math.max(3, Math.round(balancedPayout * 0.15));
   saveState.credits += earned;
   saveState.xp = (saveState.xp || 0) + (isNew ? 45 + stars * 15 : points > existing.points ? 25 : 8);
+
+  const shotDist = Math.round(camera.position.distanceTo(animal.group.position));
+  if (!saveState.records || typeof saveState.records !== 'object') saveState.records = {};
+  if (points > (saveState.records.bestScore || 0)) {
+    saveState.records.bestScore = points;
+    saveState.records.bestSpecies = animal.name;
+  }
+  if (shotDist > (saveState.records.longestDist || 0)) {
+    saveState.records.longestDist = shotDist;
+    saveState.records.longestSpecies = animal.name;
+  }
+  if (!saveState.records.closestDist || shotDist < saveState.records.closestDist) {
+    saveState.records.closestDist = shotDist;
+    saveState.records.closestSpecies = animal.name;
+  }
 
   if (isNew || points > existing.points) {
     saveState.album[animal.speciesId] = {
@@ -994,6 +1070,8 @@ function takePhoto() {
       stars,
       payout: balancedPayout,
       behavior,
+      lens: cachedGear.lens.shortName,
+      dist: shotDist,
     };
     world.updateGalleryFrames?.(saveState.album);
   }
@@ -1569,6 +1647,34 @@ if (tbtnSnap) {
   tbtnSnap.addEventListener('touchcancel', endSnap, { passive: true });
 }
 
+bindTap(tbtnView, () => {
+  if (drone.piloting) return;
+  if (player.isDriving) {
+    player.toggleCarCam();
+  } else {
+    const m = player.cycleViewMode();
+    const label = m === 'third' ? 'Third-Person View' : m === 'wide' ? 'Wide Orbit View' : 'First-Person View';
+    showTrailCamToast(`👁 ${label}`);
+  }
+});
+
+bindTap(tbtnTripod, () => {
+  if (!player.isDriving && !drone.piloting) {
+    tripodActive = !tripodActive;
+    tbtnTripod?.classList.toggle('active', tripodActive);
+    showTrailCamToast(tripodActive ? '📷 Tripod Deployed (0% Sway)' : '📷 Tripod Packed');
+  }
+});
+
+bindTap(tbtnWhistle, () => {
+  if (!player.isDriving && !drone.piloting && whistleCooldown <= 0) {
+    whistleCooldown = 6.0;
+    audio.playWhistle?.();
+    const n = wildlife.attractNearby?.(player.playerPos, 28) || 0;
+    showTrailCamToast(n > 0 ? `🎵 Whistle called ${n} curious ${n === 1 ? 'animal' : 'animals'}!` : '🎵 Whistle echoed across the reserve...');
+  }
+});
+
 bindTap(tbtnSneak, () => {
   mobileSneakOn = !mobileSneakOn;
   if (mobileSneakOn) player.keys.add('KeyC');
@@ -1653,6 +1759,7 @@ updateTrailCamCountLabel();
 applyFilmFilterVisuals();
 world.updateGalleryFrames?.(saveState.album);
 setTimeOfDay(1);
+setWeather(0);
 
 const clock = new THREE.Clock();
 

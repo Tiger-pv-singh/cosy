@@ -713,11 +713,19 @@ export function createCar(scene, world) {
     vanBodyGroup.visible = activeVehicleId === 'van';
   }
 
+  function setVehicleColor(hex) {
+    if (!hex) return;
+    sageMat.color.set(hex);
+    buggyMat.color.set(hex);
+    vanStripeMat.color.set(hex);
+  }
+
   return {
     carGroup,
     update,
     setWorld,
     setVehicle,
+    setVehicleColor,
     teleportTo,
     setHeadlights,
     getExitPosition,

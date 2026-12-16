@@ -13,10 +13,19 @@ export const APPEARANCE_OPTIONS = {
     { id: 'cap', label: 'Field Cap' },
     { id: 'bucket', label: 'Bucket Hat' },
     { id: 'beanie', label: 'Beanie' },
+    { id: 'turban', label: 'Omani Turban' },
+    { id: 'safari', label: 'Safari Helmet' },
+    { id: 'bandana', label: 'Bandana' },
     { id: 'none', label: 'No Hat' },
+  ],
+  beardStyles: [
+    { id: 'none', label: 'Clean' },
+    { id: 'stubble', label: 'Goatee' },
+    { id: 'full', label: 'Full Beard' },
   ],
   jacketColors: ['#3f5e45', '#b89a6a', '#b5563b', '#2c4c6b', '#565c42', '#3a3d45'],
   pantsColors: ['#36322d', '#5c5042', '#2d3f54', '#4d5d43', '#1f2226'],
+  packColors: ['#8b6742', '#3d5a42', '#383d46', '#9e5332', '#bfa57d'],
 };
 
 export const DEFAULT_APPEARANCE = {
@@ -24,8 +33,10 @@ export const DEFAULT_APPEARANCE = {
   hairStyle: 'short',
   hairColor: '#211a16',
   hatStyle: 'cap',
+  beardStyle: 'none',
   jacket: '#3f5e45',
   pants: '#36322d',
+  packColor: '#8b6742',
   glasses: false,
 };
 
@@ -40,6 +51,10 @@ export function createAvatar(initialLook = DEFAULT_APPEARANCE) {
   const packMat = new THREE.MeshStandardMaterial({ color: 0x8b6742, roughness: 0.86 });
   const hatMat = new THREE.MeshStandardMaterial({ color: 0x4b5c42, roughness: 0.82 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.35 });
+  const camBodyMat = new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.35, metalness: 0.25 });
+  const camAccentMat = new THREE.MeshStandardMaterial({ color: 0xc92a2a, roughness: 0.3 });
+  const camBarrelMat = new THREE.MeshStandardMaterial({ color: 0x22252b, roughness: 0.3, metalness: 0.35 });
+  const camRingMat = new THREE.MeshStandardMaterial({ color: 0xc92a2a, roughness: 0.25 });
   const lensMat = new THREE.MeshStandardMaterial({ color: 0x62a8c9, roughness: 0.1, metalness: 0.7 });
 
   // Torso / Jacket
@@ -53,14 +68,27 @@ export function createAvatar(initialLook = DEFAULT_APPEARANCE) {
   collar.position.y = 1.41;
   group.add(collar);
 
-  // Cross-body camera hanging on chest
-  const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.09), darkMat);
-  camBody.position.set(0.06, 1.08, 0.16);
-  group.add(camBody);
-  const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.08, 10), lensMat);
-  camLens.rotation.x = Math.PI / 2;
-  camLens.position.set(0.06, 1.08, 0.22);
-  group.add(camLens);
+  // Cross-body camera hanging on chest (dynamically matches your equipped body, finish & lens!)
+  const camGroup = new THREE.Group();
+  camGroup.position.set(0.06, 1.08, 0.16);
+  const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.105, 0.085), camBodyMat);
+  camGroup.add(camBody);
+  const camGrip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 0.025), camAccentMat);
+  camGrip.position.set(-0.065, -0.005, 0.04);
+  camGroup.add(camGrip);
+  const camLensBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.044, 0.12, 12), camBarrelMat);
+  camLensBarrel.rotation.x = Math.PI / 2;
+  camLensBarrel.position.set(0.01, 0, 0.08);
+  camGroup.add(camLensBarrel);
+  const camLensRing = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.016, 12), camRingMat);
+  camLensRing.rotation.x = Math.PI / 2;
+  camLensRing.position.set(0.01, 0, 0.12);
+  camGroup.add(camLensRing);
+  const camGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.01, 12), lensMat);
+  camGlass.rotation.x = Math.PI / 2;
+  camGlass.position.set(0.01, 0, 0.145);
+  camGroup.add(camGlass);
+  group.add(camGroup);
 
   // Cozy Explorer Backpack
   const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.18), packMat);
@@ -168,6 +196,66 @@ export function createAvatar(initialLook = DEFAULT_APPEARANCE) {
   hatBeanie.add(bnCuff);
   headGroup.add(hatBeanie);
 
+  // Omani Mussar / Turban (sculpted layered wrap + crisp crown folds)
+  const hatTurban = new THREE.Group();
+  const turbanMat = new THREE.MeshStandardMaterial({ color: 0xefe7d6, roughness: 0.86 });
+  const turbanTrimMat = new THREE.MeshStandardMaterial({ color: 0x9e322e, roughness: 0.78 });
+  const turbBase = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.205, 0.18, 16), turbanMat);
+  turbBase.position.y = 0.13;
+  hatTurban.add(turbBase);
+  const turbWrap1 = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.048, 8, 18), turbanMat);
+  turbWrap1.rotation.x = Math.PI * 0.48;
+  turbWrap1.rotation.y = 0.18;
+  turbWrap1.position.y = 0.10;
+  hatTurban.add(turbWrap1);
+  const turbWrap2 = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.042, 8, 18), turbanTrimMat);
+  turbWrap2.rotation.x = Math.PI * 0.52;
+  turbWrap2.rotation.y = -0.22;
+  turbWrap2.position.y = 0.16;
+  hatTurban.add(turbWrap2);
+  const turbTop = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.48), turbanMat);
+  turbTop.position.y = 0.19;
+  hatTurban.add(turbTop);
+  headGroup.add(hatTurban);
+
+  // Safari Pith Helmet
+  const hatSafari = new THREE.Group();
+  const safMat = new THREE.MeshStandardMaterial({ color: 0xd6c39c, roughness: 0.8 });
+  const safDome = new THREE.Mesh(new THREE.SphereGeometry(0.205, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), safMat);
+  safDome.position.y = 0.05;
+  hatSafari.add(safDome);
+  const safBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.03, 16), safMat);
+  safBrim.scale.set(0.92, 1.0, 1.15);
+  safBrim.position.y = 0.055;
+  hatSafari.add(safBrim);
+  headGroup.add(hatSafari);
+
+  // Explorer Bandana
+  const hatBandana = new THREE.Group();
+  const bandMat = new THREE.MeshStandardMaterial({ color: 0xc24932, roughness: 0.85 });
+  const bandWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.192, 0.09, 16), bandMat);
+  bandWrap.position.y = 0.065;
+  hatBandana.add(bandWrap);
+  const bandKnot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), bandMat);
+  bandKnot.position.set(0, 0.06, -0.21);
+  hatBandana.add(bandKnot);
+  headGroup.add(hatBandana);
+
+  // Facial Hair / Beard Styles
+  const beardStubble = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.09, 10), hairMat);
+  beardStubble.position.set(0, -0.1, 0.095);
+  headGroup.add(beardStubble);
+
+  const beardFull = new THREE.Group();
+  const bfJaw = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55), hairMat);
+  bfJaw.scale.set(0.96, 1.08, 1.02);
+  bfJaw.position.set(0, -0.04, 0.025);
+  beardFull.add(bfJaw);
+  const bfChin = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.08, 6, 8), hairMat);
+  bfChin.position.set(0, -0.14, 0.095);
+  beardFull.add(bfChin);
+  headGroup.add(beardFull);
+
   // Articulated Arms
   const makeArm = (sx) => {
     const p = new THREE.Group();
@@ -209,6 +297,7 @@ export function createAvatar(initialLook = DEFAULT_APPEARANCE) {
     hairMat.color.set(look.hairColor);
     jacketMat.color.set(look.jacket);
     pantsMat.color.set(look.pants);
+    packMat.color.set(look.packColor || DEFAULT_APPEARANCE.packColor);
     glassesGroup.visible = Boolean(look.glasses);
 
     hairShort.visible = look.hairStyle === 'short';
@@ -219,6 +308,29 @@ export function createAvatar(initialLook = DEFAULT_APPEARANCE) {
     hatCap.visible = look.hatStyle === 'cap';
     hatBucket.visible = look.hatStyle === 'bucket';
     hatBeanie.visible = look.hatStyle === 'beanie';
+    hatTurban.visible = look.hatStyle === 'turban';
+    hatSafari.visible = look.hatStyle === 'safari';
+    hatBandana.visible = look.hatStyle === 'bandana';
+
+    beardStubble.visible = look.beardStyle === 'stubble';
+    beardFull.visible = look.beardStyle === 'full';
+  }
+
+  function setCameraRig(stats) {
+    if (!stats) return;
+    if (stats.finish) {
+      camBodyMat.color.set(stats.finish.bodyHex || '#1b1d21');
+      camAccentMat.color.set(stats.finish.accentHex || '#c92a2a');
+    }
+    if (stats.lens) {
+      camBarrelMat.color.set(stats.lens.barrelHex || '#22252b');
+      camRingMat.color.set(stats.lens.ringColor || '#c92a2a');
+      const lenScale = stats.maxMm >= 550 ? 2.1 : stats.maxMm >= 350 ? 1.55 : stats.maxMm >= 180 ? 1.2 : 0.85;
+      camLensBarrel.scale.set(1, lenScale, 1);
+      camLensBarrel.position.z = 0.04 + 0.055 * lenScale;
+      camLensRing.position.z = 0.04 + 0.095 * lenScale;
+      camGlass.position.z = 0.04 + 0.115 * lenScale;
+    }
   }
 
   function animate(dt, elapsed, { moving = false, sprinting = false, sneaking = false, seated = false } = {}) {
@@ -264,5 +376,5 @@ export function createAvatar(initialLook = DEFAULT_APPEARANCE) {
   }
 
   applyAppearance(initialLook);
-  return { group, applyAppearance, animate, dispose };
+  return { group, applyAppearance, setCameraRig, animate, dispose };
 }

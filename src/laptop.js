@@ -139,6 +139,14 @@ export const CAMERA_FINISHES = [
   { id: 'silver_retro', name: 'Silver Classic', bodyHex: '#c9cfd6', accentHex: '#20242a' },
 ];
 
+export const VEHICLE_FINISHES = [
+  { id: 'sage', name: 'Forest Sage', hex: '#3f5e45' },
+  { id: 'tan', name: 'Desert Tan', hex: '#c8a974' },
+  { id: 'amber', name: 'Sunset Amber', hex: '#d97c28' },
+  { id: 'slate', name: 'Midnight Slate', hex: '#354352' },
+  { id: 'alpine', name: 'Alpine White', hex: '#d7ddd8' },
+];
+
 export const GEAR_SHOP_ITEMS = [
   {
     id: 'softBoots',
@@ -276,14 +284,23 @@ export function buildSpeciesCard(species, entry) {
   descEl.textContent = species.description;
 
   const chipEl = document.createElement('span');
-  chipEl.className = `biome-chip ${species.biome === 'dahariz' ? 'dahariz' : ''}`;
-  chipEl.textContent = species.biome === 'dahariz' ? '🌴 Khor Al Dahariz' : '🌲 Pinewood Valley';
+  chipEl.className = `biome-chip ${species.biome === 'dahariz' || species.biome === 'darbat' ? 'dahariz' : ''}`;
+  chipEl.textContent =
+    species.biome === 'darbat'
+      ? '💧 Wadi Darbat'
+      : species.biome === 'dahariz'
+      ? '🌴 Khor Al Dahariz'
+      : '🌲 Pinewood Valley';
 
   const footEl = document.createElement('div');
   footEl.className = 'guide-card-footer';
-  footEl.textContent = entry
-    ? `Best: ${Math.round(Number(entry.points) || 0)} pts ($${Math.round(Number(entry.payout) || 0)}) • ${String(entry.behavior || '')}`
-    : `Rarity: ${species.rarity} • Base $${species.basePay}`;
+  if (entry) {
+    const lensInfo = entry.lens ? ` • ${entry.lens}` : '';
+    const distInfo = entry.dist ? ` • ${entry.dist}m` : '';
+    footEl.textContent = `Best: ${Math.round(Number(entry.points) || 0)} pts ($${Math.round(Number(entry.payout) || 0)}) • ${String(entry.behavior || '')}${lensInfo}${distInfo}`;
+  } else {
+    footEl.textContent = `Rarity: ${species.rarity} • Base $${species.basePay}`;
+  }
 
   card.append(thumb, titleRow, chipEl, descEl, footEl);
   return card;
@@ -309,6 +326,7 @@ export function renderLaptopContent({
   onSelectFinish,
   onBuyVehicle,
   onEquipVehicle,
+  onSelectVehicleColor,
   activeTrailCams = 0,
 }) {
   const stats = computeGearStats(state);
@@ -587,7 +605,28 @@ export function renderLaptopContent({
       });
     }
 
-    addSectionTitle('🚙 Vehicles & Mobile Base');
+    addSectionTitle('🚙 Vehicles & Paint Garage');
+    const paintRow = document.createElement('div');
+    paintRow.className = 'rig-finishes';
+    paintRow.style.gridColumn = '1 / -1';
+    paintRow.style.background = '#fffdf8';
+    paintRow.style.padding = '10px 14px';
+    paintRow.style.borderRadius = '10px';
+    paintRow.style.border = '1.5px solid rgba(110, 95, 79, 0.16)';
+    const pLbl = document.createElement('span');
+    pLbl.textContent = 'Garage Paint:';
+    paintRow.appendChild(pLbl);
+    const activeVehColor = state.vehicleColor || '#3f5e45';
+    for (const vf of VEHICLE_FINISHES) {
+      const sw = document.createElement('button');
+      sw.className = `finish-swatch ${vf.hex === activeVehColor ? 'active' : ''}`;
+      sw.title = vf.name;
+      sw.style.background = vf.hex;
+      sw.addEventListener('click', () => onSelectVehicleColor?.(vf.hex));
+      paintRow.appendChild(sw);
+    }
+    shopEl.appendChild(paintRow);
+
     const ownedVehicles = new Set(state.ownedVehicles || ['ranger']);
     for (const v of VEHICLES) {
       makeRigCard({
@@ -646,6 +685,7 @@ export function renderLaptopContent({
     grid.className = 'sys-grid';
     const rank = getRankInfo(state.xp || 0);
     const vehicleObj = VEHICLES.find((v) => v.id === (state.equippedVehicle || 'ranger')) || VEHICLES[0];
+    const rec = state.records || {};
     const rows = [
       ['Operating System', 'FieldOS 11 Pro (Cabin Edition)'],
       ['Photographer Rank', `Lv ${rank.current.level} ${rank.current.title} (${state.xp || 0} XP)`],
@@ -657,6 +697,10 @@ export function renderLaptopContent({
       ['Species Logged', `${discovered} / ${SPECIES_CATALOG.length} Species`],
       ['Total Score', `${totalPts} pts`],
       ['4x4 Drivetrain', stats.turboTires ? 'All-Terrain Turbo Kit' : 'Stock Drivetrain'],
+      ['🏆 Highest Single Shot', rec.bestScore ? `${rec.bestScore} pts (${rec.bestSpecies || 'Wildlife'})` : '—'],
+      ['🔭 Longest Snipe', rec.longestDist ? `${rec.longestDist}m (${rec.longestSpecies || 'Wildlife'})` : '—'],
+      ['🐾 Closest Approach', rec.closestDist ? `${rec.closestDist}m (${rec.closestSpecies || 'Wildlife'})` : '—'],
+      ['⭐ 3-Star Photos', `${Object.values(state.album).filter((e) => e && e.stars === 3).length} Species`],
     ];
     for (const [lbl, val] of rows) {
       const c = document.createElement('div');

@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 
-export const WORLD_RADIUS = 195;
+export const WORLD_RADIUS = 230;
+
+export const WEATHER_MODES = [
+  { id: 'clear', label: '☀️ Clear' },
+  { id: 'mist', label: '🌫️ Misty Fog' },
+  { id: 'rain', label: '🌧️ Khareef Rain' },
+];
 export const POND_CENTER = new THREE.Vector2(38, -24);
 export const POND_RADIUS = 16.0;
 export const WATER_LEVEL = -0.45;
@@ -2090,6 +2096,34 @@ export function createWorld(scene, biomeId = 'valley') {
       pos: new THREE.Vector3(-46.2, CABIN_FLOOR_Y + 1.25, 42.9),
       radius: 3.0,
     });
+
+    // Northern Birch & Autumn Maple Sub-Zone (adds colorful woodland diversity!)
+    const birchTrunkMat = new THREE.MeshStandardMaterial({ color: 0xe6e0d2, roughness: 0.85 });
+    const autumnGoldMat = new THREE.MeshStandardMaterial({ color: 0xd98e32, roughness: 0.86 });
+    const autumnRedMat = new THREE.MeshStandardMaterial({ color: 0xc25438, roughness: 0.86 });
+    for (let i = 0; i < 24; i++) {
+      const bx = -62 + rand() * 58;
+      const bz = -92 + rand() * 38;
+      if (isDeepWater(bx, bz) || getRoadDistance(bx, bz) < 4.5) continue;
+      const by = getTerrainHeight(bx, bz);
+      const bg = new THREE.Group();
+      const bh = 4.2 + rand() * 2.4;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, bh, 7), birchTrunkMat);
+      trunk.position.y = bh * 0.5;
+      trunk.castShadow = true;
+      bg.add(trunk);
+      const foliage = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(1.8 + rand() * 0.9, 1),
+        i % 2 === 0 ? autumnGoldMat : autumnRedMat
+      );
+      foliage.scale.set(1.15, 0.85, 1.15);
+      foliage.position.y = bh + 0.35;
+      foliage.castShadow = true;
+      bg.add(foliage);
+      bg.position.set(bx, by, bz);
+      worldRoot.add(bg);
+      colliders.push({ x: bx, z: bz, r: 0.4 });
+    }
   }
 
   // Ambient Butterflies (both biomes)
@@ -2136,21 +2170,72 @@ export function createWorld(scene, biomeId = 'valley') {
   };
   worldRoot.add(new THREE.Points(ffGeo, ffMat));
 
+  // Dynamic Weather System (Rain Streaks + Water Ripples)
+  const rainCount = 650;
+  const rainPos = new Float32Array(rainCount * 3);
+  for (let i = 0; i < rainCount; i++) {
+    rainPos[i * 3] = (rand() - 0.5) * 68;
+    rainPos[i * 3 + 1] = rand() * 24;
+    rainPos[i * 3 + 2] = (rand() - 0.5) * 68;
+  }
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+  const rainMat = new THREE.PointsMaterial({
+    color: 0xd9eef7,
+    size: 0.16,
+    transparent: true,
+    opacity: 0.58,
+    depthWrite: false,
+  });
+  const rainPoints = new THREE.Points(rainGeo, rainMat);
+  rainPoints.visible = false;
+  worldRoot.add(rainPoints);
+
+  const rippleRings = [];
+  const rippleGeo = new THREE.RingGeometry(0.18, 0.28, 16);
+  rippleGeo.rotateX(-Math.PI / 2);
+  for (let i = 0; i < 14; i++) {
+    const rm = new THREE.MeshBasicMaterial({ color: 0xe6f7fc, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(rippleGeo, rm);
+    ring.position.set((rand() - 0.5) * 38, WATER_LEVEL + 0.04, (rand() - 0.5) * 38);
+    ring.visible = false;
+    worldRoot.add(ring);
+    rippleRings.push({ mesh: ring, phase: rand() });
+  }
+
+  let activeWeatherId = 'clear';
+  let activeTimePreset = TIME_PRESETS[1];
+
+  function applyWeather(weatherId) {
+    activeWeatherId = weatherId || 'clear';
+    rainPoints.visible = activeWeatherId === 'rain';
+    for (const r of rippleRings) r.mesh.visible = activeWeatherId === 'rain';
+    applyTimePreset(activeTimePreset);
+  }
+
   let baseCabinLightIntensity = 1.6;
   const currentSunDir = new THREE.Vector3(52, 82, 42);
 
   function applyTimePreset(preset) {
+    activeTimePreset = preset;
     sky.uniforms.topColor.value.setHex(preset.skyTop);
     sky.uniforms.bottomColor.value.setHex(preset.skyHorizon);
     sky.uniforms.sunDir.value.copy(preset.sunPos).normalize();
     sky.uniforms.sunColor.value.setHex(preset.sunColor);
     sky.uniforms.warmAmt.value = preset.id === 'golden' ? 0.95 : preset.id === 'dusk' ? 0.55 : preset.id === 'morning' ? 0.6 : 0.25;
-    // Gentle aerial perspective linear fog (keeps distant mountains crisp & wide!)
-    const fogNear = preset.id === 'morning' ? 75 : preset.id === 'dusk' ? 85 : 115;
-    const fogFar = preset.id === 'morning' ? 360 : preset.id === 'dusk' ? 340 : 490;
+    // Gentle aerial perspective linear fog (tighter in Misty Fog or Khareef Rain!)
+    let fogNear = preset.id === 'morning' ? 75 : preset.id === 'dusk' ? 85 : 115;
+    let fogFar = preset.id === 'morning' ? 360 : preset.id === 'dusk' ? 340 : 490;
+    if (activeWeatherId === 'mist') {
+      fogNear = 28;
+      fogFar = 165;
+    } else if (activeWeatherId === 'rain') {
+      fogNear = 36;
+      fogFar = 205;
+    }
     scene.fog = new THREE.Fog(preset.fog, fogNear, fogFar);
     sunLight.color.setHex(preset.sunColor);
-    sunLight.intensity = preset.sunIntensity;
+    sunLight.intensity = activeWeatherId === 'rain' ? preset.sunIntensity * 0.72 : preset.sunIntensity;
     currentSunDir.copy(preset.sunPos);
     sunLight.position.copy(currentSunDir);
     sunDisc.position.copy(preset.sunPos).normalize().multiplyScalar(540);
@@ -2210,6 +2295,23 @@ export function createWorld(scene, biomeId = 'valley') {
         currentSunDir.y,
         focusPos.z + currentSunDir.z
       );
+
+      if (rainPoints.visible) {
+        rainPoints.position.set(focusPos.x, Math.max(0, focusPos.y - 4), focusPos.z);
+        const rArr = rainGeo.attributes.position.array;
+        for (let i = 0; i < rainCount; i++) {
+          rArr[i * 3 + 1] -= dt * 24;
+          if (rArr[i * 3 + 1] < -2) rArr[i * 3 + 1] = 22;
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+      }
+      if (activeWeatherId === 'rain') {
+        for (const r of rippleRings) {
+          const cyc = (elapsed * 0.95 + r.phase) % 1;
+          r.mesh.scale.setScalar(0.5 + cyc * 3.8);
+          r.mesh.material.opacity = (1 - cyc) * 0.45;
+        }
+      }
     }
 
     for (const c of clouds) {
@@ -2281,6 +2383,7 @@ export function createWorld(scene, biomeId = 'valley') {
     laptopLidPivot,
     laptopScreenMat,
     applyTimePreset,
+    applyWeather,
     updateGalleryFrames,
     update,
     dispose,
