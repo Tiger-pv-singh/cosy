@@ -17,7 +17,7 @@ import { createCamoHide } from './hide.js';
 import { evaluateMissions } from './missions.js';
 import { buildSpeciesCard, computeGearStats, renderLaptopContent } from './laptop.js';
 import { APPEARANCE_OPTIONS, createAvatar, DEFAULT_APPEARANCE } from './avatar.js';
-import { createMultiplayer } from './multiplayer.js';
+import { createMultiplayer } from './multiplayer.js?v=wss2';
 
 const STORAGE_KEY = 'meadowsnap_save_v3';
 
