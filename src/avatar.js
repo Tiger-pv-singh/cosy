@@ -13,11 +13,13 @@ export const APPEARANCE_OPTIONS = {
     { id: 'cap', label: 'Field Cap' },
     { id: 'bucket', label: 'Bucket Hat' },
     { id: 'beanie', label: 'Beanie' },
+    { id: 'sikh_turban', label: 'Sikh Turban (Dastar)' },
     { id: 'turban', label: 'Omani Turban' },
     { id: 'safari', label: 'Safari Helmet' },
     { id: 'bandana', label: 'Bandana' },
     { id: 'none', label: 'No Hat' },
   ],
+  turbanColors: ['#1d3557', '#d97b28', '#8f2424', '#f4f1ea', '#1e2024', '#3f5e45'],
   beardStyles: [
     { id: 'none', label: 'Clean' },
     { id: 'stubble', label: 'Goatee' },
@@ -33,6 +35,7 @@ export const DEFAULT_APPEARANCE = {
   hairStyle: 'short',
   hairColor: '#211a16',
   hatStyle: 'cap',
+  turbanColor: '#1d3557',
   beardStyle: 'none',
   jacket: '#3f5e45',
   pants: '#36322d',
@@ -196,6 +199,38 @@ export function createAvatar(initialLook = DEFAULT_APPEARANCE) {
   hatBeanie.add(bnCuff);
   headGroup.add(hatBeanie);
 
+  // Sikh Turban / Dastar (dignified Patiala-style layered criss-cross folds + forehead fifty)
+  const hatSikhTurban = new THREE.Group();
+  const dastarMat = new THREE.MeshStandardMaterial({ color: DEFAULT_APPEARANCE.turbanColor, roughness: 0.78 });
+  const fiftyMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.8 });
+
+  // Clean forehead fifty peek
+  const fifty = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.09, 4), fiftyMat);
+  fifty.position.set(0, 0.085, 0.165);
+  fifty.rotation.x = -0.25;
+  hatSikhTurban.add(fifty);
+
+  // Full rounded upper crown (joora/keski volume beneath outer wraps)
+  const dCrown = new THREE.Mesh(new THREE.SphereGeometry(0.228, 18, 14), dastarMat);
+  dCrown.scale.set(1.02, 1.04, 1.08);
+  dCrown.position.set(0, 0.15, -0.01);
+  dCrown.castShadow = true;
+  hatSikhTurban.add(dCrown);
+
+  // Symmetrical V-layered outer larhs (cloth folds wrapping left & right across the brow)
+  for (let i = 0; i < 3; i++) {
+    for (const s of [-1, 1]) {
+      const larh = new THREE.Mesh(new THREE.TorusGeometry(0.212 + i * 0.008, 0.038, 10, 22), dastarMat);
+      larh.rotation.x = Math.PI * 0.44 + i * 0.04;
+      larh.rotation.y = s * (0.28 + i * 0.08);
+      larh.rotation.z = s * 0.18;
+      larh.position.set(s * 0.012, 0.105 + i * 0.038, 0.015);
+      larh.castShadow = true;
+      hatSikhTurban.add(larh);
+    }
+  }
+  headGroup.add(hatSikhTurban);
+
   // Omani Mussar / Turban (sculpted layered wrap + crisp crown folds)
   const hatTurban = new THREE.Group();
   const turbanMat = new THREE.MeshStandardMaterial({ color: 0xefe7d6, roughness: 0.86 });
@@ -298,16 +333,19 @@ export function createAvatar(initialLook = DEFAULT_APPEARANCE) {
     jacketMat.color.set(look.jacket);
     pantsMat.color.set(look.pants);
     packMat.color.set(look.packColor || DEFAULT_APPEARANCE.packColor);
+    dastarMat.color.set(look.turbanColor || DEFAULT_APPEARANCE.turbanColor);
     glassesGroup.visible = Boolean(look.glasses);
 
-    hairShort.visible = look.hairStyle === 'short';
-    hairLong.visible = look.hairStyle === 'long';
-    hairPonytail.visible = look.hairStyle === 'ponytail';
-    hairCurly.visible = look.hairStyle === 'curly';
+    const hideHairUnderDastar = look.hatStyle === 'sikh_turban';
+    hairShort.visible = !hideHairUnderDastar && look.hairStyle === 'short';
+    hairLong.visible = !hideHairUnderDastar && look.hairStyle === 'long';
+    hairPonytail.visible = !hideHairUnderDastar && look.hairStyle === 'ponytail';
+    hairCurly.visible = !hideHairUnderDastar && look.hairStyle === 'curly';
 
     hatCap.visible = look.hatStyle === 'cap';
     hatBucket.visible = look.hatStyle === 'bucket';
     hatBeanie.visible = look.hatStyle === 'beanie';
+    hatSikhTurban.visible = look.hatStyle === 'sikh_turban';
     hatTurban.visible = look.hatStyle === 'turban';
     hatSafari.visible = look.hatStyle === 'safari';
     hatBandana.visible = look.hatStyle === 'bandana';

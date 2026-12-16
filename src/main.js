@@ -573,6 +573,7 @@ function buildMirrorUI() {
   renderPills('mir-hair-style', APPEARANCE_OPTIONS.hairStyles, 'hairStyle');
   renderSwatches('mir-hair-color', APPEARANCE_OPTIONS.hairColors, 'hairColor');
   renderPills('mir-hat', APPEARANCE_OPTIONS.hatStyles, 'hatStyle');
+  renderSwatches('mir-turban-color', APPEARANCE_OPTIONS.turbanColors, 'turbanColor');
   renderPills('mir-beard', APPEARANCE_OPTIONS.beardStyles, 'beardStyle');
   renderSwatches('mir-jacket', APPEARANCE_OPTIONS.jacketColors, 'jacket');
   renderSwatches('mir-pants', APPEARANCE_OPTIONS.pantsColors, 'pants');
