@@ -17,6 +17,7 @@ import { createCamoHide } from './hide.js';
 import { evaluateMissions } from './missions.js';
 import { buildSpeciesCard, computeGearStats, renderLaptopContent } from './laptop.js';
 import { APPEARANCE_OPTIONS, createAvatar, DEFAULT_APPEARANCE } from './avatar.js';
+import { createMultiplayer } from './multiplayer.js';
 
 const STORAGE_KEY = 'meadowsnap_save_v3';
 
@@ -40,6 +41,27 @@ const btnPauseWeather = document.getElementById('btn-pause-weather');
 const btnPauseRadar = document.getElementById('btn-pause-radar');
 const btnPauseAudio = document.getElementById('btn-pause-audio');
 const btnPauseGuide = document.getElementById('btn-pause-guide');
+const btnPauseCoop = document.getElementById('btn-pause-coop');
+const btnStartCoop = document.getElementById('btn-start-coop');
+const btnCoopHud = document.getElementById('btn-coop-hud');
+const coopHudLabel = document.getElementById('coop-hud-label');
+const coopModal = document.getElementById('coop-modal');
+const btnCloseCoop = document.getElementById('btn-close-coop');
+const coopNameInput = document.getElementById('coop-name-input');
+const btnCoopHost = document.getElementById('btn-coop-host');
+const coopRoomBox = document.getElementById('coop-room-box');
+const coopCodeDisplay = document.getElementById('coop-code-display');
+const btnCoopCopyCode = document.getElementById('btn-coop-copy-code');
+const btnCoopCopyLink = document.getElementById('btn-coop-copy-link');
+const btnCoopLeave = document.getElementById('btn-coop-leave');
+const coopJoinInput = document.getElementById('coop-join-input');
+const btnCoopJoin = document.getElementById('btn-coop-join');
+const coopStatusText = document.getElementById('coop-status-text');
+const coopRosterEl = document.getElementById('coop-roster');
+const coopChatLogEl = document.getElementById('coop-chat-log');
+const coopChatInput = document.getElementById('coop-chat-input');
+const btnCoopSend = document.getElementById('btn-coop-send');
+const coopFeedEl = document.getElementById('coop-feed');
 
 function setLoadStep(pct, txt) {
   if (loadingFill) loadingFill.style.width = `${pct}%`;
@@ -223,6 +245,7 @@ const trailCams = createTrailCameras(scene);
 const camoHide = createCamoHide(scene);
 const player = createPlayer(camera, world, wildlife, car);
 const audio = createAudio();
+let multiplayer = null;
 let trailCamToastTimer = null;
 let isBinoculars = false;
 let showMinimap = true;
@@ -550,6 +573,12 @@ function ensureMirrorPreview() {
 function applyLookEverywhere() {
   playerAvatar.applyAppearance(saveState.appearance);
   mirrorAvatar?.applyAppearance(saveState.appearance);
+  multiplayer?.setLocalIdentity({
+    appearance: saveState.appearance,
+    gear: cachedGear,
+    vehicleId: saveState.equippedVehicle || 'ranger',
+    vehicleColor: saveState.vehicleColor || '#3f5e45',
+  });
   persistSave();
 }
 
@@ -627,6 +656,7 @@ function setWeather(idx) {
   const w = WEATHER_MODES[weatherIndex];
   world.applyWeather?.(w.id);
   if (weatherLabel) weatherLabel.textContent = w.label;
+  multiplayer?.setLocalWorldMeta({ weatherIndex });
 }
 let isAiming = false;
 let activeModal = null; // 'laptop' | 'rest' | 'pocket' | 'sitting' | null
@@ -651,6 +681,7 @@ function setTimeOfDay(idx) {
   timeLabel.textContent = preset.label;
   vfTimeBadge.textContent = preset.label;
   tbTime.textContent = preset.label;
+  multiplayer?.setLocalWorldMeta({ timeIndex });
 }
 
 function updateHudStats() {
@@ -720,6 +751,7 @@ function openModal(name) {
   restModal.classList.add('hidden');
   mirrorModal?.classList.add('hidden');
   pocketGuide.classList.add('hidden');
+  coopModal?.classList.add('hidden');
 
   if (name === 'laptop') {
     selectWinApp(activeWinApp);
@@ -733,6 +765,8 @@ function openModal(name) {
   } else if (name === 'pocket') {
     renderPocketGuide();
     pocketGuide.classList.remove('hidden');
+  } else if (name === 'coop') {
+    coopModal?.classList.remove('hidden');
   }
 }
 
@@ -751,12 +785,16 @@ function closeModalsAndResume() {
     });
     return;
   }
+  const wasCoopPreStart = activeModal === 'coop' && !hasStarted;
   activeModal = null;
   restModal.classList.add('hidden');
   mirrorModal?.classList.add('hidden');
   pocketGuide.classList.add('hidden');
+  coopModal?.classList.add('hidden');
   pauseOverlay.classList.add('hidden');
-  lockCursor();
+  if (!wasCoopPreStart && hasStarted) {
+    lockCursor();
+  }
 }
 
 function selectWinApp(appId) {
@@ -775,6 +813,7 @@ function switchBiome(biomeId) {
 
   if (isAiming) toggleAim(false);
   setActiveBiomeId(biome.id);
+  multiplayer?.setLocalWorldMeta({ biomeId: biome.id });
   wildlife.dispose();
   world.dispose();
 
@@ -1121,6 +1160,12 @@ function takePhoto() {
     subtitle: `${behavior} • +$${earned}`,
     isNew,
   });
+  multiplayer?.broadcastPhoto({
+    speciesName: animal.name,
+    stars,
+    payout: earned,
+    isNew,
+  });
   if (completed.length > 0) {
     const m = completed[0];
     showTrailCamToast(`📰 Commission Complete: ${m.title}! +$${m.reward} (+${m.xp} XP)`);
@@ -1263,6 +1308,180 @@ btnPauseGuide?.addEventListener('click', () => {
   pauseOverlay.classList.add('hidden');
   openModal('pocket');
 });
+btnPauseCoop?.addEventListener('click', () => {
+  pauseOverlay.classList.add('hidden');
+  openModal('coop');
+});
+btnStartCoop?.addEventListener('click', () => openModal('coop'));
+btnCoopHud?.addEventListener('click', () => openModal('coop'));
+btnCloseCoop?.addEventListener('click', closeModalsAndResume);
+
+// Online Co-op (4-Digit Room Code via PeerJS)
+function pushCoopFeed(text) {
+  if (!coopFeedEl || !text) return;
+  const item = document.createElement('div');
+  item.className = 'coop-feed-item';
+  item.textContent = text;
+  coopFeedEl.appendChild(item);
+  while (coopFeedEl.children.length > 4) coopFeedEl.firstChild.remove();
+  setTimeout(() => item.remove(), 6100);
+}
+
+function appendCoopChat(kind, who, text) {
+  if (!coopChatLogEl) return;
+  const row = document.createElement('div');
+  row.className = `coop-chat-msg ${kind === 'system' ? 'sys' : ''}`;
+  if (kind === 'chat') {
+    const b = document.createElement('b');
+    b.textContent = `${who}: `;
+    row.appendChild(b);
+    row.appendChild(document.createTextNode(text));
+  } else {
+    row.textContent = text;
+  }
+  coopChatLogEl.appendChild(row);
+  coopChatLogEl.scrollTop = coopChatLogEl.scrollHeight;
+}
+
+const defaultRangerName = saveState.rangerName || `Ranger${Math.floor(10 + Math.random() * 89)}`;
+if (!saveState.rangerName) {
+  saveState.rangerName = defaultRangerName;
+  persistSave();
+}
+if (coopNameInput) coopNameInput.value = saveState.rangerName;
+
+multiplayer = createMultiplayer({
+  scene,
+  worldRefGetter: () => world,
+  onStatusChange: ({ role, roomCode, state, message }) => {
+    if (coopStatusText) {
+      coopStatusText.textContent = message || 'Offline (Solo)';
+      coopStatusText.className = `coop-status ${state === 'hosting' || state === 'connected' ? 'ok' : state === 'error' ? 'err' : ''}`;
+    }
+    if (coopRoomBox && coopCodeDisplay) {
+      const showBox = role !== 'offline' && !!roomCode;
+      coopRoomBox.classList.toggle('hidden', !showBox);
+      if (showBox) coopCodeDisplay.textContent = roomCode;
+    }
+    if (coopHudLabel) {
+      coopHudLabel.textContent = role === 'offline' ? 'Solo' : `${roomCode} (${multiplayer?.playerCount || 1})`;
+    }
+  },
+  onPlayersChange: (players) => {
+    if (coopHudLabel && multiplayer) {
+      coopHudLabel.textContent = multiplayer.role === 'offline' ? 'Solo' : `${multiplayer.roomCode} (${players.length})`;
+    }
+    if (!coopRosterEl) return;
+    if (!players.length) {
+      coopRosterEl.innerHTML = '<div class="coop-empty">Not in an online room yet</div>';
+      return;
+    }
+    coopRosterEl.innerHTML = '';
+    for (const p of players) {
+      const row = document.createElement('div');
+      row.className = 'coop-player-item';
+      const bObj = BIOMES.find((b) => b.id === p.biomeId);
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = `${p.isHost ? '👑 ' : '🌿 '}${p.name}${p.isSelf ? ' (You)' : ''}`;
+      const biomeSpan = document.createElement('small');
+      biomeSpan.textContent = bObj ? bObj.name : p.biomeId;
+      row.append(nameSpan, biomeSpan);
+      coopRosterEl.appendChild(row);
+    }
+  },
+  onWorldSync: ({ biomeId, timeIndex: tIdx, weatherIndex: wIdx }) => {
+    if (biomeId && biomeId !== getActiveBiomeId()) switchBiome(biomeId);
+    if (typeof tIdx === 'number' && tIdx !== timeIndex) setTimeOfDay(tIdx);
+    if (typeof wIdx === 'number' && wIdx !== weatherIndex) setWeather(wIdx);
+  },
+  onFeedEvent: (ev) => {
+    if (!ev) return;
+    if (ev.kind === 'photo') {
+      const msg = `📷 ${ev.name} snapped ${ev.speciesName} (${'★'.repeat(ev.stars || 1)})`;
+      pushCoopFeed(msg);
+      appendCoopChat('system', '', msg);
+    } else if (ev.kind === 'chat') {
+      pushCoopFeed(`💬 ${ev.name}: ${ev.text}`);
+      appendCoopChat('chat', ev.name, ev.text);
+    } else if (ev.kind === 'system') {
+      pushCoopFeed(`🌐 ${ev.text}`);
+      appendCoopChat('system', '', ev.text);
+    }
+  },
+});
+
+multiplayer.setLocalIdentity({
+  name: saveState.rangerName,
+  appearance: saveState.appearance,
+  gear: cachedGear,
+  vehicleId: saveState.equippedVehicle || 'ranger',
+  vehicleColor: saveState.vehicleColor || '#3f5e45',
+});
+multiplayer.setLocalWorldMeta({
+  biomeId: getActiveBiomeId(),
+  timeIndex,
+  weatherIndex,
+});
+
+coopNameInput?.addEventListener('input', () => {
+  const clean = coopNameInput.value.trim().slice(0, 18) || 'Ranger';
+  saveState.rangerName = clean;
+  persistSave();
+  multiplayer.setLocalIdentity({ name: clean });
+});
+
+btnCoopHost?.addEventListener('click', () => {
+  multiplayer.setLocalIdentity({ name: coopNameInput?.value || saveState.rangerName });
+  multiplayer.hostRoom();
+});
+
+btnCoopJoin?.addEventListener('click', () => {
+  multiplayer.setLocalIdentity({ name: coopNameInput?.value || saveState.rangerName });
+  multiplayer.joinRoom(coopJoinInput?.value);
+});
+
+coopJoinInput?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') btnCoopJoin?.click();
+});
+
+btnCoopLeave?.addEventListener('click', () => multiplayer.leaveRoom());
+
+btnCoopCopyCode?.addEventListener('click', async () => {
+  if (!multiplayer.roomCode) return;
+  try {
+    await navigator.clipboard.writeText(multiplayer.roomCode);
+    btnCoopCopyCode.textContent = 'Copied!';
+    setTimeout(() => { btnCoopCopyCode.textContent = 'Copy Code'; }, 1500);
+  } catch {}
+});
+
+btnCoopCopyLink?.addEventListener('click', async () => {
+  if (!multiplayer.roomCode) return;
+  const u = new URL(window.location.href);
+  u.searchParams.set('room', multiplayer.roomCode);
+  try {
+    await navigator.clipboard.writeText(u.toString());
+    btnCoopCopyLink.textContent = 'Link Copied!';
+    setTimeout(() => { btnCoopCopyLink.textContent = 'Copy Link'; }, 1500);
+  } catch {}
+});
+
+btnCoopSend?.addEventListener('click', () => {
+  if (!coopChatInput) return;
+  const msg = coopChatInput.value.trim();
+  if (!msg) return;
+  multiplayer.sendChat(msg);
+  coopChatInput.value = '';
+});
+
+coopChatInput?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') btnCoopSend?.click();
+});
+
+const urlRoom = new URLSearchParams(window.location.search).get('room');
+if (urlRoom && /^\d{4}$/.test(urlRoom) && coopJoinInput) {
+  coopJoinInput.value = urlRoom;
+}
 
 let resetArmed = false;
 let resetArmedTimer = null;
@@ -2083,6 +2302,28 @@ function animate() {
       });
     }
   }
+
+  multiplayer?.update(dt, elapsed, {
+    biomeId: getActiveBiomeId(),
+    x: player.playerPos.x,
+    y: player.playerPos.y - 1.7,
+    z: player.playerPos.z,
+    yaw: player.getYaw() + Math.PI,
+    moving: !!pState.isMovingOnFoot,
+    sprinting: !!pState.isSprinting,
+    sneaking: !!pState.isSneaking,
+    driving: !!pState.isDriving,
+    carX: car.carGroup.position.x,
+    carY: car.carGroup.position.y,
+    carZ: car.carGroup.position.z,
+    carYaw: car.carGroup.rotation.y,
+    carLights: !!car.headlightsOn,
+    droneActive: drone.mode !== 'docked',
+    droneX: drone.pos.x,
+    droneY: drone.pos.y,
+    droneZ: drone.pos.z,
+    droneYaw: drone.yaw || 0,
+  });
 
   drawMinimap();
 

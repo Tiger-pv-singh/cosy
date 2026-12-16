@@ -87,10 +87,16 @@
       <div class="pill subtle" id="weather-pill-top">
         <span id="weather-label">☀️ Clear</span>
       </div>
+      <button class="hud-btn" id="btn-coop-hud">
+        🌐 <span id="coop-hud-label">Solo</span>
+      </button>
       <button class="hud-btn" id="btn-guide">
         📖 Pocket Guide <span class="kbd">Tab</span>
       </button>
     </div>
+
+    <!-- Co-op Live Activity Feed -->
+    <div id="coop-feed" class="coop-feed"></div>
 
     <!-- Context Interact Prompt -->
     <div id="interact-prompt" class="hidden">
@@ -420,6 +426,7 @@
         <button type="button" class="btn-secondary" id="btn-pause-radar">🗺️ Radar: ON</button>
         <button type="button" class="btn-secondary" id="btn-pause-audio">🔊 Sound: ON</button>
         <button type="button" class="btn-secondary" id="btn-pause-guide">📖 Pocket Guide</button>
+        <button type="button" class="btn-secondary" id="btn-pause-coop">🌐 Online Co-op</button>
       </div>
       <div class="pause-keys-grid">
         <span><b>WASD</b> Move / Drive</span>
@@ -434,6 +441,67 @@
       <div class="pause-actions">
         <button class="btn-primary btn-large" id="btn-resume">Resume &amp; Lock Cursor</button>
         <button class="btn-secondary" id="btn-reset-save">Reset Progress</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Online Co-op Modal (4-Digit Room Code via PeerJS) -->
+  <div id="coop-modal" class="modal hidden">
+    <div class="coop-card">
+      <div class="coop-head">
+        <div>
+          <h2>Online Co-op</h2>
+          <p class="coop-sub">Explore, drive &amp; photograph wildlife together with a 4-digit room code</p>
+        </div>
+        <button type="button" class="btn-secondary" id="btn-close-coop">Close</button>
+      </div>
+
+      <div class="coop-name-row">
+        <label for="coop-name-input">Your Ranger Name</label>
+        <input type="text" id="coop-name-input" maxlength="18" placeholder="Ranger" />
+      </div>
+
+      <div class="coop-grid">
+        <div class="coop-box">
+          <h3>Host a Room</h3>
+          <p>Create a 4-digit code for friends to join your reserve, weather &amp; time of day.</p>
+          <button type="button" class="btn-primary" id="btn-coop-host">Create 4-Digit Room</button>
+          <div id="coop-room-box" class="coop-room-box hidden">
+            <div class="coop-code-badge" id="coop-code-display">0000</div>
+            <div class="coop-room-actions">
+              <button type="button" class="btn-secondary" id="btn-coop-copy-code">Copy Code</button>
+              <button type="button" class="btn-secondary" id="btn-coop-copy-link">Copy Link</button>
+              <button type="button" class="btn-secondary" id="btn-coop-leave">Leave Room</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="coop-box">
+          <h3>Join a Room</h3>
+          <p>Enter your friend's 4-digit room code to drop into their session.</p>
+          <div class="coop-join-row">
+            <input type="text" id="coop-join-input" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" placeholder="4821" />
+            <button type="button" class="btn-primary" id="btn-coop-join">Join</button>
+          </div>
+          <div class="coop-status" id="coop-status-text">Offline (Solo)</div>
+        </div>
+      </div>
+
+      <div class="coop-bottom">
+        <div class="coop-roster-wrap">
+          <h4>Connected Rangers</h4>
+          <div id="coop-roster" class="coop-roster">
+            <div class="coop-empty">Not in an online room yet</div>
+          </div>
+        </div>
+        <div class="coop-chat-wrap">
+          <h4>Room Chat</h4>
+          <div id="coop-chat-log" class="coop-chat-log"></div>
+          <div class="coop-chat-form">
+            <input type="text" id="coop-chat-input" maxlength="140" placeholder="Say hello or call out a sighting…" />
+            <button type="button" class="btn-secondary" id="btn-coop-send">Send</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -462,6 +530,7 @@
         <div class="tip"><span>📷</span><div><b>Cursor Lock:</b> Click to lock cursor to center; press <b>ESC</b> anytime to release it.</div></div>
       </div>
       <button class="btn-primary btn-large" id="btn-start">Enter Cabin & Lock Cursor</button>
+      <button type="button" class="btn-secondary" id="btn-start-coop" style="width:100%;margin-top:8px;">🌐 Play Online (4-Digit Room)</button>
       <button type="button" class="btn-install-app hidden" id="btn-install-app">📲 Add to Home Screen</button>
       <div id="install-tip" class="install-tip hidden"></div>
     </div>
