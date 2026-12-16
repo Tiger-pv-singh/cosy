@@ -766,6 +766,7 @@ function openModal(name) {
     renderPocketGuide();
     pocketGuide.classList.remove('hidden');
   } else if (name === 'coop') {
+    if (!hasStarted) startScreen?.classList.add('hidden');
     coopModal?.classList.remove('hidden');
   }
 }
@@ -792,7 +793,9 @@ function closeModalsAndResume() {
   pocketGuide.classList.add('hidden');
   coopModal?.classList.add('hidden');
   pauseOverlay.classList.add('hidden');
-  if (!wasCoopPreStart && hasStarted) {
+  if (wasCoopPreStart) {
+    startScreen?.classList.remove('hidden');
+  } else if (hasStarted) {
     lockCursor();
   }
 }

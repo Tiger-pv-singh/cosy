@@ -5,6 +5,31 @@ import { createCar } from './car.js';
 
 const ROOM_PREFIX = 'meadowsnap-room-';
 const SEND_INTERVAL_MS = 66; // ~15 Hz
+const PEER_OPTIONS = {
+  debug: 0,
+  config: {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      {
+        urls: 'turn:openrelay.metered.ca:80',
+        username: 'openrelayproject',
+        credential: 'openrelayproject',
+      },
+      {
+        urls: 'turn:openrelay.metered.ca:443',
+        username: 'openrelayproject',
+        credential: 'openrelayproject',
+      },
+      {
+        urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+        username: 'openrelayproject',
+        credential: 'openrelayproject',
+      },
+    ],
+  },
+};
 const _tmpPos = new THREE.Vector3();
 const _tmpCarPos = new THREE.Vector3();
 const _tmpDronePos = new THREE.Vector3();
@@ -459,7 +484,7 @@ export function createMultiplayer({
     emitStatus('connecting', `Creating room ${code}…`);
 
     const targetId = ROOM_PREFIX + code;
-    const p = new Peer(targetId, { debug: 0 });
+    const p = new Peer(targetId, PEER_OPTIONS);
     peer = p;
 
     p.on('open', (id) => {
@@ -510,7 +535,7 @@ export function createMultiplayer({
     roomCode = code;
     emitStatus('connecting', `Joining room ${code}…`);
 
-    const p = new Peer(undefined, { debug: 0 });
+    const p = new Peer(undefined, PEER_OPTIONS);
     peer = p;
 
     connectTimeout = setTimeout(() => {

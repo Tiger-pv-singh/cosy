@@ -564,6 +564,9 @@ html, body {
 .pause-keys-grid b { color: var(--ink); }
 
 /* Online Co-op Modal & Feed */
+#coop-modal {
+  z-index: 70;
+}
 .coop-card {
   background: var(--cream);
   color: var(--ink);
