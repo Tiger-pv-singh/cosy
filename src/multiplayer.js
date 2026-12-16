@@ -1,38 +1,16 @@
-import Peer from 'peerjs';
+import mqtt from 'mqtt';
 import * as THREE from 'three';
 import { createAvatar, DEFAULT_APPEARANCE } from './avatar.js';
 import { createCar } from './car.js';
 
-const ROOM_PREFIX = 'meadowsnap-room-';
-const SEND_INTERVAL_MS = 66; // ~15 Hz
-const PEER_OPTIONS = {
-  debug: 0,
-  pingInterval: 5000,
-  config: {
-    iceCandidatePoolSize: 6,
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' },
-      { urls: 'stun:stun2.l.google.com:19302' },
-      { urls: 'stun:stun.cloudflare.com:3478' },
-      {
-        urls: 'turn:openrelay.metered.ca:80',
-        username: 'openrelayproject',
-        credential: 'openrelayproject',
-      },
-      {
-        urls: 'turn:openrelay.metered.ca:443',
-        username: 'openrelayproject',
-        credential: 'openrelayproject',
-      },
-      {
-        urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-        username: 'openrelayproject',
-        credential: 'openrelayproject',
-      },
-    ],
-  },
-};
+const BROKER_URLS = [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt',
+];
+const TOPIC_PREFIX = 'meadowsnap/v1/room/';
+const SEND_INTERVAL_MS = 80; // ~12.5 Hz
+const PEER_TIMEOUT_MS = 14000;
+
 const _tmpPos = new THREE.Vector3();
 const _tmpCarPos = new THREE.Vector3();
 const _tmpDronePos = new THREE.Vector3();
@@ -51,20 +29,24 @@ function makeNameTagSprite(text) {
   canvas.height = 64;
   const ctx = canvas.getContext('2d');
 
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = 'rgba(18, 28, 22, 0.78)';
-  ctx.beginPath();
-  ctx.roundRect(16, 10, 288, 44, 22);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(218, 238, 220, 0.35)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  const drawTag = (label) => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'rgba(18, 28, 22, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(16, 10, 288, 44, 22);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(218, 238, 220, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-  ctx.font = '600 24px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillStyle = '#f5f2e9';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(String(text || 'Ranger').slice(0, 18), 160, 33);
+    ctx.font = '600 24px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillStyle = '#f5f2e9';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(label || 'Ranger').slice(0, 18), 160, 33);
+  };
+
+  drawTag(text);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -75,16 +57,7 @@ function makeNameTagSprite(text) {
   return {
     sprite,
     setText(nextText) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = 'rgba(18, 28, 22, 0.78)';
-      ctx.beginPath();
-      ctx.roundRect(16, 10, 288, 44, 22);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(218, 238, 220, 0.35)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = '#f5f2e9';
-      ctx.fillText(String(nextText || 'Ranger').slice(0, 18), 160, 33);
+      drawTag(nextText);
       tex.needsUpdate = true;
     },
     dispose() {
@@ -139,10 +112,11 @@ export function createMultiplayer({
   onWorldSync,
   onFeedEvent,
 }) {
-  let peer = null;
+  let client = null;
   let role = 'offline'; // 'offline' | 'host' | 'client'
   let roomCode = '';
   let myPeerId = '';
+  let hostId = '';
   let localName = 'Ranger';
   let localMeta = {
     appearance: { ...DEFAULT_APPEARANCE },
@@ -156,16 +130,22 @@ export function createMultiplayer({
     weatherIndex: 0,
   };
 
-  // Host connections map: peerId -> DataConnection
-  const hostConns = new Map();
-  // Client connection to host
-  let hostConn = null;
   let connectTimeout = null;
+  let helloRetryTimer = null;
+  let heartbeatTimer = null;
   let lastSendAt = 0;
   let hostLatestState = null;
+  let lastHostSeenAt = 0;
+  let clientJoined = false;
 
-  // Remote player state + 3D objects: peerId -> entry
   const remotePlayers = new Map();
+
+  function toHostTopic(code = roomCode) {
+    return `${TOPIC_PREFIX}${code}/to-host`;
+  }
+  function fromHostTopic(code = roomCode) {
+    return `${TOPIC_PREFIX}${code}/from-host`;
+  }
 
   function emitStatus(state, message = '') {
     onStatusChange?.({ role, roomCode, state, message });
@@ -186,7 +166,7 @@ export function createMultiplayer({
           id,
           name: entry.name,
           isSelf: false,
-          isHost: role === 'client' && id === hostConn?.peer,
+          isHost: role === 'client' && id === hostId,
           biomeId: entry.state.biomeId || 'valley',
         });
       }
@@ -217,6 +197,7 @@ export function createMultiplayer({
     const entry = {
       id,
       name: meta.name || 'Ranger',
+      lastSeen: Date.now(),
       appearance: meta.appearance || { ...DEFAULT_APPEARANCE },
       gear: meta.gear || null,
       vehicleId: meta.vehicleId || 'ranger',
@@ -316,20 +297,32 @@ export function createMultiplayer({
     }
   }
 
-  function cleanupPeer() {
+  function publishJson(topic, obj) {
+    if (!client || !client.connected) return;
+    try {
+      client.publish(topic, JSON.stringify(obj), { qos: 0 });
+    } catch {}
+  }
+
+  function cleanupRelay(sendBye = false) {
     clearTimeout(connectTimeout);
     connectTimeout = null;
-    for (const conn of hostConns.values()) {
-      try { conn.close(); } catch {}
+    clearInterval(helloRetryTimer);
+    helloRetryTimer = null;
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+
+    if (sendBye && client?.connected && roomCode) {
+      if (role === 'host') {
+        publishJson(fromHostTopic(), { type: 'host-closed' });
+      } else if (role === 'client') {
+        publishJson(toHostTopic(), { type: 'bye', from: myPeerId, name: localName });
+      }
     }
-    hostConns.clear();
-    if (hostConn) {
-      try { hostConn.close(); } catch {}
-      hostConn = null;
-    }
-    if (peer) {
-      try { peer.destroy(); } catch {}
-      peer = null;
+
+    if (client) {
+      try { client.end(true); } catch {}
+      client = null;
     }
     for (const id of [...remotePlayers.keys()]) {
       removeRemoteEntry(id);
@@ -337,51 +330,10 @@ export function createMultiplayer({
     role = 'offline';
     roomCode = '';
     myPeerId = '';
+    hostId = '';
     hostLatestState = null;
+    clientJoined = false;
     emitRoster();
-  }
-
-  function handleHostIncomingData(senderId, data) {
-    if (!data || typeof data !== 'object') return;
-    if (data.type === 'hello') {
-      const entry = createRemoteEntry(senderId, data);
-      applyRemoteLook(entry, data);
-      emitRoster();
-      onFeedEvent?.({ kind: 'system', text: `${entry.name} joined the room` });
-      // Send welcome snapshot to the new client
-      const conn = hostConns.get(senderId);
-      if (conn?.open) {
-        conn.send({
-          type: 'welcome',
-          hostId: myPeerId,
-          biomeId: localWorldMeta.biomeId,
-          timeIndex: localWorldMeta.timeIndex,
-          weatherIndex: localWorldMeta.weatherIndex,
-          players: buildHostSnapshotPlayers(),
-        });
-      }
-    } else if (data.type === 'state') {
-      const entry = remotePlayers.get(senderId);
-      if (entry) applyRemoteState(entry, data.state);
-    } else if (data.type === 'look') {
-      const entry = remotePlayers.get(senderId);
-      if (entry) {
-        applyRemoteLook(entry, data);
-        emitRoster();
-      }
-    } else if (data.type === 'photo') {
-      const entry = remotePlayers.get(senderId);
-      const who = entry?.name || 'Ranger';
-      onFeedEvent?.({ kind: 'photo', name: who, ...data });
-      broadcastFromHost({ type: 'photo', name: who, speciesName: data.speciesName, stars: data.stars, payout: data.payout, isNew: data.isNew }, senderId);
-    } else if (data.type === 'chat') {
-      const entry = remotePlayers.get(senderId);
-      const who = entry?.name || 'Ranger';
-      const text = String(data.text || '').trim().slice(0, 140);
-      if (!text) return;
-      onFeedEvent?.({ kind: 'chat', name: who, text });
-      broadcastFromHost({ type: 'chat', name: who, text }, senderId);
-    }
   }
 
   function buildHostSnapshotPlayers() {
@@ -429,18 +381,85 @@ export function createMultiplayer({
     return players;
   }
 
-  function broadcastFromHost(payload, excludeId = null) {
-    for (const [id, conn] of hostConns) {
-      if (id === excludeId || !conn.open) continue;
-      try { conn.send(payload); } catch {}
+  function handleHostMessage(data) {
+    const senderId = data?.from;
+    if (!senderId || senderId === myPeerId) return;
+
+    if (data.type === 'hello') {
+      const isNew = !remotePlayers.has(senderId);
+      const entry = createRemoteEntry(senderId, data);
+      entry.lastSeen = Date.now();
+      applyRemoteLook(entry, data);
+      emitRoster();
+      if (isNew) {
+        onFeedEvent?.({ kind: 'system', text: `${entry.name} joined the room` });
+      }
+      publishJson(fromHostTopic(), {
+        type: 'welcome',
+        targetId: senderId,
+        hostId: myPeerId,
+        biomeId: localWorldMeta.biomeId,
+        timeIndex: localWorldMeta.timeIndex,
+        weatherIndex: localWorldMeta.weatherIndex,
+        players: buildHostSnapshotPlayers(),
+      });
+    } else if (data.type === 'state') {
+      const entry = remotePlayers.get(senderId);
+      if (entry) {
+        entry.lastSeen = Date.now();
+        applyRemoteState(entry, data.state);
+      }
+    } else if (data.type === 'look') {
+      const entry = remotePlayers.get(senderId);
+      if (entry) {
+        entry.lastSeen = Date.now();
+        applyRemoteLook(entry, data);
+        emitRoster();
+      }
+    } else if (data.type === 'photo') {
+      const entry = remotePlayers.get(senderId);
+      const who = entry?.name || 'Ranger';
+      onFeedEvent?.({ kind: 'photo', name: who, ...data });
+      publishJson(fromHostTopic(), {
+        type: 'photo',
+        from: senderId,
+        name: who,
+        speciesName: data.speciesName,
+        stars: data.stars,
+        payout: data.payout,
+        isNew: data.isNew,
+      });
+    } else if (data.type === 'chat') {
+      const entry = remotePlayers.get(senderId);
+      const who = entry?.name || 'Ranger';
+      const text = String(data.text || '').trim().slice(0, 140);
+      if (!text) return;
+      onFeedEvent?.({ kind: 'chat', name: who, text });
+      publishJson(fromHostTopic(), { type: 'chat', from: senderId, name: who, text });
+    } else if (data.type === 'bye') {
+      const entry = remotePlayers.get(senderId);
+      const leftName = entry?.name || data.name || 'A ranger';
+      removeRemoteEntry(senderId);
+      emitRoster();
+      onFeedEvent?.({ kind: 'system', text: `${leftName} left the room` });
+      publishJson(fromHostTopic(), { type: 'peer-left', peerId: senderId, name: leftName });
     }
   }
 
-  function handleClientIncomingData(data) {
+  function handleClientMessage(data) {
     if (!data || typeof data !== 'object') return;
+    lastHostSeenAt = Date.now();
+
     if (data.type === 'welcome' || data.type === 'snapshot') {
-      if (data.type === 'welcome') {
+      if (data.hostId) hostId = data.hostId;
+      if (!clientJoined) {
+        clientJoined = true;
+        clearTimeout(connectTimeout);
+        connectTimeout = null;
+        clearInterval(helloRetryTimer);
+        helloRetryTimer = null;
         emitStatus('connected', `Connected to room ${roomCode}`);
+        onFeedEvent?.({ kind: 'system', text: `Joined room ${roomCode}` });
       }
       if (
         data.biomeId !== localWorldMeta.biomeId ||
@@ -469,68 +488,138 @@ export function createMultiplayer({
         emitRoster();
       }
     } else if (data.type === 'photo') {
+      if (data.from === myPeerId) return;
       onFeedEvent?.({ kind: 'photo', ...data });
     } else if (data.type === 'chat') {
+      if (data.from === myPeerId) return;
       onFeedEvent?.({ kind: 'chat', name: data.name, text: data.text });
     } else if (data.type === 'peer-left') {
-      if (data.peerId) removeRemoteEntry(data.peerId);
-      onFeedEvent?.({ kind: 'system', text: `${data.name || 'A ranger'} left the room` });
-      emitRoster();
+      if (data.peerId && data.peerId !== myPeerId) {
+        removeRemoteEntry(data.peerId);
+        onFeedEvent?.({ kind: 'system', text: `${data.name || 'A ranger'} left the room` });
+        emitRoster();
+      }
+    } else if (data.type === 'host-closed') {
+      emitStatus('error', `Host closed room ${roomCode}`);
+      onFeedEvent?.({ kind: 'system', text: 'Host closed the room' });
+      cleanupRelay(false);
     }
   }
 
-  function hostRoom(attempt = 0) {
-    cleanupPeer();
+  function connectMqttBroker(brokerIdx, onReady, onFail) {
+    if (brokerIdx >= BROKER_URLS.length) {
+      onFail('Could not reach relay server');
+      return;
+    }
+    const url = BROKER_URLS[brokerIdx];
+    const cid = `ms_${Math.random().toString(36).slice(2, 10)}`;
+    const c = mqtt.connect(url, {
+      clientId: cid,
+      clean: true,
+      connectTimeout: 7000,
+      reconnectPeriod: 3000,
+      keepalive: 20,
+    });
+    client = c;
+
+    let settled = false;
+    const fallbackTimer = setTimeout(() => {
+      if (!settled && client === c) {
+        settled = true;
+        try { c.end(true); } catch {}
+        connectMqttBroker(brokerIdx + 1, onReady, onFail);
+      }
+    }, 6500);
+
+    c.on('connect', () => {
+      if (client !== c) return;
+      if (!settled) {
+        settled = true;
+        clearTimeout(fallbackTimer);
+        onReady(c);
+      }
+    });
+
+    c.on('error', () => {
+      if (client !== c) return;
+      if (!settled) {
+        settled = true;
+        clearTimeout(fallbackTimer);
+        try { c.end(true); } catch {}
+        connectMqttBroker(brokerIdx + 1, onReady, onFail);
+      }
+    });
+
+    c.on('message', (topic, payload) => {
+      if (client !== c) return;
+      let data = null;
+      try {
+        data = JSON.parse(payload.toString());
+      } catch {
+        return;
+      }
+      if (role === 'host' && topic === toHostTopic()) {
+        handleHostMessage(data);
+      } else if (role === 'client' && topic === fromHostTopic()) {
+        handleClientMessage(data);
+      }
+    });
+  }
+
+  function hostRoom() {
+    cleanupRelay(true);
     const code = String(Math.floor(1000 + Math.random() * 9000));
     role = 'host';
     roomCode = code;
-    emitStatus('connecting', `Creating room ${code}…`);
+    myPeerId = `host_${Math.random().toString(36).slice(2, 9)}`;
+    hostId = myPeerId;
+    emitStatus('connecting', `Opening room ${code}…`);
 
-    const targetId = ROOM_PREFIX + code;
-    const p = new Peer(targetId, PEER_OPTIONS);
-    peer = p;
+    connectMqttBroker(
+      0,
+      (c) => {
+        c.subscribe(toHostTopic(code), { qos: 0 }, (err) => {
+          if (err) {
+            emitStatus('error', 'Failed to subscribe to room');
+            cleanupRelay(false);
+            return;
+          }
+          emitStatus('hosting', `Room ${code} is live`);
+          emitRoster();
+          onFeedEvent?.({ kind: 'system', text: `Hosting room ${code}` });
 
-    p.on('open', (id) => {
-      if (peer !== p) return;
-      myPeerId = id;
-      emitStatus('hosting', `Room ${code} is live`);
-      emitRoster();
-      onFeedEvent?.({ kind: 'system', text: `Hosting room ${code}` });
-    });
+          // Periodic snapshot heartbeat even while host is in menus
+          heartbeatTimer = setInterval(() => {
+            if (role !== 'host' || !client?.connected) return;
+            const now = Date.now();
+            let removed = false;
+            for (const [id, entry] of remotePlayers) {
+              if (now - entry.lastSeen > PEER_TIMEOUT_MS) {
+                const leftName = entry.name;
+                removeRemoteEntry(id);
+                removed = true;
+                onFeedEvent?.({ kind: 'system', text: `${leftName} disconnected` });
+                publishJson(fromHostTopic(), { type: 'peer-left', peerId: id, name: leftName });
+              }
+            }
+            if (removed) emitRoster();
 
-    p.on('connection', (conn) => {
-      if (peer !== p) return;
-      if (conn.open) hostConns.set(conn.peer, conn);
-      conn.on('open', () => {
-        hostConns.set(conn.peer, conn);
-      });
-      conn.on('data', (data) => handleHostIncomingData(conn.peer, data));
-      conn.on('close', () => {
-        const entry = remotePlayers.get(conn.peer);
-        const leftName = entry?.name || 'A ranger';
-        hostConns.delete(conn.peer);
-        removeRemoteEntry(conn.peer);
-        emitRoster();
-        onFeedEvent?.({ kind: 'system', text: `${leftName} left the room` });
-        broadcastFromHost({ type: 'peer-left', peerId: conn.peer, name: leftName });
-      });
-    });
-
-    p.on('disconnected', () => {
-      if (peer === p && !p.destroyed) {
-        try { p.reconnect(); } catch {}
+            publishJson(fromHostTopic(), {
+              type: 'snapshot',
+              hostId: myPeerId,
+              biomeId: localWorldMeta.biomeId,
+              timeIndex: localWorldMeta.timeIndex,
+              weatherIndex: localWorldMeta.weatherIndex,
+              players: buildHostSnapshotPlayers(),
+            });
+          }, 1200);
+        });
+      },
+      (errMsg) => {
+        emitStatus('error', errMsg);
+        cleanupRelay(false);
       }
-    });
-
-    p.on('error', (err) => {
-      if (peer !== p) return;
-      if (err?.type === 'unavailable-id' && attempt < 5) {
-        hostRoom(attempt + 1);
-        return;
-      }
-      emitStatus('error', err?.message || 'Could not start room');
-      cleanupPeer();
-    });
+    );
   }
 
   function joinRoom(rawCode) {
@@ -540,75 +629,56 @@ export function createMultiplayer({
       return false;
     }
 
-    cleanupPeer();
+    cleanupRelay(true);
     role = 'client';
     roomCode = code;
+    myPeerId = `guest_${Math.random().toString(36).slice(2, 9)}`;
+    clientJoined = false;
+    lastHostSeenAt = Date.now();
     emitStatus('connecting', `Joining room ${code}…`);
 
-    const p = new Peer(undefined, PEER_OPTIONS);
-    peer = p;
-
     connectTimeout = setTimeout(() => {
-      if (role === 'client' && (!hostConn || !hostConn.open)) {
-        emitStatus('error', `Room ${code} timed out (host offline or strict NAT)`);
-        cleanupPeer();
+      if (role === 'client' && !clientJoined) {
+        emitStatus('error', `Room ${code} not found or host is offline`);
+        cleanupRelay(false);
       }
-    }, 25000);
+    }, 15000);
 
-    p.on('open', (id) => {
-      if (peer !== p) return;
-      myPeerId = id;
-      emitStatus('connecting', `Dialing room ${code}…`);
-      const conn = p.connect(ROOM_PREFIX + code, { reliable: true, serialization: 'json' });
-      hostConn = conn;
-
-      const sendHello = () => {
-        clearTimeout(connectTimeout);
-        connectTimeout = null;
-        conn.send({
-          type: 'hello',
-          name: localName,
-          ...localMeta,
+    connectMqttBroker(
+      0,
+      (c) => {
+        c.subscribe(fromHostTopic(code), { qos: 0 }, (err) => {
+          if (err) {
+            emitStatus('error', 'Could not join room');
+            cleanupRelay(false);
+            return;
+          }
+          const sendHello = () => {
+            publishJson(toHostTopic(code), {
+              type: 'hello',
+              from: myPeerId,
+              name: localName,
+              ...localMeta,
+            });
+          };
+          sendHello();
+          helloRetryTimer = setInterval(() => {
+            if (!clientJoined && role === 'client') sendHello();
+          }, 1500);
         });
-        emitStatus('connected', `Joined room ${code}`);
-        emitRoster();
-        onFeedEvent?.({ kind: 'system', text: `Joined room ${code}` });
-      };
-
-      if (conn.open) sendHello();
-      else conn.on('open', sendHello);
-
-      conn.on('data', handleClientIncomingData);
-
-      conn.on('close', () => {
-        if (peer !== p) return;
-        emitStatus('error', `Disconnected from room ${code}`);
-        onFeedEvent?.({ kind: 'system', text: 'Host closed the room' });
-        cleanupPeer();
-      });
-
-      conn.on('error', () => {
-        if (peer !== p) return;
-        emitStatus('error', `Could not reach room ${code}`);
-        cleanupPeer();
-      });
-    });
-
-    p.on('error', (err) => {
-      if (peer !== p) return;
-      const msg = err?.type === 'peer-unavailable'
-        ? `Room ${code} is not online`
-        : err?.message || 'Connection failed';
-      emitStatus('error', msg);
-      cleanupPeer();
-    });
+      },
+      (errMsg) => {
+        emitStatus('error', errMsg);
+        cleanupRelay(false);
+      }
+    );
 
     return true;
   }
 
   function leaveRoom() {
     if (role === 'offline') return;
-    cleanupPeer();
+    cleanupRelay(true);
     emitStatus('offline', 'Offline (Solo)');
     onFeedEvent?.({ kind: 'system', text: 'Left online room' });
   }
@@ -620,8 +690,8 @@ export function createMultiplayer({
     if (vehicleId) localMeta.vehicleId = vehicleId;
     if (vehicleColor) localMeta.vehicleColor = vehicleColor;
 
-    if (role === 'client' && hostConn?.open) {
-      hostConn.send({ type: 'look', name: localName, ...localMeta });
+    if (role === 'client' && client?.connected) {
+      publishJson(toHostTopic(), { type: 'look', from: myPeerId, name: localName, ...localMeta });
     } else if (role === 'host') {
       emitRoster();
     }
@@ -638,18 +708,18 @@ export function createMultiplayer({
     if (!clean || role === 'offline') return;
     onFeedEvent?.({ kind: 'chat', name: localName, text: clean });
     if (role === 'host') {
-      broadcastFromHost({ type: 'chat', name: localName, text: clean });
-    } else if (hostConn?.open) {
-      hostConn.send({ type: 'chat', text: clean });
+      publishJson(fromHostTopic(), { type: 'chat', from: myPeerId, name: localName, text: clean });
+    } else {
+      publishJson(toHostTopic(), { type: 'chat', from: myPeerId, text: clean });
     }
   }
 
   function broadcastPhoto(photoInfo) {
     if (role === 'offline' || !photoInfo) return;
     if (role === 'host') {
-      broadcastFromHost({ type: 'photo', name: localName, ...photoInfo });
-    } else if (hostConn?.open) {
-      hostConn.send({ type: 'photo', ...photoInfo });
+      publishJson(fromHostTopic(), { type: 'photo', from: myPeerId, name: localName, ...photoInfo });
+    } else {
+      publishJson(toHostTopic(), { type: 'photo', from: myPeerId, ...photoInfo });
     }
   }
 
@@ -659,18 +729,26 @@ export function createMultiplayer({
     const now = performance.now();
     hostLatestState = localState;
 
+    if (role === 'client' && clientJoined && Date.now() - lastHostSeenAt > PEER_TIMEOUT_MS) {
+      emitStatus('error', `Lost connection to room ${roomCode}`);
+      onFeedEvent?.({ kind: 'system', text: 'Host timed out' });
+      cleanupRelay(false);
+      return;
+    }
+
     if (now - lastSendAt >= SEND_INTERVAL_MS) {
       lastSendAt = now;
       if (role === 'host') {
-        broadcastFromHost({
+        publishJson(fromHostTopic(), {
           type: 'snapshot',
+          hostId: myPeerId,
           biomeId: localWorldMeta.biomeId,
           timeIndex: localWorldMeta.timeIndex,
           weatherIndex: localWorldMeta.weatherIndex,
           players: buildHostSnapshotPlayers(),
         });
-      } else if (role === 'client' && hostConn?.open) {
-        hostConn.send({ type: 'state', state: localState });
+      } else if (role === 'client' && clientJoined) {
+        publishJson(toHostTopic(), { type: 'state', from: myPeerId, state: localState });
       }
     }
 
@@ -730,6 +808,8 @@ export function createMultiplayer({
       }
     }
   }
+
+  window.addEventListener('beforeunload', () => cleanupRelay(true));
 
   return {
     hostRoom,
