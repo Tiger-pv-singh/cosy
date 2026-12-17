@@ -290,6 +290,8 @@ export function buildSpeciesCard(species, entry) {
       ? '💧 Wadi Darbat'
       : species.biome === 'dahariz'
       ? '🌴 Khor Al Dahariz'
+      : species.biome === 'circuit'
+      ? '🏎️ Redrock Ridge'
       : '🌲 Pinewood Valley';
 
   const footEl = document.createElement('div');
@@ -297,7 +299,8 @@ export function buildSpeciesCard(species, entry) {
   if (entry) {
     const lensInfo = entry.lens ? ` • ${entry.lens}` : '';
     const distInfo = entry.dist ? ` • ${entry.dist}m` : '';
-    footEl.textContent = `Best: ${Math.round(Number(entry.points) || 0)} pts ($${Math.round(Number(entry.payout) || 0)}) • ${String(entry.behavior || '')}${lensInfo}${distInfo}`;
+    const varInfo = entry.variant ? ` • ✨ ${entry.variant}` : '';
+    footEl.textContent = `Best: ${Math.round(Number(entry.points) || 0)} pts ($${Math.round(Number(entry.payout) || 0)}) • ${String(entry.behavior || '')}${varInfo}${lensInfo}${distInfo}`;
   } else {
     footEl.textContent = `Rarity: ${species.rarity} • Base $${species.basePay}`;
   }
@@ -345,6 +348,154 @@ export function renderLaptopContent({
     for (const species of SPECIES_CATALOG) {
       galleryEl.appendChild(buildSpeciesCard(species, state.album[species.id]));
     }
+  } else if (activeApp === 'studio') {
+    windowTitleEl.textContent = '🎨 Photo Studio — Postcard & Polaroid Editor';
+    statsEl.classList.remove('hidden');
+    statsEl.innerHTML = '';
+
+    const entries = Object.entries(state.album || {}).filter(
+      ([, v]) => v && typeof v.photo === 'string' && v.photo.startsWith('data:image/')
+    );
+
+    if (entries.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'stat-box';
+      empty.innerHTML =
+        '<h3>No Photos Yet</h3><p>Head out with your camera or drone and snap a wildlife photo first — then come back to edit &amp; export postcards!</p>';
+      statsEl.appendChild(empty);
+      return;
+    }
+
+    let selectedId = entries[0][0];
+    const controls = { brightness: 105, contrast: 105, warmth: 10, saturate: 110, vignette: 25 };
+
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:grid;grid-template-columns:1fr 270px;gap:16px;align-items:start;';
+
+    const leftPane = document.createElement('div');
+    leftPane.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:10px;';
+    const canvas = document.createElement('canvas');
+    canvas.width = 460;
+    canvas.height = 420;
+    canvas.style.cssText = 'width:100%;max-width:460px;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,0.22);background:#f5f2e9;';
+    leftPane.appendChild(canvas);
+
+    const thumbStrip = document.createElement('div');
+    thumbStrip.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-height:110px;overflow-y:auto;';
+    leftPane.appendChild(thumbStrip);
+
+    const rightPane = document.createElement('div');
+    rightPane.className = 'stat-box';
+    rightPane.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
+
+    const capInput = document.createElement('input');
+    capInput.type = 'text';
+    capInput.maxLength = 42;
+    capInput.placeholder = 'Polaroid caption…';
+    capInput.style.cssText = 'padding:8px 10px;border-radius:8px;border:1px solid rgba(0,0,0,0.18);font:inherit;font-size:13px;';
+
+    const drawPostcard = () => {
+      const ctx = canvas.getContext('2d');
+      const entry = state.album[selectedId];
+      const sp = SPECIES_CATALOG.find((s) => s.id === selectedId);
+      if (!entry) return;
+      const img = new Image();
+      img.onload = () => {
+        ctx.fillStyle = '#f8f5ec';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.save();
+        ctx.filter = `brightness(${controls.brightness}%) contrast(${controls.contrast}%) sepia(${controls.warmth}%) saturate(${controls.saturate}%)`;
+        ctx.drawImage(img, 20, 20, 420, 315);
+        ctx.restore();
+
+        if (controls.vignette > 0) {
+          const grad = ctx.createRadialGradient(230, 177, 100, 230, 177, 250);
+          grad.addColorStop(0, 'rgba(0,0,0,0)');
+          grad.addColorStop(1, `rgba(10,14,12,${(controls.vignette / 100) * 0.75})`);
+          ctx.fillStyle = grad;
+          ctx.fillRect(20, 20, 420, 315);
+        }
+
+        ctx.fillStyle = '#2b241d';
+        ctx.font = '700 20px Georgia, serif';
+        ctx.fillText(capInput.value || sp?.name || selectedId, 24, 372);
+        ctx.fillStyle = '#6f6559';
+        ctx.font = '600 13px sans-serif';
+        const stars = '★'.repeat(entry.stars || 1);
+        ctx.fillText(`${stars}  •  ${entry.behavior || 'Wildlife'}  •  MeadowSnap`, 24, 398);
+      };
+      img.src = entry.photo;
+    };
+
+    const syncCaption = () => {
+      const sp = SPECIES_CATALOG.find((s) => s.id === selectedId);
+      const entry = state.album[selectedId];
+      capInput.value = `${entry?.variant ? `${entry.variant} ` : ''}${sp?.name || selectedId}`;
+    };
+
+    for (const [id, entry] of entries) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.style.cssText = 'padding:2px;border-radius:8px;border:2px solid transparent;cursor:pointer;background:#fff;';
+      const im = document.createElement('img');
+      im.src = entry.photo;
+      im.style.cssText = 'width:54px;height:40px;object-fit:cover;border-radius:6px;display:block;';
+      b.appendChild(im);
+      b.addEventListener('click', () => {
+        selectedId = id;
+        syncCaption();
+        drawPostcard();
+      });
+      thumbStrip.appendChild(b);
+    }
+
+    const addSlider = (label, key, min, max) => {
+      const row = document.createElement('label');
+      row.style.cssText = 'display:flex;flex-direction:column;font-size:12px;font-weight:700;gap:3px;';
+      row.textContent = `${label}: ${controls[key]}%`;
+      const sl = document.createElement('input');
+      sl.type = 'range';
+      sl.min = String(min);
+      sl.max = String(max);
+      sl.value = String(controls[key]);
+      sl.addEventListener('input', () => {
+        controls[key] = Number(sl.value);
+        row.firstChild.textContent = `${label}: ${controls[key]}%`;
+        drawPostcard();
+      });
+      row.appendChild(sl);
+      rightPane.appendChild(row);
+    };
+
+    const capLbl = document.createElement('div');
+    capLbl.style.cssText = 'font-size:12px;font-weight:700;';
+    capLbl.textContent = 'Postcard Caption';
+    rightPane.append(capLbl, capInput);
+    capInput.addEventListener('input', drawPostcard);
+
+    addSlider('Brightness', 'brightness', 70, 145);
+    addSlider('Contrast', 'contrast', 80, 150);
+    addSlider('Warmth', 'warmth', 0, 60);
+    addSlider('Saturation', 'saturate', 50, 160);
+    addSlider('Vignette', 'vignette', 0, 75);
+
+    const dlBtn = document.createElement('button');
+    dlBtn.type = 'button';
+    dlBtn.className = 'btn-primary';
+    dlBtn.textContent = '⬇️ Download Postcard PNG';
+    dlBtn.addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.download = `meadowsnap-${selectedId}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    });
+    rightPane.appendChild(dlBtn);
+
+    wrap.append(leftPane, rightPane);
+    statsEl.appendChild(wrap);
+    syncCaption();
+    drawPostcard();
   } else if (activeApp === 'missions') {
     const rank = getRankInfo(state.xp || 0);
     windowTitleEl.textContent = `📰 Commissions — Rank ${rank.current.level}: ${rank.current.title}`;

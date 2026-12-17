@@ -988,6 +988,8 @@ function renderPocketGuide() {
       ? '🌴 Travel to Khor Al Dahariz (Salalah, Oman)'
       : biome.id === 'darbat'
       ? '💧 Travel to Wadi Darbat (Waterfall, Oman)'
+      : biome.id === 'circuit'
+      ? '🏎️ Travel to Redrock Ridge Loop (Driving Circuit)'
       : '🌲 Return to Pinewood Cabin';
     if (!isHere) {
       btn.addEventListener('click', () => switchBiome(biome.id));
@@ -1110,6 +1112,11 @@ function takePhoto() {
   }
 
   let { animal, points, stars, payout, behavior } = result;
+  if (animal.variant) {
+    points += 35;
+    payout = Math.round(payout * 1.45);
+    stars = Math.min(3, stars + 1);
+  }
   if (drone.piloting && cachedGear.droneGimbal) {
     points += 28;
     payout += 14;
@@ -1148,6 +1155,7 @@ function takePhoto() {
       stars,
       payout: balancedPayout,
       behavior,
+      variant: animal.variant || null,
       lens: cachedGear.lens.shortName,
       dist: shotDist,
     };
@@ -1161,7 +1169,7 @@ function takePhoto() {
 
   showToast({
     photo: photoDataUrl,
-    title: animal.name,
+    title: animal.variant ? `${animal.name} (${animal.variant}!)` : animal.name,
     stars,
     subtitle: `${behavior} • +$${earned}`,
     isNew,
@@ -2263,7 +2271,7 @@ function animate() {
       vfLens.textContent = lensStr;
     }
     const nextTarget = pState.targetAnimal
-      ? `${pState.targetAnimal.animal.name} • ${pState.targetAnimal.animal.behaviorLabel}`
+      ? `${pState.targetAnimal.animal.variant ? `✨ ${pState.targetAnimal.animal.variant} ` : ''}${pState.targetAnimal.animal.name} • ${pState.targetAnimal.animal.behaviorLabel}`
       : '';
     vfReticle.classList.toggle('locked', !!pState.targetAnimal);
     if (nextTarget !== lastTargetText) {

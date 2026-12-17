@@ -54,6 +54,19 @@ export const BIOMES = [
     carPos: new THREE.Vector3(24, 0, 26),
     carHeading: -Math.PI * 0.65,
   },
+  {
+    id: 'circuit',
+    name: 'Redrock Ridge Loop',
+    subtitle: 'Scenic Canyon Parkway, Drift Flats & Desert Oasis',
+    location: 'Redrock Canyon Reserve',
+    speciesCount: 12,
+    description:
+      'A wide, smooth 10m-wide canyon driving loop with sweeping curves, open drift flats, roadside mile posts, and a desert oasis pond for drive-by wildlife photography.',
+    spawnPos: new THREE.Vector3(-42, 2.55, 22),
+    spawnYaw: -Math.PI * 0.5,
+    carPos: new THREE.Vector3(-44, 0, 14),
+    carHeading: 0,
+  },
 ];
 
 let activeBiomeId = 'valley';
@@ -63,7 +76,7 @@ export function getActiveBiomeId() {
 }
 
 export function setActiveBiomeId(id) {
-  activeBiomeId = id === 'dahariz' || id === 'darbat' ? id : 'valley';
+  activeBiomeId = id === 'dahariz' || id === 'darbat' || id === 'circuit' ? id : 'valley';
 }
 
 export const VALLEY_ROAD_POINTS = [
@@ -190,12 +203,27 @@ function distToSegment(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - (ax + t * vx), pz - (az + t * vz));
 }
 
+export const CIRCUIT_ROAD_POINTS = [
+  new THREE.Vector2(-44, 14),
+  new THREE.Vector2(-48, -28),
+  new THREE.Vector2(-26, -54),
+  new THREE.Vector2(18, -56),
+  new THREE.Vector2(54, -34),
+  new THREE.Vector2(58, 12),
+  new THREE.Vector2(40, 50),
+  new THREE.Vector2(-4, 56),
+  new THREE.Vector2(-38, 40),
+  new THREE.Vector2(-44, 14),
+];
+
 export function getRoadDistance(x, z) {
   const pts =
     activeBiomeId === 'dahariz'
       ? DAHARIZ_ROAD_POINTS
       : activeBiomeId === 'darbat'
       ? DARBAT_ROAD_POINTS
+      : activeBiomeId === 'circuit'
+      ? CIRCUIT_ROAD_POINTS
       : VALLEY_ROAD_POINTS;
   let minDist = Infinity;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -208,6 +236,9 @@ export function getRoadDistance(x, z) {
 }
 
 export function getCreekDistance(x, z) {
+  if (activeBiomeId === 'circuit') {
+    return Math.abs(Math.hypot(x - 14, z + 6) - 14);
+  }
   if (activeBiomeId === 'dahariz') {
     // Wadi inlet feeding from north hills into the lagoon
     return distToSegment(x, z, -10, -75, -4, -14);
@@ -253,6 +284,29 @@ export function getDaharizLagoonFactor(x, z) {
 }
 
 export function getTerrainHeight(x, z) {
+  if (activeBiomeId === 'circuit') {
+    let h = 0.85 + Math.sin(x * 0.035) * Math.cos(z * 0.035) * 0.65;
+    // Oasis basin near (14, -6)
+    const oasisD = Math.hypot(x - 14, z + 6);
+    if (oasisD < 20) {
+      const ot = 1 - oasisD / 20;
+      h = THREE.MathUtils.lerp(h, -1.35, Math.pow(ot, 1.3));
+    }
+    // Smooth, flat 11m-wide driving parkway
+    const rd = getRoadDistance(x, z);
+    if (rd < 9.5) {
+      const rt = THREE.MathUtils.clamp(1 - (rd - 5.2) / 4.3, 0, 1);
+      h = THREE.MathUtils.lerp(h, 0.88, rt * rt * (3 - 2 * rt));
+    }
+    // Outer Redrock canyon walls
+    const edgeR = Math.hypot(x, z);
+    if (edgeR > 80) {
+      const et = Math.min(1.8, (edgeR - 80) / 36);
+      h += et * et * 16 + Math.sin(x * 0.12 + z * 0.09) * 1.8 * Math.min(1, et);
+    }
+    return h;
+  }
+
   if (activeBiomeId === 'darbat') {
     // Lush undulating Khareef valley floor
     let h =
@@ -383,6 +437,9 @@ export function getTerrainHeight(x, z) {
 export function getWalkableHeight(x, z) {
   const ground = getTerrainHeight(x, z);
 
+  if (activeBiomeId === 'circuit') {
+    return ground;
+  }
   if (activeBiomeId === 'dahariz') {
     return ground;
   }
@@ -411,6 +468,9 @@ export function getWalkableHeight(x, z) {
 }
 
 export function isDeepWater(x, z) {
+  if (activeBiomeId === 'circuit') {
+    return getTerrainHeight(x, z) < WATER_LEVEL - 0.18;
+  }
   if (activeBiomeId === 'dahariz') {
     return getTerrainHeight(x, z) < WATER_LEVEL - 0.16;
   }
@@ -424,6 +484,11 @@ export function isDeepWater(x, z) {
 }
 
 export function getSurfaceType(x, z) {
+  if (activeBiomeId === 'circuit') {
+    if (getRoadDistance(x, z) < 5.4) return 'dirt';
+    if (Math.hypot(x - 14, z + 6) < 22) return 'grass';
+    return 'sand';
+  }
   if (activeBiomeId === 'dahariz') {
     if (x >= -24.5 && x <= -17.5 && z >= -26.0 && z <= -14.0) return 'wood';
     if (z > 16 || getTerrainHeight(x, z) < WATER_LEVEL + 0.35) return 'sand';
@@ -544,7 +609,7 @@ function makeBarkTexture() {
 
 export function createWorld(scene, biomeId = 'valley') {
   setActiveBiomeId(biomeId);
-  const rand = mulberry32(biomeId === 'dahariz' ? 31415 : biomeId === 'darbat' ? 77412 : 9124);
+  const rand = mulberry32(biomeId === 'dahariz' ? 31415 : biomeId === 'darbat' ? 77412 : biomeId === 'circuit' ? 55109 : 9124);
   const worldRoot = new THREE.Group();
   scene.add(worldRoot);
 
@@ -669,7 +734,38 @@ export function createWorld(scene, biomeId = 'valley') {
   const posAttr = terrainGeo.attributes.position;
   const colors = [];
 
-  if (biomeId === 'darbat') {
+  if (biomeId === 'circuit') {
+    const sandRed = new THREE.Color(0xc97b52);
+    const sandGold = new THREE.Color(0xdfa072);
+    const asphalt = new THREE.Color(0x3a3d42);
+    const shoulder = new THREE.Color(0x9e7d61);
+    const oasisGreen = new THREE.Color(0x568c3e);
+    const canyonWall = new THREE.Color(0xa64f33);
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i);
+      const z = posAttr.getZ(i);
+      const y = getTerrainHeight(x, z);
+      posAttr.setY(i, y);
+
+      const rDist = getRoadDistance(x, z);
+      const oasisD = Math.hypot(x - 14, z + 6);
+      let c;
+      if (y > 4.2) {
+        c = sandRed.clone().lerp(canyonWall, THREE.MathUtils.clamp((y - 4.2) / 9, 0, 0.9));
+      } else if (rDist < 4.8) {
+        c = asphalt.clone();
+      } else if (rDist < 6.0) {
+        c = shoulder.clone();
+      } else if (oasisD < 23 && y > WATER_LEVEL - 0.1) {
+        c = oasisGreen.clone().lerp(sandGold, THREE.MathUtils.clamp((oasisD - 15) / 8, 0, 0.85));
+      } else {
+        const patch = (Math.sin(x * 0.08) * Math.cos(z * 0.07) + 1) * 0.5;
+        c = sandRed.clone().lerp(sandGold, patch * 0.72);
+      }
+      colors.push(c.r, c.g, c.b);
+    }
+  } else if (biomeId === 'darbat') {
     const khareefLush = new THREE.Color(0x4f8e3d);
     const khareefBright = new THREE.Color(0x6da644);
     const limestone = new THREE.Color(0xcabaa0);
@@ -838,10 +934,87 @@ export function createWorld(scene, biomeId = 'valley') {
   const waterfallSheets = [];
   let waterfallMist = null;
 
-  // ==========================================================
-  // BIOME 3: WADI DARBAT (DHOFAR MOUNTAINS, OMAN)
-  // ==========================================================
-  if (biomeId === 'darbat') {
+  if (biomeId === 'circuit') {
+    // ==========================================================
+    // BIOME 4: REDROCK RIDGE LOOP (SCENIC DRIVING CIRCUIT + OASIS)
+    // ==========================================================
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf4c542 });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.86 });
+    const reflectorMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+
+    for (let i = 0; i < CIRCUIT_ROAD_POINTS.length - 1; i++) {
+      const a = CIRCUIT_ROAD_POINTS[i];
+      const b = CIRCUIT_ROAD_POINTS[i + 1];
+      const dx = b.x - a.x;
+      const dz = b.y - a.y;
+      const segLen = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dx, dz);
+      const steps = Math.max(2, Math.floor(segLen / 5.5));
+      for (let s = 0; s < steps; s++) {
+        const t = (s + 0.5) / steps;
+        const px = a.x + dx * t;
+        const pz = a.y + dz * t;
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 2.4), stripeMat);
+        dash.position.set(px, getTerrainHeight(px, pz) + 0.04, pz);
+        dash.rotation.y = yaw;
+        worldRoot.add(dash);
+      }
+      const nx = -dz / segLen;
+      const nz = dx / segLen;
+      const mx = (a.x + b.x) * 0.5 + nx * 6.2;
+      const mz = (a.y + b.y) * 0.5 + nz * 6.2;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.15, 6), postMat);
+      post.position.set(mx, getTerrainHeight(mx, mz) + 0.55, mz);
+      post.castShadow = true;
+      worldRoot.add(post);
+      const ref = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.14), reflectorMat);
+      ref.position.set(mx, getTerrainHeight(mx, mz) + 1.0, mz);
+      worldRoot.add(ref);
+    }
+
+    const oasisBarkMat = new THREE.MeshStandardMaterial({ color: 0x7a5534, roughness: 0.9 });
+    const oasisLeafMat = new THREE.MeshStandardMaterial({ color: 0x4b8736, roughness: 0.8 });
+    for (let a = 0; a < 10; a++) {
+      const ang = (a / 10) * Math.PI * 2;
+      const px = 14 + Math.cos(ang) * 18.5;
+      const pz = -6 + Math.sin(ang) * 18.5;
+      if (getRoadDistance(px, pz) < 7.5) continue;
+      const py = getTerrainHeight(px, pz);
+      const palm = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 5.2, 7), oasisBarkMat);
+      trunk.position.y = 2.6;
+      trunk.castShadow = true;
+      palm.add(trunk);
+      for (let f = 0; f < 5; f++) {
+        const frond = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 2.3), oasisLeafMat);
+        frond.position.set(Math.sin((f / 5) * Math.PI * 2) * 0.9, 5.1, Math.cos((f / 5) * Math.PI * 2) * 0.9);
+        frond.rotation.y = (f / 5) * Math.PI * 2;
+        frond.rotation.x = 0.28;
+        palm.add(frond);
+      }
+      palm.position.set(px, py, pz);
+      worldRoot.add(palm);
+      colliders.push({ x: px, z: pz, r: 0.45 });
+      wadingSpots.push(new THREE.Vector3(14 + Math.cos(ang) * 11, WATER_LEVEL - 0.22, -6 + Math.sin(ang) * 11));
+      shoreSpots.push(new THREE.Vector3(14 + Math.cos(ang) * 15, py, -6 + Math.sin(ang) * 15));
+    }
+
+    for (let i = 0; i < 36; i++) {
+      const rx = (rand() - 0.5) * 150;
+      const rz = (rand() - 0.5) * 150;
+      if (getRoadDistance(rx, rz) < 10.5 || Math.hypot(rx - 14, rz + 6) < 22) continue;
+      const rad = 1.1 + rand() * 1.9;
+      const rock = makeSmoothRock(rad);
+      rock.scale.set(1.2, 0.85 + rand() * 0.9, 1.1);
+      rock.position.set(rx, getTerrainHeight(rx, rz) + rad * 0.35, rz);
+      rock.castShadow = true;
+      rock.receiveShadow = true;
+      worldRoot.add(rock);
+      colliders.push({ x: rx, z: rz, r: rad * 0.95 });
+    }
+    hawkRockPos.set(-68, 6.5, -58);
+    turtleRockPos.set(14, WATER_LEVEL + 0.14, -6);
+  } else if (biomeId === 'darbat') {
     const cascadeMat = new THREE.MeshStandardMaterial({
       color: 0xdff8fb,
       emissive: 0x43b5bd,

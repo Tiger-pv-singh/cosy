@@ -1657,7 +1657,8 @@ export function createWildlife(scene, world) {
   const animals = [];
   const isDahariz = world.biomeId === 'dahariz';
   const isDarbat = world.biomeId === 'darbat';
-  const isOman = isDahariz || isDarbat;
+  const isCircuit = world.biomeId === 'circuit';
+  const isOman = isDahariz || isDarbat || isCircuit;
   const zMin = isDahariz ? -48 : isDarbat ? -28 : -84;
   const zMax = isDahariz ? 40 : isDarbat ? 56 : 84;
   const xMin = -84;
@@ -1841,6 +1842,37 @@ export function createWildlife(scene, world) {
       built.leftWing.rotation.set(0, -1.28, 0.22);
       built.rightWing.rotation.set(0, 1.28, -0.22);
     }
+
+    // Rare Variant (Albino / Melanistic / Golden) ~12% spawn chance
+    let variantLabel = extra.variant || null;
+    if (!variantLabel && Math.random() < 0.12) {
+      const r = Math.random();
+      variantLabel = r < 0.45 ? 'Albino' : r < 0.8 ? 'Melanistic' : 'Golden';
+    }
+    if (variantLabel) {
+      const tintHex = variantLabel === 'Albino' ? 0xf5f2eb : variantLabel === 'Melanistic' ? 0x22252c : 0xe6b448;
+      const clonedMats = new Map();
+      built.group.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        const m = obj.material;
+        if (m.color && m.color.getHex() !== 0x111111 && m.color.getHex() !== 0x0a0a0a) {
+          let nextM = clonedMats.get(m);
+          if (!nextM) {
+            nextM = m.clone();
+            nextM.color.setHex(tintHex);
+            if (variantLabel === 'Albino') {
+              nextM.emissive?.setHex(0x2a2720);
+              nextM.emissiveIntensity = 0.22;
+            } else if (variantLabel === 'Golden') {
+              nextM.emissive?.setHex(0x3a2808);
+              nextM.emissiveIntensity = 0.18;
+            }
+            clonedMats.set(m, nextM);
+          }
+          obj.material = nextM;
+        }
+      });
+    }
     wildlifeRoot.add(built.group);
 
     animals.push({
@@ -1890,6 +1922,7 @@ export function createWildlife(scene, world) {
       diveTimer: 12 + Math.random() * 18,
       strikeTimer: 8 + Math.random() * 12,
       phase: Math.random() * Math.PI * 2,
+      variant: variantLabel,
     });
   }
 
@@ -1911,7 +1944,33 @@ export function createWildlife(scene, world) {
       ? world.shoreSpots
       : [new THREE.Vector3(0, 0.05, 38), new THREE.Vector3(24, 0.05, 37), new THREE.Vector3(-24, 0.05, 37)];
 
-  if (isDarbat) {
+  if (isCircuit) {
+    // ==========================================================
+    // REDROCK RIDGE LOOP — CANYON & OASIS WILDLIFE
+    // ==========================================================
+    const oasisWaders = ['flamingo', 'egret', 'stilt', 'greyheron'];
+    oasisWaders.forEach((id, idx) => {
+      const spot = wadingPool[idx % wadingPool.length];
+      spawnAnimal(id, spot.x, spot.z, {
+        fixedPos: new THREE.Vector3(spot.x, WATER_LEVEL - 0.22, spot.z),
+        wader: true,
+        speed: 0.55,
+        spookRadius: 11,
+        defaultBehavior: 'Wading in Canyon Oasis',
+      });
+    });
+    spawnAnimal('camel', -12, -28, { speed: 1.4, spookRadius: 10, defaultBehavior: 'Crossing Redrock Flats' });
+    spawnAnimal('camel', 34, 24, { speed: 1.3, spookRadius: 10, defaultBehavior: 'Grazing Near Parkway' });
+    spawnAnimal('ibex', -62, -48, { speed: 1.8, spookRadius: 12, defaultBehavior: 'Climbing Canyon Ridge' });
+    spawnAnimal('ibex', 64, -38, { speed: 1.8, spookRadius: 12, defaultBehavior: 'Scanning Redrock Cliffs' });
+    spawnAnimal('arabianfox', -24, 10, { speed: 2.2, spookRadius: 11, defaultBehavior: 'Trotting Along Shoulder' });
+    spawnAnimal('arabianfox', 28, -28, { speed: 2.2, spookRadius: 11, defaultBehavior: 'Hunting Desert Lizards' });
+    spawnAnimal('leopard', 68, 18, { speed: 2.4, spookRadius: 14, defaultBehavior: 'Prowling Redrock Mesa', activeTimes: ['dawn', 'golden', 'dusk'] });
+    spawnAnimal('deer', 22, 8, { speed: 1.7, spookRadius: 11, defaultBehavior: 'Drinking at Oasis' });
+    spawnAnimal('rabbit', -16, -8, { speed: 2.1, spookRadius: 8, defaultBehavior: 'Foraging Canyon Scrub' });
+    spawnAnimal('osprey', 14, -6, { soaring: true, soarCenter: new THREE.Vector3(14, 13.5, -6), soarRadius: 24, speed: 4.0, defaultBehavior: 'Circling Canyon Oasis' });
+    spawnAnimal('eagle', -20, -20, { soaring: true, soarCenter: new THREE.Vector3(-10, 17, -10), soarRadius: 34, speed: 4.4, defaultBehavior: 'Soaring Above Scenic Loop' });
+  } else if (isDarbat) {
     // ==========================================================
     // WADI DARBAT (DHOFAR MOUNTAINS, OMAN) — KHAREEF WILDLIFE
     // ==========================================================
