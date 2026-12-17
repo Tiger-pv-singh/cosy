@@ -1962,6 +1962,7 @@ window.addEventListener('keydown', (e) => {
       const distToCar = player.playerPos.distanceTo(car.carGroup.position);
       if (player.isDriving || distToCar < 14 || drone.mode !== 'docked') {
         if (isAiming) toggleAim(false);
+        player.keys.delete('ShiftLeft');
         const ok = drone.deploy();
         if (!ok) showTrailCamToast('🔋 Drone battery low! Recharge on 4x4 roof.');
         else applyFilmFilterVisuals();
@@ -2043,8 +2044,10 @@ let lastLookY = 0;
 function resetJoystick() {
   joyTouchId = null;
   if (touchJoystickKnob) touchJoystickKnob.style.transform = 'translate(0px, 0px)';
-  player.keys.delete('KeyW');
-  player.keys.delete('KeyS');
+  if (!player.isDriving) {
+    player.keys.delete('KeyW');
+    player.keys.delete('KeyS');
+  }
   player.keys.delete('KeyA');
   player.keys.delete('KeyD');
   player.keys.delete('ShiftLeft');
@@ -2065,12 +2068,20 @@ function updateJoystickFromPoint(clientX, clientY) {
   }
   touchJoystickKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
   const dead = 10;
-  if (dy < -dead) player.keys.add('KeyW'); else player.keys.delete('KeyW');
-  if (dy > dead) player.keys.add('KeyS'); else player.keys.delete('KeyS');
-  if (dx < -dead) player.keys.add('KeyA'); else player.keys.delete('KeyA');
-  if (dx > dead) player.keys.add('KeyD'); else player.keys.delete('KeyD');
-  if (!player.isDriving && dist > 34) player.keys.add('ShiftLeft');
-  else if (!player.isDriving) player.keys.delete('ShiftLeft');
+  if (player.isDriving && !drone.piloting) {
+    // When driving, left stick steers only; Gas/Brake pedals control KeyW/KeyS
+    if (dx < -dead) player.keys.add('KeyA'); else player.keys.delete('KeyA');
+    if (dx > dead) player.keys.add('KeyD'); else player.keys.delete('KeyD');
+    player.keys.delete('ShiftLeft');
+  } else {
+    if (dy < -dead) player.keys.add('KeyW'); else player.keys.delete('KeyW');
+    if (dy > dead) player.keys.add('KeyS'); else player.keys.delete('KeyS');
+    if (dx < -dead) player.keys.add('KeyA'); else player.keys.delete('KeyA');
+    if (dx > dead) player.keys.add('KeyD'); else player.keys.delete('KeyD');
+    // Auto-sprint only on foot (never while piloting drone, where ShiftLeft = descend)
+    if (!drone.piloting && dist > 34) player.keys.add('ShiftLeft');
+    else player.keys.delete('ShiftLeft');
+  }
 }
 
 if (touchJoystickEl) {
@@ -2291,6 +2302,7 @@ bindTap(tbtnDrone, () => {
     const distToCar = player.playerPos.distanceTo(car.carGroup.position);
     if (player.isDriving || distToCar < 14 || drone.mode !== 'docked') {
       if (isAiming) toggleAim(false);
+      player.keys.delete('ShiftLeft');
       const ok = drone.deploy();
       if (!ok) showTrailCamToast('🔋 Drone battery low! Recharge on 4x4 roof.');
       else applyFilmFilterVisuals();
@@ -2378,7 +2390,7 @@ function animate() {
     ? {
         isDriving: player.isDriving,
         isSittingAnim: false,
-        carState: null,
+        carState: { speedKmh: 0, rpm: 0, headlightsOn: car.headlightsOn },
         isSneaking: false,
         isSprinting: false,
         isAiming: false,
@@ -2456,15 +2468,15 @@ function animate() {
 
   let nextStance = 'Standing';
   if (pState.isDriving) {
-    nextStance = pState.isAiming ? '📷 Shooting from 4x4' : '🚙 Driving 4x4';
-    drivingHud.classList.toggle('hidden', pState.isAiming);
+    nextStance = drone.piloting ? 'Piloting Drone' : pState.isAiming ? 'Shooting from 4x4' : 'Driving 4x4';
+    drivingHud.classList.toggle('hidden', pState.isAiming || drone.piloting);
     controlsHint.classList.add('hidden');
     walkDot.classList.add('hidden');
-    if (pState.carState.speedKmh !== lastSpeed) {
+    if (pState.carState && pState.carState.speedKmh !== lastSpeed) {
       lastSpeed = pState.carState.speedKmh;
       carSpeedEl.textContent = String(lastSpeed);
     }
-    const nextLights = pState.carState.headlightsOn ? 'ON' : 'OFF';
+    const nextLights = pState.carState?.headlightsOn ? 'ON' : 'OFF';
     if (nextLights !== lastLights) {
       lastLights = nextLights;
       lightsStateEl.textContent = nextLights;
