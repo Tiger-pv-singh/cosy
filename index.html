@@ -457,58 +457,83 @@
     </div>
   </div>
 
-  <!-- Pocket Field Phone (M Key / Mobile 📱) -->
-  <div id="phone-modal" class="modal hidden">
-    <div class="phone-device">
-      <div class="phone-notch"></div>
-      <div class="phone-statusbar">
-        <span id="phone-time-str">Sunny Noon</span>
-        <span>5G • 🔋 94%</span>
+  <!-- Handheld Field Phone (M Key / Mobile 📱) -->
+  <div id="phone-modal" class="phone-handheld hidden">
+    <div class="phone-hand-rig">
+      <div class="phone-fingers">
+        <span></span><span></span><span></span>
       </div>
-      <div class="phone-screen">
-        <div id="phone-home" class="phone-home">
-          <div class="phone-hero">
-            <div class="phone-hero-biome" id="phone-biome-name">Pinewood Valley</div>
-            <div class="phone-hero-sub" id="phone-stats-sub">0 / 39 Species • $0</div>
+      <div class="phone-device">
+        <div class="phone-glass-sheen"></div>
+        <div class="phone-statusbar">
+          <span id="phone-time-str">12:00</span>
+          <div class="phone-island" id="phone-island">🌲 Valley</div>
+          <span>5G 🔋</span>
+        </div>
+        <div class="phone-screen">
+          <div id="phone-home" class="phone-home">
+            <div class="phone-widget-row">
+              <div class="phone-hero">
+                <div class="phone-hero-biome" id="phone-biome-name">Pinewood Valley</div>
+                <div class="phone-hero-sub" id="phone-stats-sub">0 / 39 Species • $0</div>
+                <div class="phone-compass-chip" id="phone-compass-line">🧭 N • 🚙 4x4: 12m</div>
+              </div>
+            </div>
+            <div class="phone-app-grid">
+              <button type="button" class="phone-app-icon" data-phone-app="maps">
+                <span class="phone-ico" style="background:linear-gradient(135deg,#3a86ff,#1d4ed8);">📍</span>
+                <span>Maps</span>
+              </button>
+              <button type="button" class="phone-app-icon" data-phone-app="gallery">
+                <span class="phone-ico" style="background:linear-gradient(135deg,#f59e0b,#d97706);">📷</span>
+                <span>Gallery</span>
+              </button>
+              <button type="button" class="phone-app-icon" data-phone-app="weather">
+                <span class="phone-ico" style="background:linear-gradient(135deg,#38bdf8,#0284c7);">🌦️</span>
+                <span>Weather</span>
+              </button>
+              <button type="button" class="phone-app-icon" data-phone-app="compass">
+                <span class="phone-ico" style="background:linear-gradient(135deg,#fb7185,#be123c);">🧭</span>
+                <span>GPS &amp; 4x4</span>
+              </button>
+              <button type="button" class="phone-app-icon" data-phone-app="calls">
+                <span class="phone-ico" style="background:linear-gradient(135deg,#a855f7,#6d28d9);">🦌</span>
+                <span>Calls</span>
+              </button>
+              <button type="button" class="phone-app-icon" data-phone-app="cams">
+                <span class="phone-ico" style="background:linear-gradient(135deg,#64748b,#334155);">📡</span>
+                <span>Trail Cams</span>
+              </button>
+              <button type="button" class="phone-app-icon" data-phone-app="audio">
+                <span class="phone-ico" style="background:linear-gradient(135deg,#ec4899,#9d174d);">🎵</span>
+                <span>Audio</span>
+              </button>
+              <button type="button" class="phone-app-icon" data-phone-app="coop">
+                <span class="phone-ico" style="background:linear-gradient(135deg,#34d399,#059669);">💬</span>
+                <span>Co-op</span>
+              </button>
+            </div>
+            <div class="phone-dock">
+              <button type="button" class="phone-dock-btn" data-phone-app="maps" title="Maps">📍</button>
+              <button type="button" class="phone-dock-btn" id="btn-phone-torch" title="Flashlight">🔦</button>
+              <button type="button" class="phone-dock-btn" data-phone-app="gallery" title="Photos">📷</button>
+              <button type="button" class="phone-dock-btn" data-phone-app="coop" title="Co-op">💬</button>
+            </div>
           </div>
-          <div class="phone-app-grid">
-            <button type="button" class="phone-app-icon" data-phone-app="maps">
-              <span class="phone-ico" style="background:linear-gradient(135deg,#3a86ff,#26547c);">📍</span>
-              <span>Maps</span>
-            </button>
-            <button type="button" class="phone-app-icon" data-phone-app="gallery">
-              <span class="phone-ico" style="background:linear-gradient(135deg,#f4a261,#e76f51);">📷</span>
-              <span>Gallery</span>
-            </button>
-            <button type="button" class="phone-app-icon" data-phone-app="weather">
-              <span class="phone-ico" style="background:linear-gradient(135deg,#48cae4,#0077b6);">🌦️</span>
-              <span>Weather</span>
-            </button>
-            <button type="button" class="phone-app-icon" data-phone-app="coop">
-              <span class="phone-ico" style="background:linear-gradient(135deg,#52b788,#2d6a4f);">💬</span>
-              <span>Co-op</span>
-            </button>
-            <button type="button" class="phone-app-icon" data-phone-app="calls">
-              <span class="phone-ico" style="background:linear-gradient(135deg,#9b5de5,#5e548e);">🦌</span>
-              <span>Calls</span>
-            </button>
-            <button type="button" class="phone-app-icon" data-phone-app="cams">
-              <span class="phone-ico" style="background:linear-gradient(135deg,#495057,#212529);">📡</span>
-              <span>Trail Cams</span>
-            </button>
+          <div id="phone-app-view" class="phone-app-view hidden">
+            <div class="phone-app-bar">
+              <button type="button" class="phone-back-btn" id="btn-phone-back">‹ Home</button>
+              <span id="phone-app-title">Maps</span>
+            </div>
+            <div id="phone-app-body" class="phone-app-body"></div>
           </div>
         </div>
-        <div id="phone-app-view" class="phone-app-view hidden">
-          <div class="phone-app-bar">
-            <button type="button" class="phone-back-btn" id="btn-phone-back">‹ Home</button>
-            <span id="phone-app-title">Maps</span>
-          </div>
-          <div id="phone-app-body" class="phone-app-body"></div>
+        <div class="phone-bottom">
+          <button type="button" class="phone-close-pill" id="btn-close-phone">Lower Phone (M)</button>
         </div>
       </div>
-      <div class="phone-bottom">
-        <button type="button" class="phone-close-pill" id="btn-close-phone">Put Phone Away (M)</button>
-      </div>
+      <div class="phone-hand-thumb"></div>
+      <div class="phone-hand-palm"></div>
     </div>
   </div>
 

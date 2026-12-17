@@ -74,6 +74,9 @@ const phoneAppBody = document.getElementById('phone-app-body');
 const phoneTimeStr = document.getElementById('phone-time-str');
 const phoneBiomeName = document.getElementById('phone-biome-name');
 const phoneStatsSub = document.getElementById('phone-stats-sub');
+const phoneIsland = document.getElementById('phone-island');
+const phoneCompassLine = document.getElementById('phone-compass-line');
+const btnPhoneTorch = document.getElementById('btn-phone-torch');
 
 function setLoadStep(pct, txt) {
   if (loadingFill) loadingFill.style.width = `${pct}%`;
@@ -261,6 +264,17 @@ const camoHide = createCamoHide(scene);
 const player = createPlayer(camera, world, wildlife, car);
 const audio = createAudio();
 let multiplayer = null;
+
+// Handheld Phone Flashlight (SpotLight attached to camera)
+let phoneTorchOn = false;
+const phoneTorchLight = new THREE.SpotLight(0xfff1d0, 0, 48, Math.PI / 5, 0.45, 1.35);
+const phoneTorchTarget = new THREE.Object3D();
+phoneTorchLight.position.set(0.22, -0.18, -0.2);
+phoneTorchTarget.position.set(0, -0.1, -10);
+camera.add(phoneTorchLight);
+camera.add(phoneTorchTarget);
+phoneTorchLight.target = phoneTorchTarget;
+scene.add(camera);
 let trailCamToastTimer = null;
 let isBinoculars = false;
 let showMinimap = true;
@@ -1355,15 +1369,48 @@ tbtnPhone?.addEventListener('touchstart', (e) => {
   openModal('phone');
 }, { passive: false });
 
+function getCompassInfo() {
+  const deg = (((-player.getYaw() * 180) / Math.PI) % 360 + 360) % 360;
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const card = dirs[Math.round(deg / 45) % 8];
+  const carDist = Math.round(player.playerPos.distanceTo(car.carGroup.position));
+  return { deg: Math.round(deg), card, carDist };
+}
+
+function updatePhoneIsland() {
+  if (!phoneIsland) return;
+  if (phoneTorchOn) {
+    phoneIsland.textContent = '🔦 Torch ON';
+  } else if (multiplayer && multiplayer.role !== 'offline') {
+    phoneIsland.textContent = `🌐 ${multiplayer.roomCode} (${multiplayer.playerCount})`;
+  } else {
+    const bObj = BIOMES.find((b) => b.id === getActiveBiomeId()) || BIOMES[0];
+    phoneIsland.textContent = bObj.name.split(' ')[0];
+  }
+}
+
+btnPhoneTorch?.addEventListener('click', () => {
+  phoneTorchOn = !phoneTorchOn;
+  phoneTorchLight.intensity = phoneTorchOn ? 4.4 : 0;
+  btnPhoneTorch.classList.toggle('active', phoneTorchOn);
+  updatePhoneIsland();
+  showTrailCamToast(phoneTorchOn ? '🔦 Phone Flashlight ON' : '🔦 Phone Flashlight OFF');
+});
+
 function renderPhoneHome() {
   phoneHome?.classList.remove('hidden');
   phoneAppView?.classList.add('hidden');
   const bObj = BIOMES.find((b) => b.id === getActiveBiomeId()) || BIOMES[0];
-  if (phoneTimeStr) phoneTimeStr.textContent = TIME_PRESETS[timeIndex].label;
+  if (phoneTimeStr) phoneTimeStr.textContent = TIME_PRESETS[timeIndex].label.split(' ')[0];
   if (phoneBiomeName) phoneBiomeName.textContent = bObj.name;
   if (phoneStatsSub) {
     phoneStatsSub.textContent = `${Object.keys(saveState.album).length} / ${SPECIES_CATALOG.length} Species • $${saveState.credits}`;
   }
+  if (phoneCompassLine) {
+    const c = getCompassInfo();
+    phoneCompassLine.textContent = `🧭 ${c.card} (${c.deg}°) • 🚙 4x4: ${c.carDist}m`;
+  }
+  updatePhoneIsland();
 }
 
 function openPhoneApp(appId) {
@@ -1441,6 +1488,45 @@ function openPhoneApp(appId) {
       });
       phoneAppBody.appendChild(btn);
     });
+  } else if (appId === 'compass') {
+    phoneAppTitle.textContent = '🧭 GPS & 4x4 Finder';
+    const c = getCompassInfo();
+    const card = document.createElement('div');
+    card.className = 'phone-card-item';
+    card.innerHTML = `<strong>Heading: ${c.card} (${c.deg}°)</strong><br>
+      <small>Position: X ${Math.round(player.playerPos.x)}m, Z ${Math.round(player.playerPos.z)}m</small><br>
+      <small>4x4 Distance: <b>${c.carDist}m</b> away</small>`;
+    const callCarBtn = document.createElement('button');
+    callCarBtn.type = 'button';
+    callCarBtn.className = 'btn-primary';
+    callCarBtn.textContent = '🚙 Summon 4x4 Nearby';
+    callCarBtn.addEventListener('click', () => {
+      if (player.isDriving) return;
+      const yaw = player.getYaw();
+      const tx = player.playerPos.x - Math.sin(yaw) * 7.5;
+      const tz = player.playerPos.z - Math.cos(yaw) * 7.5;
+      car.teleportTo(new THREE.Vector3(tx, 0, tz), yaw + Math.PI * 0.5);
+      showTrailCamToast('🚙 4x4 delivered nearby!');
+      openPhoneApp('compass');
+    });
+    card.appendChild(callCarBtn);
+    phoneAppBody.appendChild(card);
+  } else if (appId === 'audio') {
+    phoneAppTitle.textContent = '🎵 Field Audio';
+    const card = document.createElement('div');
+    card.className = 'phone-card-item';
+    card.innerHTML = `<strong>Soundscape &amp; Effects</strong><br><small>Status: ${audio.isMuted ? '🔇 Muted' : '🔊 Active'}</small>`;
+    const muteBtn = document.createElement('button');
+    muteBtn.type = 'button';
+    muteBtn.className = audio.isMuted ? 'btn-primary' : 'btn-secondary';
+    muteBtn.textContent = audio.isMuted ? '🔊 Unmute Game Audio' : '🔇 Mute Game Audio';
+    muteBtn.addEventListener('click', () => {
+      audio.setMuted(!audio.isMuted);
+      refreshPauseUI();
+      openPhoneApp('audio');
+    });
+    card.appendChild(muteBtn);
+    phoneAppBody.appendChild(card);
   } else if (appId === 'calls') {
     phoneAppTitle.textContent = '🦌 Wildlife Calls';
     const card = document.createElement('div');
@@ -1474,7 +1560,7 @@ function openPhoneApp(appId) {
   }
 }
 
-document.querySelectorAll('.phone-app-icon').forEach((btn) => {
+document.querySelectorAll('.phone-app-icon, .phone-dock-btn[data-phone-app]').forEach((btn) => {
   btn.addEventListener('click', () => openPhoneApp(btn.dataset.phoneApp));
 });
 btnPhoneBack?.addEventListener('click', renderPhoneHome);
