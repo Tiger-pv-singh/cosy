@@ -92,6 +92,9 @@
       <button class="hud-btn" id="btn-coop-hud">
         🌐 <span id="coop-hud-label">Solo</span>
       </button>
+      <button class="hud-btn" id="btn-phone-hud">
+        📱 Phone <span class="kbd">M</span>
+      </button>
       <button class="hud-btn" id="btn-guide">
         📖 Pocket Guide <span class="kbd">Tab</span>
       </button>
@@ -202,6 +205,7 @@
           <button type="button" class="touch-btn touch-sm" id="tbtn-trailcam" title="Trail Cam">📡</button>
           <button type="button" class="touch-btn touch-sm" id="tbtn-drone" title="Drone">🚁</button>
           <button type="button" class="touch-btn touch-sm" id="tbtn-filter" title="Film Filter">🎨</button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-phone" title="Field Phone">📱</button>
         </div>
         <div class="touch-row touch-row-drone hidden" id="touch-drone-row">
           <button type="button" class="touch-btn touch-sm" id="tbtn-drone-up" title="Ascend">▲</button>
@@ -444,11 +448,66 @@
         <span><b>V</b> 1st / 3rd / Wide</span>
         <span><b>G</b> Roof Drone</span>
         <span><b>T</b> Trail Cam</span>
-        <span><b>P</b> Tripod &nbsp; <b>K</b> Whistle</span>
+        <span><b>P</b> Tripod &nbsp; <b>K</b> Whistle &nbsp; <b>M</b> Phone</span>
       </div>
       <div class="pause-actions">
         <button class="btn-primary btn-large" id="btn-resume">Resume &amp; Lock Cursor</button>
         <button class="btn-secondary" id="btn-reset-save">Reset Progress</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pocket Field Phone (M Key / Mobile 📱) -->
+  <div id="phone-modal" class="modal hidden">
+    <div class="phone-device">
+      <div class="phone-notch"></div>
+      <div class="phone-statusbar">
+        <span id="phone-time-str">Sunny Noon</span>
+        <span>5G • 🔋 94%</span>
+      </div>
+      <div class="phone-screen">
+        <div id="phone-home" class="phone-home">
+          <div class="phone-hero">
+            <div class="phone-hero-biome" id="phone-biome-name">Pinewood Valley</div>
+            <div class="phone-hero-sub" id="phone-stats-sub">0 / 39 Species • $0</div>
+          </div>
+          <div class="phone-app-grid">
+            <button type="button" class="phone-app-icon" data-phone-app="maps">
+              <span class="phone-ico" style="background:linear-gradient(135deg,#3a86ff,#26547c);">📍</span>
+              <span>Maps</span>
+            </button>
+            <button type="button" class="phone-app-icon" data-phone-app="gallery">
+              <span class="phone-ico" style="background:linear-gradient(135deg,#f4a261,#e76f51);">📷</span>
+              <span>Gallery</span>
+            </button>
+            <button type="button" class="phone-app-icon" data-phone-app="weather">
+              <span class="phone-ico" style="background:linear-gradient(135deg,#48cae4,#0077b6);">🌦️</span>
+              <span>Weather</span>
+            </button>
+            <button type="button" class="phone-app-icon" data-phone-app="coop">
+              <span class="phone-ico" style="background:linear-gradient(135deg,#52b788,#2d6a4f);">💬</span>
+              <span>Co-op</span>
+            </button>
+            <button type="button" class="phone-app-icon" data-phone-app="calls">
+              <span class="phone-ico" style="background:linear-gradient(135deg,#9b5de5,#5e548e);">🦌</span>
+              <span>Calls</span>
+            </button>
+            <button type="button" class="phone-app-icon" data-phone-app="cams">
+              <span class="phone-ico" style="background:linear-gradient(135deg,#495057,#212529);">📡</span>
+              <span>Trail Cams</span>
+            </button>
+          </div>
+        </div>
+        <div id="phone-app-view" class="phone-app-view hidden">
+          <div class="phone-app-bar">
+            <button type="button" class="phone-back-btn" id="btn-phone-back">‹ Home</button>
+            <span id="phone-app-title">Maps</span>
+          </div>
+          <div id="phone-app-body" class="phone-app-body"></div>
+        </div>
+      </div>
+      <div class="phone-bottom">
+        <button type="button" class="phone-close-pill" id="btn-close-phone">Put Phone Away (M)</button>
       </div>
     </div>
   </div>

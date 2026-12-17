@@ -62,6 +62,18 @@ const coopChatLogEl = document.getElementById('coop-chat-log');
 const coopChatInput = document.getElementById('coop-chat-input');
 const btnCoopSend = document.getElementById('btn-coop-send');
 const coopFeedEl = document.getElementById('coop-feed');
+const phoneModal = document.getElementById('phone-modal');
+const btnPhoneHud = document.getElementById('btn-phone-hud');
+const tbtnPhone = document.getElementById('tbtn-phone');
+const btnClosePhone = document.getElementById('btn-close-phone');
+const phoneHome = document.getElementById('phone-home');
+const phoneAppView = document.getElementById('phone-app-view');
+const btnPhoneBack = document.getElementById('btn-phone-back');
+const phoneAppTitle = document.getElementById('phone-app-title');
+const phoneAppBody = document.getElementById('phone-app-body');
+const phoneTimeStr = document.getElementById('phone-time-str');
+const phoneBiomeName = document.getElementById('phone-biome-name');
+const phoneStatsSub = document.getElementById('phone-stats-sub');
 
 function setLoadStep(pct, txt) {
   if (loadingFill) loadingFill.style.width = `${pct}%`;
@@ -755,6 +767,7 @@ function openModal(name) {
   mirrorModal?.classList.add('hidden');
   pocketGuide.classList.add('hidden');
   coopModal?.classList.add('hidden');
+  phoneModal?.classList.add('hidden');
 
   if (name === 'laptop') {
     selectWinApp(activeWinApp);
@@ -771,6 +784,9 @@ function openModal(name) {
   } else if (name === 'coop') {
     if (!hasStarted) startScreen?.classList.add('hidden');
     coopModal?.classList.remove('hidden');
+  } else if (name === 'phone') {
+    renderPhoneHome();
+    phoneModal?.classList.remove('hidden');
   }
 }
 
@@ -795,6 +811,7 @@ function closeModalsAndResume() {
   mirrorModal?.classList.add('hidden');
   pocketGuide.classList.add('hidden');
   coopModal?.classList.add('hidden');
+  phoneModal?.classList.add('hidden');
   pauseOverlay.classList.add('hidden');
   if (wasCoopPreStart) {
     startScreen?.classList.remove('hidden');
@@ -1329,6 +1346,138 @@ btnPauseCoop?.addEventListener('click', () => {
 btnStartCoop?.addEventListener('click', () => openModal('coop'));
 btnCoopHud?.addEventListener('click', () => openModal('coop'));
 btnCloseCoop?.addEventListener('click', closeModalsAndResume);
+btnPhoneHud?.addEventListener('click', () => openModal('phone'));
+btnClosePhone?.addEventListener('click', closeModalsAndResume);
+tbtnPhone?.addEventListener('touchstart', (e) => {
+  if (!isMobile || !hasStarted || activeModal) return;
+  e.preventDefault();
+  e.stopPropagation();
+  openModal('phone');
+}, { passive: false });
+
+function renderPhoneHome() {
+  phoneHome?.classList.remove('hidden');
+  phoneAppView?.classList.add('hidden');
+  const bObj = BIOMES.find((b) => b.id === getActiveBiomeId()) || BIOMES[0];
+  if (phoneTimeStr) phoneTimeStr.textContent = TIME_PRESETS[timeIndex].label;
+  if (phoneBiomeName) phoneBiomeName.textContent = bObj.name;
+  if (phoneStatsSub) {
+    phoneStatsSub.textContent = `${Object.keys(saveState.album).length} / ${SPECIES_CATALOG.length} Species • $${saveState.credits}`;
+  }
+}
+
+function openPhoneApp(appId) {
+  if (appId === 'coop') {
+    openModal('coop');
+    return;
+  }
+  phoneHome?.classList.add('hidden');
+  phoneAppView?.classList.remove('hidden');
+  if (!phoneAppBody) return;
+  phoneAppBody.innerHTML = '';
+
+  if (appId === 'maps') {
+    phoneAppTitle.textContent = '📍 Reserve Maps';
+    const cur = getActiveBiomeId();
+    for (const b of BIOMES) {
+      const card = document.createElement('div');
+      card.className = 'phone-card-item';
+      const title = document.createElement('div');
+      title.innerHTML = `<strong>${b.name}</strong><br><small style="opacity:0.75">${b.subtitle}</small>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = b.id === cur ? 'btn-owned' : 'btn-primary';
+      btn.disabled = b.id === cur;
+      btn.textContent = b.id === cur ? '✓ Current Location' : 'Fast Travel Here';
+      btn.addEventListener('click', () => switchBiome(b.id));
+      card.append(title, btn);
+      phoneAppBody.appendChild(card);
+    }
+  } else if (appId === 'gallery') {
+    phoneAppTitle.textContent = '📷 Field Gallery';
+    const entries = Object.entries(saveState.album || {});
+    if (!entries.length) {
+      phoneAppBody.innerHTML = '<div class="phone-card-item">No photos snapped yet — aim with Right-Click / F!</div>';
+      return;
+    }
+    const grid = document.createElement('div');
+    grid.className = 'phone-gal-grid';
+    for (const [id, entry] of entries) {
+      if (!entry?.photo) continue;
+      const sp = SPECIES_CATALOG.find((s) => s.id === id);
+      const card = document.createElement('div');
+      card.className = 'phone-gal-card';
+      const img = document.createElement('img');
+      img.src = entry.photo;
+      const lbl = document.createElement('div');
+      lbl.textContent = `${entry.variant ? `✨ ${entry.variant} ` : ''}${sp?.name || id}`;
+      card.append(img, lbl);
+      grid.appendChild(card);
+    }
+    phoneAppBody.appendChild(grid);
+  } else if (appId === 'weather') {
+    phoneAppTitle.textContent = '🌦️ Time & Weather';
+    TIME_PRESETS.forEach((tp, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = idx === timeIndex ? 'btn-owned' : 'btn-secondary';
+      btn.textContent = idx === timeIndex ? `✓ ${tp.label}` : `Set ${tp.label}`;
+      btn.addEventListener('click', () => {
+        setTimeOfDay(idx);
+        audio.playRestChime();
+        openPhoneApp('weather');
+        if (phoneTimeStr) phoneTimeStr.textContent = tp.label;
+      });
+      phoneAppBody.appendChild(btn);
+    });
+    WEATHER_MODES.forEach((wm, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = idx === weatherIndex ? 'btn-owned' : 'btn-secondary';
+      btn.textContent = idx === weatherIndex ? `✓ ${wm.label}` : `Weather: ${wm.label}`;
+      btn.addEventListener('click', () => {
+        setWeather(idx);
+        openPhoneApp('weather');
+      });
+      phoneAppBody.appendChild(btn);
+    });
+  } else if (appId === 'calls') {
+    phoneAppTitle.textContent = '🦌 Wildlife Calls';
+    const card = document.createElement('div');
+    card.className = 'phone-card-item';
+    card.innerHTML = '<strong>Field Whistle &amp; Bird Call</strong><br><small style="opacity:0.78">Plays a gentle lure call to attract nearby wildlife within 32m.</small>';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-primary';
+    btn.textContent = '🎵 Play Wildlife Call';
+    btn.addEventListener('click', () => {
+      audio.playWhistle?.();
+      const n = wildlife.attractNearby?.(player.playerPos, 32) || 0;
+      btn.textContent = n > 0 ? `✓ Called ${n} nearby!` : '🎵 Call echoed…';
+      setTimeout(() => { btn.textContent = '🎵 Play Wildlife Call'; }, 2000);
+    });
+    card.appendChild(btn);
+    phoneAppBody.appendChild(card);
+  } else if (appId === 'cams') {
+    phoneAppTitle.textContent = '📡 Trail Cam Feed';
+    const log = saveState.trailCamLog || [];
+    if (!log.length) {
+      phoneAppBody.innerHTML = '<div class="phone-card-item">No trail cam triggers yet. Press <b>T</b> in the field to place a trail camera!</div>';
+      return;
+    }
+    for (const item of log.slice(0, 12)) {
+      const card = document.createElement('div');
+      card.className = 'phone-card-item';
+      card.innerHTML = `<strong>Cam #${item.camId}: ${item.speciesName}</strong> (${'★'.repeat(item.stars || 1)})<br><small>${item.behavior} • +$${item.payout}</small>`;
+      phoneAppBody.appendChild(card);
+    }
+  }
+}
+
+document.querySelectorAll('.phone-app-icon').forEach((btn) => {
+  btn.addEventListener('click', () => openPhoneApp(btn.dataset.phoneApp));
+});
+btnPhoneBack?.addEventListener('click', renderPhoneHome);
 
 // Online Co-op (4-Digit Room Code via PeerJS)
 function pushCoopFeed(text) {
@@ -1646,6 +1795,13 @@ window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (activeModal === 'pocket') closeModalsAndResume();
     else if (!activeModal) openModal('pocket');
+    return;
+  }
+  if (e.code === 'KeyM') {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (activeModal === 'phone') closeModalsAndResume();
+    else if (!activeModal) openModal('phone');
     return;
   }
 
