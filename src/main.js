@@ -65,6 +65,13 @@ const coopFeedEl = document.getElementById('coop-feed');
 const phoneModal = document.getElementById('phone-modal');
 const btnPhoneHud = document.getElementById('btn-phone-hud');
 const tbtnPhone = document.getElementById('tbtn-phone');
+const btnMobilePause = document.getElementById('btn-mobile-pause');
+const tbtnMore = document.getElementById('tbtn-more');
+const touchGearDrawer = document.getElementById('touch-gear-drawer');
+const touchDriveRow = document.getElementById('touch-drive-row');
+const tbtnGas = document.getElementById('tbtn-gas');
+const tbtnBrake = document.getElementById('tbtn-brake');
+const tbtnLights = document.getElementById('tbtn-lights');
 const btnClosePhone = document.getElementById('btn-close-phone');
 const phoneHome = document.getElementById('phone-home');
 const phoneAppView = document.getElementById('phone-app-view');
@@ -1362,6 +1369,28 @@ btnCoopHud?.addEventListener('click', () => openModal('coop'));
 btnCloseCoop?.addEventListener('click', closeModalsAndResume);
 btnPhoneHud?.addEventListener('click', () => openModal('phone'));
 btnClosePhone?.addEventListener('click', closeModalsAndResume);
+btnMobilePause?.addEventListener('click', () => {
+  if (!hasStarted || activeModal) return;
+  refreshPauseUI();
+  pauseOverlay?.classList.remove('hidden');
+});
+
+tbtnMore?.addEventListener('touchstart', (e) => {
+  if (!isMobile || !hasStarted || activeModal) return;
+  e.preventDefault();
+  e.stopPropagation();
+  touchGearDrawer?.classList.toggle('hidden');
+  tbtnMore.classList.toggle('active', !touchGearDrawer?.classList.contains('hidden'));
+}, { passive: false });
+
+tbtnLights?.addEventListener('touchstart', (e) => {
+  if (!isMobile || !hasStarted || activeModal || !player.isDriving) return;
+  e.preventDefault();
+  e.stopPropagation();
+  car.setHeadlights(!car.headlightsOn);
+  tbtnLights.classList.toggle('active', car.headlightsOn);
+}, { passive: false });
+
 tbtnPhone?.addEventListener('touchstart', (e) => {
   if (!isMobile || !hasStarted || activeModal) return;
   e.preventDefault();
@@ -2017,6 +2046,7 @@ function resetJoystick() {
   player.keys.delete('KeyS');
   player.keys.delete('KeyA');
   player.keys.delete('KeyD');
+  player.keys.delete('ShiftLeft');
 }
 
 function updateJoystickFromPoint(clientX, clientY) {
@@ -2038,6 +2068,8 @@ function updateJoystickFromPoint(clientX, clientY) {
   if (dy > dead) player.keys.add('KeyS'); else player.keys.delete('KeyS');
   if (dx < -dead) player.keys.add('KeyA'); else player.keys.delete('KeyA');
   if (dx > dead) player.keys.add('KeyD'); else player.keys.delete('KeyD');
+  if (!player.isDriving && dist > 34) player.keys.add('ShiftLeft');
+  else if (!player.isDriving) player.keys.delete('ShiftLeft');
 }
 
 if (touchJoystickEl) {
@@ -2113,6 +2145,7 @@ renderer.domElement.addEventListener('touchmove', (e) => {
     return;
   }
   if (lookTouchId === null) return;
+  e.preventDefault();
   for (const t of e.changedTouches) {
     if (t.identifier === lookTouchId) {
       const dx = (t.clientX - lastLookX) * 1.45;
@@ -2283,6 +2316,8 @@ const bindHoldKey = (el, keyCode) => {
 };
 bindHoldKey(tbtnDroneUp, 'Space');
 bindHoldKey(tbtnDroneDown, 'ShiftLeft');
+bindHoldKey(tbtnGas, 'KeyW');
+bindHoldKey(tbtnBrake, 'KeyS');
 
 bindTap(tbtnDroneReturn, () => {
   if (drone.mode !== 'docked') {
@@ -2529,6 +2564,7 @@ function animate() {
     tbtnInteract?.classList.toggle('ready', !!currentNearby || player.isDriving);
     tbtnSnap?.classList.toggle('hidden', !isAiming && !drone.piloting);
     touchDroneRow?.classList.toggle('hidden', !drone.piloting);
+    touchDriveRow?.classList.toggle('hidden', !player.isDriving || drone.piloting);
     tbtnDrone?.classList.toggle('active', drone.piloting);
     tbtnCam?.classList.toggle('active', isAiming);
   }

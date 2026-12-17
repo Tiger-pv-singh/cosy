@@ -2343,3 +2343,185 @@ body.is-mobile .drone-badge {
   font-size: 11px;
   padding: 3px 8px;
 }
+
+/* Mobile-only HUD Pause Button (never shown on desktop) */
+.mobile-only-btn {
+  display: none;
+}
+body.is-mobile .mobile-only-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Collapsible Gear Drawer & Driving Pedals (strictly mobile) */
+body.is-mobile .touch-gear-drawer {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  background: rgba(16, 24, 18, 0.72);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(251, 246, 236, 0.25);
+  border-radius: 16px;
+  padding: 8px;
+  pointer-events: auto;
+}
+body.is-mobile .touch-gear-drawer.hidden {
+  display: none;
+}
+body.is-mobile .touch-pedal {
+  width: 56px;
+  height: 52px;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 800;
+}
+body.is-mobile .touch-gas {
+  background: rgba(54, 140, 79, 0.78);
+  border-color: rgba(190, 245, 200, 0.75);
+}
+body.is-mobile .touch-brake {
+  background: rgba(185, 62, 52, 0.75);
+  border-color: rgba(255, 205, 198, 0.72);
+}
+
+/* Hide PC-only keybind table in Pause menu on mobile */
+body.is-mobile .pause-keys-grid {
+  display: none;
+}
+
+/* Mobile Landscape & Compact Screen Menu Ergonomics */
+body.is-mobile .modal {
+  padding: 8px;
+  align-items: center;
+  justify-content: center;
+}
+body.is-mobile .modal > div {
+  max-height: 92dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-height: 540px) {
+  body.is-mobile #touch-joystick {
+    width: 104px;
+    height: 104px;
+    left: calc(14px + env(safe-area-inset-left, 0px));
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+  body.is-mobile #touch-joystick-knob {
+    width: 44px;
+    height: 44px;
+  }
+  body.is-mobile #touch-actions {
+    right: calc(14px + env(safe-area-inset-right, 0px));
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    gap: 7px;
+  }
+  body.is-mobile .touch-btn.touch-sm {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+  }
+  body.is-mobile .touch-interact {
+    width: 48px;
+    height: 48px;
+    font-size: 17px;
+  }
+  body.is-mobile .touch-cam,
+  body.is-mobile .touch-snap {
+    width: 54px;
+    height: 54px;
+    font-size: 21px;
+  }
+  body.is-mobile #minimap-canvas {
+    width: 78px;
+    height: 78px;
+    top: calc(46px + env(safe-area-inset-top, 0px));
+  }
+  body.is-mobile .hud-top-right {
+    max-width: 60vw;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  body.is-mobile #biome-pill-top,
+  body.is-mobile #time-pill-top {
+    display: none;
+  }
+  body.is-mobile .welcome-card {
+    padding: 14px 18px;
+    max-width: min(640px, 94vw);
+  }
+  body.is-mobile .welcome-card h1 {
+    font-size: 24px;
+    margin-bottom: 4px;
+  }
+  body.is-mobile .welcome-desc {
+    font-size: 12.5px;
+    margin-bottom: 10px;
+  }
+  body.is-mobile .welcome-tips {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  body.is-mobile .welcome-tips .tip {
+    padding: 8px;
+    font-size: 11.5px;
+  }
+  body.is-mobile .pause-card-wide,
+  body.is-mobile .coop-card,
+  body.is-mobile .rest-card {
+    padding: 14px 16px;
+    max-width: min(680px, 94vw);
+  }
+  body.is-mobile .pause-toggles {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  body.is-mobile .rest-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  body.is-mobile .mirror-card {
+    grid-template-columns: 185px 1fr;
+    gap: 12px;
+    padding: 12px;
+  }
+  body.is-mobile #mirror-preview-canvas {
+    height: 195px;
+  }
+  body.is-mobile .phone-handheld {
+    padding: 0 14px 6px 0;
+  }
+  body.is-mobile .phone-device {
+    width: min(440px, 90vw);
+    height: 92dvh;
+    border-radius: 26px;
+    padding: 8px 10px;
+  }
+  body.is-mobile .phone-screen {
+    border-radius: 18px;
+    padding: 10px;
+  }
+  body.is-mobile .phone-hero {
+    padding: 8px 11px;
+    margin-bottom: 8px;
+  }
+  body.is-mobile .phone-ico {
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+  }
+  body.is-mobile .phone-dock {
+    padding: 5px 8px;
+  }
+  body.is-mobile .phone-dock-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 16px;
+  }
+}
