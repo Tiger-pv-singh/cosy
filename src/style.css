@@ -2344,6 +2344,18 @@ body.is-mobile .drone-badge {
   padding: 3px 8px;
 }
 
+.ui-ico {
+  display: inline-block;
+  vertical-align: -0.18em;
+  flex-shrink: 0;
+}
+.pill .ui-ico,
+.hud-btn .ui-ico,
+.btn-primary .ui-ico,
+.btn-secondary .ui-ico {
+  margin-right: 4px;
+}
+
 /* Mobile-only HUD Pause Button (never shown on desktop) */
 .mobile-only-btn {
   display: none;

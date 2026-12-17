@@ -18,6 +18,7 @@ import { evaluateMissions } from './missions.js';
 import { buildSpeciesCard, computeGearStats, renderLaptopContent } from './laptop.js';
 import { APPEARANCE_OPTIONS, createAvatar, DEFAULT_APPEARANCE } from './avatar.js';
 import { createMultiplayer } from './multiplayer.js?v=wss3';
+import { ico } from './icons.js';
 
 const STORAGE_KEY = 'meadowsnap_save_v3';
 
@@ -731,9 +732,9 @@ function refreshPauseUI() {
   const bObj = BIOMES.find((b) => b.id === getActiveBiomeId()) || BIOMES[0];
   if (pauseBiomeEl) pauseBiomeEl.textContent = bObj.name;
   if (pauseTimeEl) pauseTimeEl.textContent = TIME_PRESETS[timeIndex].label;
-  if (btnPauseWeather) btnPauseWeather.textContent = `🌦️ Weather: ${WEATHER_MODES[weatherIndex].label.replace(/^[^\s]+\s/, '')}`;
-  if (btnPauseRadar) btnPauseRadar.textContent = `🗺️ Radar: ${showMinimap ? 'ON' : 'OFF'}`;
-  if (btnPauseAudio) btnPauseAudio.textContent = `🔊 Sound: ${audio.isMuted ? 'MUTED' : 'ON'}`;
+  if (btnPauseWeather) btnPauseWeather.innerHTML = `${ico('cloudRain', 14)}Weather: ${WEATHER_MODES[weatherIndex].label.replace(/^[^\s]+\s/, '')}`;
+  if (btnPauseRadar) btnPauseRadar.innerHTML = `${ico('map', 14)}Radar: ${showMinimap ? 'ON' : 'OFF'}`;
+  if (btnPauseAudio) btnPauseAudio.innerHTML = `${ico(audio.isMuted ? 'mute' : 'volume', 14)}Sound: ${audio.isMuted ? 'MUTED' : 'ON'}`;
 }
 
 function lockCursor() {
@@ -1023,12 +1024,12 @@ function renderPocketGuide() {
     btn.textContent = isHere
       ? `✓ ${biome.name}`
       : biome.id === 'dahariz'
-      ? '🌴 Travel to Khor Al Dahariz (Salalah, Oman)'
+      ? 'Khor Al Dahariz (Salalah, Oman)'
       : biome.id === 'darbat'
-      ? '💧 Travel to Wadi Darbat (Waterfall, Oman)'
+      ? 'Wadi Darbat (Waterfall, Oman)'
       : biome.id === 'circuit'
-      ? '🏎️ Travel to Redrock Ridge Loop (Driving Circuit)'
-      : '🌲 Return to Pinewood Cabin';
+      ? 'Redrock Ridge Loop (Driving Circuit)'
+      : 'Return to Pinewood Cabin';
     if (!isHere) {
       btn.addEventListener('click', () => switchBiome(biome.id));
     }
@@ -1409,9 +1410,9 @@ function getCompassInfo() {
 function updatePhoneIsland() {
   if (!phoneIsland) return;
   if (phoneTorchOn) {
-    phoneIsland.textContent = '🔦 Torch ON';
+    phoneIsland.textContent = 'Torch ON';
   } else if (multiplayer && multiplayer.role !== 'offline') {
-    phoneIsland.textContent = `🌐 ${multiplayer.roomCode} (${multiplayer.playerCount})`;
+    phoneIsland.textContent = `Room ${multiplayer.roomCode} (${multiplayer.playerCount})`;
   } else {
     const bObj = BIOMES.find((b) => b.id === getActiveBiomeId()) || BIOMES[0];
     phoneIsland.textContent = bObj.name.split(' ')[0];
@@ -1423,7 +1424,7 @@ btnPhoneTorch?.addEventListener('click', () => {
   phoneTorchLight.intensity = phoneTorchOn ? 4.4 : 0;
   btnPhoneTorch.classList.toggle('active', phoneTorchOn);
   updatePhoneIsland();
-  showTrailCamToast(phoneTorchOn ? '🔦 Phone Flashlight ON' : '🔦 Phone Flashlight OFF');
+  showTrailCamToast(phoneTorchOn ? 'Flashlight ON' : 'Flashlight OFF');
 });
 
 function renderPhoneHome() {
@@ -1437,7 +1438,7 @@ function renderPhoneHome() {
   }
   if (phoneCompassLine) {
     const c = getCompassInfo();
-    phoneCompassLine.textContent = `🧭 ${c.card} (${c.deg}°) • 🚙 4x4: ${c.carDist}m`;
+    phoneCompassLine.textContent = `${c.card} (${c.deg}°) • 4x4: ${c.carDist}m`;
   }
   updatePhoneIsland();
 }
@@ -1453,7 +1454,7 @@ function openPhoneApp(appId) {
   phoneAppBody.innerHTML = '';
 
   if (appId === 'maps') {
-    phoneAppTitle.textContent = '📍 Reserve Maps';
+    phoneAppTitle.textContent = 'Reserve Maps';
     const cur = getActiveBiomeId();
     for (const b of BIOMES) {
       const card = document.createElement('div');
@@ -1470,10 +1471,10 @@ function openPhoneApp(appId) {
       phoneAppBody.appendChild(card);
     }
   } else if (appId === 'gallery') {
-    phoneAppTitle.textContent = '📷 Field Gallery';
+    phoneAppTitle.textContent = 'Field Gallery';
     const entries = Object.entries(saveState.album || {});
     if (!entries.length) {
-      phoneAppBody.innerHTML = '<div class="phone-card-item">No photos snapped yet — aim with Right-Click / F!</div>';
+      phoneAppBody.innerHTML = '<div class="phone-card-item">No photos snapped yet — aim with Right-Click / F.</div>';
       return;
     }
     const grid = document.createElement('div');
@@ -1486,13 +1487,13 @@ function openPhoneApp(appId) {
       const img = document.createElement('img');
       img.src = entry.photo;
       const lbl = document.createElement('div');
-      lbl.textContent = `${entry.variant ? `✨ ${entry.variant} ` : ''}${sp?.name || id}`;
+      lbl.textContent = `${entry.variant ? `[${entry.variant}] ` : ''}${sp?.name || id}`;
       card.append(img, lbl);
       grid.appendChild(card);
     }
     phoneAppBody.appendChild(grid);
   } else if (appId === 'weather') {
-    phoneAppTitle.textContent = '🌦️ Time & Weather';
+    phoneAppTitle.textContent = 'Time & Weather';
     TIME_PRESETS.forEach((tp, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1510,7 +1511,7 @@ function openPhoneApp(appId) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = idx === weatherIndex ? 'btn-owned' : 'btn-secondary';
-      btn.textContent = idx === weatherIndex ? `✓ ${wm.label}` : `Weather: ${wm.label}`;
+      btn.textContent = idx === weatherIndex ? `✓ ${wm.label.replace(/^[^\s]+\s/, '')}` : `Weather: ${wm.label.replace(/^[^\s]+\s/, '')}`;
       btn.addEventListener('click', () => {
         setWeather(idx);
         openPhoneApp('weather');
@@ -1518,7 +1519,7 @@ function openPhoneApp(appId) {
       phoneAppBody.appendChild(btn);
     });
   } else if (appId === 'compass') {
-    phoneAppTitle.textContent = '🧭 GPS & 4x4 Finder';
+    phoneAppTitle.textContent = 'GPS & 4x4 Finder';
     const c = getCompassInfo();
     const card = document.createElement('div');
     card.className = 'phone-card-item';
@@ -1528,27 +1529,27 @@ function openPhoneApp(appId) {
     const callCarBtn = document.createElement('button');
     callCarBtn.type = 'button';
     callCarBtn.className = 'btn-primary';
-    callCarBtn.textContent = '🚙 Summon 4x4 Nearby';
+    callCarBtn.textContent = 'Summon 4x4 Nearby';
     callCarBtn.addEventListener('click', () => {
       if (player.isDriving) return;
       const yaw = player.getYaw();
       const tx = player.playerPos.x - Math.sin(yaw) * 7.5;
       const tz = player.playerPos.z - Math.cos(yaw) * 7.5;
       car.teleportTo(new THREE.Vector3(tx, 0, tz), yaw + Math.PI * 0.5);
-      showTrailCamToast('🚙 4x4 delivered nearby!');
+      showTrailCamToast('4x4 delivered nearby');
       openPhoneApp('compass');
     });
     card.appendChild(callCarBtn);
     phoneAppBody.appendChild(card);
   } else if (appId === 'audio') {
-    phoneAppTitle.textContent = '🎵 Field Audio';
+    phoneAppTitle.textContent = 'Field Audio';
     const card = document.createElement('div');
     card.className = 'phone-card-item';
-    card.innerHTML = `<strong>Soundscape &amp; Effects</strong><br><small>Status: ${audio.isMuted ? '🔇 Muted' : '🔊 Active'}</small>`;
+    card.innerHTML = `<strong>Soundscape &amp; Effects</strong><br><small>Status: ${audio.isMuted ? 'Muted' : 'Active'}</small>`;
     const muteBtn = document.createElement('button');
     muteBtn.type = 'button';
     muteBtn.className = audio.isMuted ? 'btn-primary' : 'btn-secondary';
-    muteBtn.textContent = audio.isMuted ? '🔊 Unmute Game Audio' : '🔇 Mute Game Audio';
+    muteBtn.textContent = audio.isMuted ? 'Unmute Game Audio' : 'Mute Game Audio';
     muteBtn.addEventListener('click', () => {
       audio.setMuted(!audio.isMuted);
       refreshPauseUI();
@@ -1557,24 +1558,24 @@ function openPhoneApp(appId) {
     card.appendChild(muteBtn);
     phoneAppBody.appendChild(card);
   } else if (appId === 'calls') {
-    phoneAppTitle.textContent = '🦌 Wildlife Calls';
+    phoneAppTitle.textContent = 'Wildlife Calls';
     const card = document.createElement('div');
     card.className = 'phone-card-item';
     card.innerHTML = '<strong>Field Whistle &amp; Bird Call</strong><br><small style="opacity:0.78">Plays a gentle lure call to attract nearby wildlife within 32m.</small>';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'btn-primary';
-    btn.textContent = '🎵 Play Wildlife Call';
+    btn.textContent = 'Play Wildlife Call';
     btn.addEventListener('click', () => {
       audio.playWhistle?.();
       const n = wildlife.attractNearby?.(player.playerPos, 32) || 0;
-      btn.textContent = n > 0 ? `✓ Called ${n} nearby!` : '🎵 Call echoed…';
-      setTimeout(() => { btn.textContent = '🎵 Play Wildlife Call'; }, 2000);
+      btn.textContent = n > 0 ? `✓ Called ${n} nearby` : 'Call echoed…';
+      setTimeout(() => { btn.textContent = 'Play Wildlife Call'; }, 2000);
     });
     card.appendChild(btn);
     phoneAppBody.appendChild(card);
   } else if (appId === 'cams') {
-    phoneAppTitle.textContent = '📡 Trail Cam Feed';
+    phoneAppTitle.textContent = 'Trail Cam Feed';
     const log = saveState.trailCamLog || [];
     if (!log.length) {
       phoneAppBody.innerHTML = '<div class="phone-card-item">No trail cam triggers yet. Press <b>T</b> in the field to place a trail camera!</div>';

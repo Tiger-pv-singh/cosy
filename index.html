@@ -64,11 +64,11 @@
   <div id="hud" class="hidden">
     <div class="hud-top-left">
       <div class="pill">
-        <span>📷</span>
+        <svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
         <span><strong id="species-count">0</strong> / 39</span>
       </div>
       <div class="pill credits-pill">
-        <span>💵</span>
+        <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
         <strong id="credits-display">$0</strong>
       </div>
       <div class="pill subtle" id="stance-pill">
@@ -81,24 +81,31 @@
 
     <div class="hud-top-right">
       <div class="pill subtle" id="biome-pill-top">
-        🗺️ <span id="biome-label">Pinewood Valley</span>
+        <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span id="biome-label">Pinewood Valley</span>
       </div>
       <div class="pill subtle" id="time-pill-top">
-        🌅 <span id="time-label">Sunny Noon</span>
+        <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
+        <span id="time-label">Sunny Noon</span>
       </div>
       <div class="pill subtle" id="weather-pill-top">
-        <span id="weather-label">☀️ Clear</span>
+        <span id="weather-label">Clear</span>
       </div>
       <button class="hud-btn" id="btn-coop-hud">
-        🌐 <span id="coop-hud-label">Solo</span>
+        <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <span id="coop-hud-label">Solo</span>
       </button>
       <button class="hud-btn" id="btn-phone-hud">
-        📱 Phone <span class="kbd">M</span>
+        <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        Phone <span class="kbd">M</span>
       </button>
       <button class="hud-btn" id="btn-guide">
-        📖 Pocket Guide <span class="kbd">Tab</span>
+        <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        Field Guide <span class="kbd">Tab</span>
       </button>
-      <button class="hud-btn mobile-only-btn" id="btn-mobile-pause" title="Pause Menu">⏸️</button>
+      <button class="hud-btn mobile-only-btn" id="btn-mobile-pause" title="Pause Menu">
+        <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" style="margin:0"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+      </button>
     </div>
 
     <!-- Co-op Live Activity Feed -->
@@ -198,17 +205,17 @@
 
       <div id="touch-actions">
         <div class="touch-gear-drawer hidden" id="touch-gear-drawer">
-          <button type="button" class="touch-btn touch-sm" id="tbtn-view" title="View">👁</button>
-          <button type="button" class="touch-btn touch-sm" id="tbtn-tripod" title="Tripod">📐</button>
-          <button type="button" class="touch-btn touch-sm" id="tbtn-whistle" title="Whistle">🎵</button>
-          <button type="button" class="touch-btn touch-sm" id="tbtn-sneak" title="Sneak">🐾</button>
-          <button type="button" class="touch-btn touch-sm" id="tbtn-hide" title="Camo Hide">🏕</button>
-          <button type="button" class="touch-btn touch-sm" id="tbtn-trailcam" title="Trail Cam">📡</button>
-          <button type="button" class="touch-btn touch-sm" id="tbtn-drone" title="Drone">🚁</button>
-          <button type="button" class="touch-btn touch-sm" id="tbtn-filter" title="Film Filter">🎨</button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-view" title="View"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-tripod" title="Tripod"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="3" x2="12" y2="7"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="3" y1="12" x2="7" y2="12"/><line x1="17" y1="12" x2="21" y2="12"/></svg></button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-whistle" title="Whistle"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-sneak" title="Sneak"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l-7-7 7-7M19 19l-7-7 7-7"/></svg></button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-hide" title="Camo Hide"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18L12 4z"/></svg></button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-trailcam" title="Trail Cam"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49"/></svg></button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-drone" title="Drone"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/><path d="M3 6h5M16 6h5M3 18h5M16 18h5M7 8l3 2M17 8l-3 2M7 16l3-2M17 16l-3-2"/></svg></button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-filter" title="Film Filter"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m14.31 8 5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94"/></svg></button>
         </div>
         <div class="touch-row touch-row-drive hidden" id="touch-drive-row">
-          <button type="button" class="touch-btn touch-sm" id="tbtn-lights" title="Headlights">💡</button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-lights" title="Headlights"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg></button>
           <button type="button" class="touch-btn touch-pedal touch-brake" id="tbtn-brake" title="Brake / Reverse">▼</button>
           <button type="button" class="touch-btn touch-pedal touch-gas" id="tbtn-gas" title="Gas">▲</button>
         </div>
@@ -218,10 +225,10 @@
           <button type="button" class="touch-btn touch-sm" id="tbtn-drone-return" title="Return to Roof">↩</button>
         </div>
         <div class="touch-row touch-row-primary">
-          <button type="button" class="touch-btn touch-sm" id="tbtn-more" title="Field Gear">⚙️</button>
-          <button type="button" class="touch-btn touch-sm" id="tbtn-phone" title="Field Phone">📱</button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-more" title="Field Gear"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></button>
+          <button type="button" class="touch-btn touch-sm" id="tbtn-phone" title="Field Phone"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></button>
           <button type="button" class="touch-btn touch-interact" id="tbtn-interact" title="Interact">E</button>
-          <button type="button" class="touch-btn touch-cam" id="tbtn-cam" title="Camera">📷</button>
+          <button type="button" class="touch-btn touch-cam" id="tbtn-cam" title="Camera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></button>
           <button type="button" class="touch-btn touch-snap hidden" id="tbtn-snap" title="Snap Photo">●</button>
         </div>
       </div>
@@ -435,17 +442,17 @@
         <span class="pause-sub" id="pause-hint">Cursor released — click Resume to lock cursor</span>
       </div>
       <div class="pause-stats-row">
-        <span class="pause-stat">📷 <strong id="pause-species">0 / 39</strong></span>
-        <span class="pause-stat">💵 <strong id="pause-credits">$0</strong></span>
-        <span class="pause-stat">🗺️ <strong id="pause-biome">Pinewood Valley</strong></span>
-        <span class="pause-stat">🌅 <strong id="pause-time">Sunny Noon</strong></span>
+        <span class="pause-stat"><strong id="pause-species">0 / 39</strong> Species</span>
+        <span class="pause-stat"><strong id="pause-credits">$0</strong></span>
+        <span class="pause-stat"><strong id="pause-biome">Pinewood Valley</strong></span>
+        <span class="pause-stat"><strong id="pause-time">Sunny Noon</strong></span>
       </div>
       <div class="pause-toggles">
-        <button type="button" class="btn-secondary" id="btn-pause-weather">🌦️ Weather: Clear</button>
-        <button type="button" class="btn-secondary" id="btn-pause-radar">🗺️ Radar: ON</button>
-        <button type="button" class="btn-secondary" id="btn-pause-audio">🔊 Sound: ON</button>
-        <button type="button" class="btn-secondary" id="btn-pause-guide">📖 Pocket Guide</button>
-        <button type="button" class="btn-secondary" id="btn-pause-coop">🌐 Online Co-op</button>
+        <button type="button" class="btn-secondary" id="btn-pause-weather">Weather: Clear</button>
+        <button type="button" class="btn-secondary" id="btn-pause-radar">Radar: ON</button>
+        <button type="button" class="btn-secondary" id="btn-pause-audio">Sound: ON</button>
+        <button type="button" class="btn-secondary" id="btn-pause-guide">Field Guide</button>
+        <button type="button" class="btn-secondary" id="btn-pause-coop">Online Co-op</button>
       </div>
       <div class="pause-keys-grid">
         <span><b>WASD</b> Move / Drive</span>
@@ -474,8 +481,8 @@
         <div class="phone-glass-sheen"></div>
         <div class="phone-statusbar">
           <span id="phone-time-str">12:00</span>
-          <div class="phone-island" id="phone-island">🌲 Valley</div>
-          <span>5G 🔋</span>
+          <div class="phone-island" id="phone-island">Valley</div>
+          <span>5G • 94%</span>
         </div>
         <div class="phone-screen">
           <div id="phone-home" class="phone-home">
@@ -483,48 +490,48 @@
               <div class="phone-hero">
                 <div class="phone-hero-biome" id="phone-biome-name">Pinewood Valley</div>
                 <div class="phone-hero-sub" id="phone-stats-sub">0 / 39 Species • $0</div>
-                <div class="phone-compass-chip" id="phone-compass-line">🧭 N • 🚙 4x4: 12m</div>
+                <div class="phone-compass-chip" id="phone-compass-line">N • 4x4: 12m</div>
               </div>
             </div>
             <div class="phone-app-grid">
               <button type="button" class="phone-app-icon" data-phone-app="maps">
-                <span class="phone-ico" style="background:linear-gradient(135deg,#3a86ff,#1d4ed8);">📍</span>
+                <span class="phone-ico" style="background:linear-gradient(135deg,#2563eb,#1e3a8a);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>
                 <span>Maps</span>
               </button>
               <button type="button" class="phone-app-icon" data-phone-app="gallery">
-                <span class="phone-ico" style="background:linear-gradient(135deg,#f59e0b,#d97706);">📷</span>
+                <span class="phone-ico" style="background:linear-gradient(135deg,#d97706,#92400e);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></span>
                 <span>Gallery</span>
               </button>
               <button type="button" class="phone-app-icon" data-phone-app="weather">
-                <span class="phone-ico" style="background:linear-gradient(135deg,#38bdf8,#0284c7);">🌦️</span>
+                <span class="phone-ico" style="background:linear-gradient(135deg,#0284c7,#075985);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg></span>
                 <span>Weather</span>
               </button>
               <button type="button" class="phone-app-icon" data-phone-app="compass">
-                <span class="phone-ico" style="background:linear-gradient(135deg,#fb7185,#be123c);">🧭</span>
+                <span class="phone-ico" style="background:linear-gradient(135deg,#e11d48,#881337);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></span>
                 <span>GPS &amp; 4x4</span>
               </button>
               <button type="button" class="phone-app-icon" data-phone-app="calls">
-                <span class="phone-ico" style="background:linear-gradient(135deg,#a855f7,#6d28d9);">🦌</span>
+                <span class="phone-ico" style="background:linear-gradient(135deg,#7c3aed,#4c1d95);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
                 <span>Calls</span>
               </button>
               <button type="button" class="phone-app-icon" data-phone-app="cams">
-                <span class="phone-ico" style="background:linear-gradient(135deg,#64748b,#334155);">📡</span>
+                <span class="phone-ico" style="background:linear-gradient(135deg,#475569,#1e293b);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg></span>
                 <span>Trail Cams</span>
               </button>
               <button type="button" class="phone-app-icon" data-phone-app="audio">
-                <span class="phone-ico" style="background:linear-gradient(135deg,#ec4899,#9d174d);">🎵</span>
+                <span class="phone-ico" style="background:linear-gradient(135deg,#db2777,#831843);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></span>
                 <span>Audio</span>
               </button>
               <button type="button" class="phone-app-icon" data-phone-app="coop">
-                <span class="phone-ico" style="background:linear-gradient(135deg,#34d399,#059669);">💬</span>
+                <span class="phone-ico" style="background:linear-gradient(135deg,#059669,#064e3b);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
                 <span>Co-op</span>
               </button>
             </div>
             <div class="phone-dock">
-              <button type="button" class="phone-dock-btn" data-phone-app="maps" title="Maps">📍</button>
-              <button type="button" class="phone-dock-btn" id="btn-phone-torch" title="Flashlight">🔦</button>
-              <button type="button" class="phone-dock-btn" data-phone-app="gallery" title="Photos">📷</button>
-              <button type="button" class="phone-dock-btn" data-phone-app="coop" title="Co-op">💬</button>
+              <button type="button" class="phone-dock-btn" data-phone-app="maps" title="Maps"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></button>
+              <button type="button" class="phone-dock-btn" id="btn-phone-torch" title="Flashlight"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12z"/><line x1="6" y1="6" x2="18" y2="6"/></svg></button>
+              <button type="button" class="phone-dock-btn" data-phone-app="gallery" title="Photos"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></button>
+              <button type="button" class="phone-dock-btn" data-phone-app="coop" title="Co-op"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>
             </div>
           </div>
           <div id="phone-app-view" class="phone-app-view hidden">
@@ -608,7 +615,9 @@
   <!-- Sleek Boot Loading Screen -->
   <div id="loading-screen">
     <div class="loading-card">
-      <div class="loading-cam-ring">📷</div>
+      <div class="loading-cam-ring">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#9be0ad" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m14.31 8 5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16 3.95 6.06M14.31 16H2.83m13.79-4-5.74 9.94"/></svg>
+      </div>
       <h1 class="loading-title">MeadowSnap</h1>
       <p class="loading-sub" id="loading-status">Sculpting Pinewood Valley &amp; Oman reserves…</p>
       <div class="loading-bar"><div class="loading-fill" id="loading-fill"></div></div>
@@ -618,19 +627,19 @@
   <!-- Start Screen -->
   <div id="start-screen" class="modal">
     <div class="welcome-card">
-      <div class="welcome-badge">Cabin • 3 Vehicles • 39 Wildlife Species • 3 Reserves</div>
+      <div class="welcome-badge">Cabin • 3 Vehicles • 39 Species • 4 Reserves</div>
       <h1>MeadowSnap</h1>
       <p class="welcome-desc">
-        Start at your Pinewood Valley cabin or use your FieldOS 11 laptop to travel to Khor Al Dahariz lagoon &amp; Wadi Darbat waterfalls in Oman!
+        Start at your Pinewood Valley cabin or travel to Khor Al Dahariz, Wadi Darbat &amp; Redrock Ridge Loop.
       </p>
       <div class="welcome-tips">
-        <div class="tip"><span>💻</span><div><b>Cabin Workstation:</b> Press <b>E</b> at your desk to sit down, open the laptop lid, and browse FieldOS 11.</div></div>
-        <div class="tip"><span>🚙</span><div><b>Drive & Shoot:</b> Drive the Ranger 4x4 (<b>E</b>), then press <b>Right-Click</b> or <b>F</b> anytime to shoot out the window!</div></div>
-        <div class="tip"><span>📷</span><div><b>Cursor Lock:</b> Click to lock cursor to center; press <b>ESC</b> anytime to release it.</div></div>
+        <div class="tip"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg></span><div><b>Cabin Workstation:</b> Press <b>E</b> at your desk to open FieldOS 11.</div></div>
+        <div class="tip"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg></span><div><b>Drive &amp; Shoot:</b> Enter 4x4 (<b>E</b>) and press <b>Right-Click</b> or <b>F</b> to shoot out the window.</div></div>
+        <div class="tip"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></span><div><b>Cursor &amp; Phone:</b> Press <b>M</b> for Field Phone or <b>ESC</b> to release cursor.</div></div>
       </div>
-      <button class="btn-primary btn-large" id="btn-start">Enter Cabin & Lock Cursor</button>
-      <button type="button" class="btn-secondary" id="btn-start-coop" style="width:100%;margin-top:8px;">🌐 Play Online (4-Digit Room)</button>
-      <button type="button" class="btn-install-app hidden" id="btn-install-app">📲 Add to Home Screen</button>
+      <button class="btn-primary btn-large" id="btn-start">Enter Cabin &amp; Lock Cursor</button>
+      <button type="button" class="btn-secondary" id="btn-start-coop" style="width:100%;margin-top:8px;">Play Online (4-Digit Room)</button>
+      <button type="button" class="btn-install-app hidden" id="btn-install-app">Add to Home Screen</button>
       <div id="install-tip" class="install-tip hidden"></div>
     </div>
   </div>

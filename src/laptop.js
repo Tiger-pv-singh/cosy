@@ -287,19 +287,19 @@ export function buildSpeciesCard(species, entry) {
   chipEl.className = `biome-chip ${species.biome === 'dahariz' || species.biome === 'darbat' ? 'dahariz' : ''}`;
   chipEl.textContent =
     species.biome === 'darbat'
-      ? '💧 Wadi Darbat'
+      ? 'Wadi Darbat'
       : species.biome === 'dahariz'
-      ? '🌴 Khor Al Dahariz'
+      ? 'Khor Al Dahariz'
       : species.biome === 'circuit'
-      ? '🏎️ Redrock Ridge'
-      : '🌲 Pinewood Valley';
+      ? 'Redrock Ridge'
+      : 'Pinewood Valley';
 
   const footEl = document.createElement('div');
   footEl.className = 'guide-card-footer';
   if (entry) {
     const lensInfo = entry.lens ? ` • ${entry.lens}` : '';
     const distInfo = entry.dist ? ` • ${entry.dist}m` : '';
-    const varInfo = entry.variant ? ` • ✨ ${entry.variant}` : '';
+    const varInfo = entry.variant ? ` • ${entry.variant}` : '';
     footEl.textContent = `Best: ${Math.round(Number(entry.points) || 0)} pts ($${Math.round(Number(entry.payout) || 0)}) • ${String(entry.behavior || '')}${varInfo}${lensInfo}${distInfo}`;
   } else {
     footEl.textContent = `Rarity: ${species.rarity} • Base $${species.basePay}`;
@@ -483,7 +483,7 @@ export function renderLaptopContent({
     const dlBtn = document.createElement('button');
     dlBtn.type = 'button';
     dlBtn.className = 'btn-primary';
-    dlBtn.textContent = '⬇️ Download Postcard PNG';
+    dlBtn.textContent = 'Download Postcard PNG';
     dlBtn.addEventListener('click', () => {
       const a = document.createElement('a');
       a.download = `meadowsnap-${selectedId}.png`;
