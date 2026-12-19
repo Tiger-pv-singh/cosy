@@ -306,15 +306,21 @@ export function createCar(scene, world) {
 
   // Headlights & Taillights
   const spotLights = [];
+  const hlMeshes = [];
+  const tlMeshes = [];
   for (const sx of [-0.74, 0.74]) {
-    const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 16), headlightMat);
+    const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 16), headlightMat);
     hl.rotation.x = Math.PI / 2;
-    hl.position.set(sx, 0.9, 2.08);
+    hl.position.set(sx, 0.9, 2.06);
+    hl.userData.side = Math.sign(sx);
     chassisGroup.add(hl);
+    hlMeshes.push(hl);
 
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.1), taillightMat);
-    tl.position.set(sx, 0.93, -2.1);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.08), taillightMat);
+    tl.position.set(sx, 0.92, -2.08);
+    tl.userData.side = Math.sign(sx);
     chassisGroup.add(tl);
+    tlMeshes.push(tl);
 
     const spot = new THREE.SpotLight(0xfff0c2, 3.6, 48, Math.PI / 5, 0.45, 1.2);
     spot.position.set(sx, 0.96, 2.1);
@@ -714,6 +720,16 @@ export function createCar(scene, world) {
     suvBodyGroup.visible = activeVehicleId === 'ranger';
     buggyBodyGroup.visible = activeVehicleId === 'buggy';
     vanBodyGroup.visible = activeVehicleId === 'van';
+
+    // Align headlight/taillight circles flush with each Sculta vehicle's nose and tail
+    const hlX = activeVehicleId === 'buggy' ? 0.44 : activeVehicleId === 'van' ? 0.76 : 0.72;
+    const hlY = activeVehicleId === 'buggy' ? 0.88 : activeVehicleId === 'van' ? 0.88 : 0.90;
+    const hlZ = activeVehicleId === 'buggy' ? 1.83 : activeVehicleId === 'van' ? 2.18 : 2.06;
+    const tlX = activeVehicleId === 'buggy' ? 0.62 : 0.76;
+    const tlY = activeVehicleId === 'buggy' ? 0.72 : 0.92;
+    const tlZ = activeVehicleId === 'buggy' ? -1.78 : activeVehicleId === 'van' ? -2.20 : -2.08;
+    for (const hl of hlMeshes) hl.position.set(hl.userData.side * hlX, hlY, hlZ);
+    for (const tl of tlMeshes) tl.position.set(tl.userData.side * tlX, tlY, tlZ);
   }
 
   function setVehicleColor(hex) {

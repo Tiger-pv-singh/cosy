@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getWalkableHeight, isDeepWater } from './world.js';
+
+const hideLoader = new GLTFLoader();
 
 export function createCamoHide(scene) {
   let active = false;
@@ -49,6 +52,23 @@ export function createCamoHide(scene) {
 
   group.visible = false;
   scene.add(group);
+
+  hideLoader.load(
+    './models/hide.glb',
+    (gltf) => {
+      const m = gltf.scene;
+      m.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      while (group.children.length > 0) group.remove(group.children[0]);
+      group.add(m);
+    },
+    undefined,
+    () => {}
+  );
 
   function toggle(playerPos, yaw) {
     if (active) {

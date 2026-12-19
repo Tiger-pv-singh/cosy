@@ -847,15 +847,17 @@ export function createMultiplayer({
 
       if (st.driving) {
         _tmpSeat.set(
-          entry.vehicleId === 'buggy' ? -0.34 : -0.44,
-          entry.vehicleId === 'buggy' ? 0.56 : 0.72,
-          entry.vehicleId === 'van' ? 0.42 : 0.12
+          entry.vehicleId === 'buggy' ? -0.38 : -0.44,
+          entry.vehicleId === 'buggy' ? 0.16 : entry.vehicleId === 'van' ? 0.12 : 0.04,
+          entry.vehicleId === 'van' ? 1.35 : entry.vehicleId === 'buggy' ? -0.18 : 0.14
         );
         _tmpSeat.applyAxisAngle(_yAxis, entry.renderCarYaw);
+        entry.avatar.group.scale.setScalar(0.84);
         entry.avatar.group.position.copy(entry.renderCarPos).add(_tmpSeat);
         entry.avatar.group.rotation.set(0, entry.renderCarYaw, 0);
         entry.avatar.animate(dt, elapsed, { seated: true });
       } else {
+        entry.avatar.group.scale.setScalar(1.0);
         entry.avatar.group.position.copy(entry.renderPos);
         entry.avatar.group.rotation.set(0, entry.renderYaw, 0);
         entry.avatar.animate(dt, elapsed, {

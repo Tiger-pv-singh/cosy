@@ -2586,15 +2586,17 @@ function animate() {
   if (pState.isDriving) {
     if (playerAvatar.group.parent !== car.carGroup) car.carGroup.add(playerAvatar.group);
     const vId = saveState.equippedVehicle || 'ranger';
-    const seatZ = vId === 'van' ? 1.4 : vId === 'buggy' ? -0.18 : 0.12;
-    const seatY = vId === 'buggy' ? 0.25 : 0.42;
+    const seatZ = vId === 'van' ? 1.35 : vId === 'buggy' ? -0.18 : 0.14;
+    const seatY = vId === 'buggy' ? 0.16 : vId === 'van' ? 0.12 : 0.04;
     const seatX = vId === 'buggy' ? -0.38 : -0.44;
+    playerAvatar.group.scale.setScalar(0.84);
     playerAvatar.group.position.set(seatX, seatY, seatZ);
     playerAvatar.group.rotation.set(0, 0, 0);
     playerAvatar.group.visible = !pState.isAiming;
     playerAvatar.animate(dt, elapsed, { seated: true });
   } else {
     if (playerAvatar.group.parent !== scene) scene.add(playerAvatar.group);
+    playerAvatar.group.scale.setScalar(1.0);
     const showBody = !isAiming && !drone.piloting && !pState.isSittingAnim && (player.viewMode === 'third' || player.viewMode === 'wide');
     playerAvatar.group.visible = showBody;
     if (showBody) {

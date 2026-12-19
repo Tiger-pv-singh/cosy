@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+const worldPropLoader = new GLTFLoader();
 
 export const WORLD_RADIUS = 230;
 
@@ -1199,6 +1202,11 @@ export function createWorld(scene, biomeId = 'valley') {
     }
     dbBench.position.set(-3.2, deckY, 22.8);
     worldRoot.add(dbBench);
+    worldPropLoader.load('./models/bench.glb', (gltf) => {
+      gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      while (dbBench.children.length > 0) dbBench.remove(dbBench.children[0]);
+      dbBench.add(gltf.scene);
+    }, undefined, () => {});
 
     const lanternGlassMat = new THREE.MeshBasicMaterial({ color: 0xffe49e });
     for (const lx of [-6.0, 6.0]) {
@@ -1211,6 +1219,11 @@ export function createWorld(scene, biomeId = 'valley') {
       lp.add(lamp);
       lp.position.set(lx, deckY, 24.1);
       worldRoot.add(lp);
+      worldPropLoader.load('./models/lantern.glb', (gltf) => {
+        gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        while (lp.children.length > 0) lp.remove(lp.children[0]);
+        lp.add(gltf.scene);
+      }, undefined, () => {});
     }
     const bushMat = new THREE.MeshStandardMaterial({ color: 0x3b7d37, roughness: 0.9 });
     for (let i = 0; i < 48; i++) {
