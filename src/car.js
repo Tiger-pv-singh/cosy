@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getSurfaceType, getWalkableHeight, isDeepWater, WORLD_RADIUS } from './world.js';
+
+const gltfLoader = new GLTFLoader();
 
 export function createCar(scene, world) {
   let worldRef = world;
@@ -719,6 +722,36 @@ export function createCar(scene, world) {
     buggyMat.color.set(hex);
     vanStripeMat.color.set(hex);
   }
+
+  // Upgrade vehicle bodies with Sculta-sculpted watertight GLB models (keeps dynamic paint + wheels + lights!)
+  function attachScultaBody(file, targetGroup, paintMat) {
+    gltfLoader.load(
+      `./models/${file}`,
+      (gltf) => {
+        const model = gltf.scene;
+        model.traverse((obj) => {
+          if (!obj.isMesh) return;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          if (obj.material?.name === 'paint') {
+            obj.material = paintMat;
+          }
+        });
+        while (targetGroup.children.length > 0) {
+          targetGroup.remove(targetGroup.children[0]);
+        }
+        targetGroup.add(model);
+      },
+      undefined,
+      () => {
+        // Keep procedural fallback if offline/missing
+      }
+    );
+  }
+
+  attachScultaBody('ranger.glb', suvBodyGroup, sageMat);
+  attachScultaBody('buggy.glb', buggyBodyGroup, buggyMat);
+  attachScultaBody('van.glb', vanBodyGroup, vanStripeMat);
 
   return {
     carGroup,

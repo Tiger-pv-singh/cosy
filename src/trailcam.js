@@ -1,7 +1,24 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getWalkableHeight, isDeepWater } from './world.js';
 
 export const MAX_TRAIL_CAMS = 3;
+
+let cachedTrailCamScene = null;
+new GLTFLoader().load(
+  './models/trailcam.glb',
+  (gltf) => {
+    gltf.scene.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+    cachedTrailCamScene = gltf.scene;
+  },
+  undefined,
+  () => {}
+);
 
 export function createTrailCameras(scene) {
   const camRoot = new THREE.Group();
@@ -41,9 +58,13 @@ export function createTrailCameras(scene) {
     const head = new THREE.Group();
     head.position.set(0, 1.08, 0);
 
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.14), bodyMat);
-    housing.castShadow = true;
-    head.add(housing);
+    if (cachedTrailCamScene) {
+      head.add(cachedTrailCamScene.clone());
+    } else {
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.14), bodyMat);
+      housing.castShadow = true;
+      head.add(housing);
+    }
 
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.03, 0.09), trimMat);
     visor.position.set(0, 0.13, 0.07);

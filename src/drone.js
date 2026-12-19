@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getWalkableHeight, WATER_LEVEL, WORLD_RADIUS } from './world.js';
+
+const droneLoader = new GLTFLoader();
 
 export function createDrone(scene, car) {
   const droneGroup = new THREE.Group();
@@ -28,6 +31,24 @@ export function createDrone(scene, car) {
   const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.36), accentMat);
   stripe.position.set(0, 0.105, -0.02);
   droneGroup.add(stripe);
+
+  // Upgrade fuselage with Sculta-sculpted watertight drone.glb
+  droneLoader.load(
+    './models/drone.glb',
+    (gltf) => {
+      const m = gltf.scene;
+      m.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      droneGroup.remove(hull, canopy, stripe);
+      droneGroup.add(m);
+    },
+    undefined,
+    () => {}
+  );
 
   // Rear battery pack
   const batPack = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.16), carbonMat);
