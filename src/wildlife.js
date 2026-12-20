@@ -1700,15 +1700,17 @@ export function createWildlife(scene, world) {
   const isDarbat = world.biomeId === 'darbat';
   const isCircuit = world.biomeId === 'circuit';
   const isOman = isDahariz || isDarbat || isCircuit;
-  const zMin = isDahariz ? -48 : isDarbat ? -28 : -84;
-  const zMax = isDahariz ? 40 : isDarbat ? 56 : 84;
-  const xMin = -84;
-  const xMax = 84;
+  const zMin = isDahariz ? -120 : isDarbat ? -85 : -235;
+  const zMax = isDahariz ? 90 : isDarbat ? 95 : 235;
+  const xMin = isDahariz ? -115 : isDarbat ? -95 : -235;
+  const xMax = isDahariz ? 115 : isDarbat ? 95 : 235;
+
+  const isWetLand = (cx, cz) => isDeepWater(cx, cz) || getTerrainHeight(cx, cz) < WATER_LEVEL + 0.16;
 
   function findDryClearPos(sx, sz) {
     const isClear = (cx, cz) => {
       if (cx < xMin || cx > xMax || cz < zMin || cz > zMax) return false;
-      if (isDeepWater(cx, cz)) return false;
+      if (isWetLand(cx, cz)) return false;
       for (const c of world.colliders) {
         const dx = cx - c.x;
         const dz = cz - c.z;
@@ -1717,7 +1719,7 @@ export function createWildlife(scene, world) {
       return true;
     };
     if (isClear(sx, sz)) return [sx, sz];
-    for (let r = 1.5; r <= 28; r += 1.5) {
+    for (let r = 1.5; r <= 75; r += 2.0) {
       for (let a = 0; a < 12; a++) {
         const ang = (a / 12) * Math.PI * 2;
         const nx = sx + Math.cos(ang) * r;
@@ -1871,8 +1873,10 @@ export function createWildlife(scene, world) {
       (speciesId === 'gull' && !extra.soaring && !extra.perched);
     let spawnX = x;
     let spawnZ = z;
-    if (!extra.fixedPos && !aquatic && !extra.soaring && !extra.wader && !extra.shorebird) {
-      [spawnX, spawnZ] = findDryClearPos(x, z);
+    if (!extra.fixedPos && !aquatic && !extra.soaring && !extra.wader) {
+      if (!extra.shorebird || isDeepWater(spawnX, spawnZ)) {
+        [spawnX, spawnZ] = findDryClearPos(x, z);
+      }
     }
 
     const y = extra.fixedPos ? extra.fixedPos.y : getTerrainHeight(spawnX, spawnZ);
@@ -2587,7 +2591,7 @@ export function createWildlife(scene, world) {
       const nz = THREE.MathUtils.clamp(currentPos.z + Math.sin(a) * r, zMin, zMax);
       // Avoid walking straight through cabin interior
       if (!isOman && nx > -51 && nx < -38 && nz > 41 && nz < 51) continue;
-      if (!isDeepWater(nx, nz)) {
+      if (!isWetLand(nx, nz)) {
         return new THREE.Vector3(nx, getTerrainHeight(nx, nz), nz);
       }
     }
@@ -3380,7 +3384,7 @@ export function createWildlife(scene, world) {
           const nx = a.group.position.x + dirX * moveSpeed * dt;
           const nz = a.group.position.z + dirZ * moveSpeed * dt;
 
-          if (!a.aquatic && (isDeepWater(nx, nz) || nx < xMin || nx > xMax || nz < zMin || nz > zMax)) {
+          if (!a.aquatic && ((a.shorebird ? isDeepWater(nx, nz) : isWetLand(nx, nz)) || nx < xMin || nx > xMax || nz < zMin || nz > zMax)) {
             a.targetPos = a.shorebird ? pickRandomShoreSpot(a.group.position) : pickRoamLandTarget(a.group.position, 12, 42);
             a.wanderHeading = Math.atan2(
               a.targetPos.x - a.group.position.x,
