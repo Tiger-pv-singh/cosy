@@ -1329,12 +1329,12 @@ export function createWorld(scene, biomeId = 'valley') {
 
     const canopyMat = new THREE.MeshStandardMaterial({ color: 0x357034, roughness: 0.88 });
     const canopyAltMat = new THREE.MeshStandardMaterial({ color: 0x4c8a3a, roughness: 0.86 });
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 110; i++) {
       const side = rand() < 0.5 ? -1 : 1;
-      const tx = side * (22 + rand() * 58);
-      const tz = -30 + rand() * 88;
-      if (isDeepWater(tx, tz) || getRoadDistance(tx, tz) < 4.5) continue;
+      const tx = side * (22 + rand() * 96);
+      const tz = -70 + rand() * 175;
       const ty = getTerrainHeight(tx, tz);
+      if (isDeepWater(tx, tz) || ty < WATER_LEVEL + 0.35 || getRoadDistance(tx, tz) < 5.0) continue;
       const tGroup = new THREE.Group();
       const th = 3.2 + rand() * 2.8;
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, th, 8), darkWoodMat);
@@ -2372,46 +2372,54 @@ export function createWorld(scene, biomeId = 'valley') {
       { ...buildTreeArchetype(3), trunkMat, canopyMat: pineCanopyMat, palette: [0x2c5a3e, 0x346444, 0x244c34, 0x3d704a, 0x295437, 0x46764c], matrices: [], colors: [] },
     ];
 
-    // Natural grove centers (clustered forest edges + open photography clearings across wider open world)
+    // Natural grove centers (clustered forest edges + full outer coverage across 340m reserve)
     const groves = [];
-    for (let g = 0; g < 28; g++) {
-      const ga = (g / 28) * Math.PI * 2 + (rand() - 0.5) * 0.35;
-      const gd = 26 + rand() * 235;
+    for (let g = 0; g < 42; g++) {
+      const ga = (g / 42) * Math.PI * 2 + (rand() - 0.5) * 0.25;
+      const gd = 28 + ((g % 3) * 0.3 + rand() * 0.4) * 290;
       groves.push({
         x: Math.cos(ga) * gd,
         z: Math.sin(ga) * gd,
-        radius: 15 + rand() * 18,
+        radius: 18 + rand() * 24,
         archBias: Math.floor(rand() * 4),
       });
     }
 
+    const landmarkExclusions = [
+      [-39, 46, 16.5],
+      [28, -208, 10.5],
+      [202, 52, 10.0],
+      [-42, 218, 10.5],
+      [-195, -55, 11.0],
+    ];
     const tDummy = new THREE.Object3D();
     const tmpColor = new THREE.Color();
-    for (let i = 0; i < 480; i++) {
+    for (let i = 0; i < 920; i++) {
       let x;
       let z;
       let archIdx;
-      if (i < 370) {
+      if (i < 520) {
         const g = groves[i % groves.length];
         const a = rand() * Math.PI * 2;
-        const r = Math.pow(rand(), 0.65) * g.radius;
+        const r = Math.pow(rand(), 0.6) * g.radius;
         x = g.x + Math.cos(a) * r;
         z = g.z + Math.sin(a) * r;
         archIdx = rand() < 0.68 ? g.archBias : Math.floor(rand() * 4);
       } else {
         const angle = rand() * Math.PI * 2;
-        const dist = 16 + rand() * 245;
+        const dist = 16 + Math.sqrt(rand()) * 315;
         x = Math.cos(angle) * dist;
         z = Math.sin(angle) * dist;
         archIdx = Math.floor(rand() * 4);
       }
 
       if (getRoadDistance(x, z) < 7.2) continue;
-      if (getCreekDistance(x, z) < 5.5) continue;
-      if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.y) < POND_RADIUS + 3.2) continue;
-      if (Math.hypot(x - -39, z - 46) < 16.5) continue;
+      if (getCreekDistance(x, z) < 6.2) continue;
+      if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.y) < POND_RADIUS + 4.2) continue;
+      if (landmarkExclusions.some(([lx, lz, lr]) => Math.hypot(x - lx, z - lz) < lr)) continue;
 
       const y = getTerrainHeight(x, z);
+      if (isDeepWater(x, z) || y < WATER_LEVEL + 0.42) continue;
       const scale = 0.88 + rand() * 0.72;
       const rotY = rand() * Math.PI * 2;
       tDummy.position.set(x, y - 0.08, z);
@@ -2463,16 +2471,17 @@ export function createWorld(scene, biomeId = 'valley') {
     const boulderMatrices = [];
     const boulderColors = [];
     const rockPalette = [0x7c7970, 0x6c6b64, 0x8b8579, 0x5f635e];
-    for (let i = 0; i < 128; i++) {
+    for (let i = 0; i < 200; i++) {
       const angle = rand() * Math.PI * 2;
-      const dist = 10 + rand() * 235;
+      const dist = 10 + Math.sqrt(rand()) * 315;
       const x = Math.cos(angle) * dist;
       const z = Math.sin(angle) * dist;
-      if (getRoadDistance(x, z) < 6.2) continue;
-      if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.y) < POND_RADIUS + 1.5) continue;
-      if (Math.hypot(x - -39, z - 46) < 15) continue;
+      if (getRoadDistance(x, z) < 6.4) continue;
+      if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.y) < POND_RADIUS + 2.0) continue;
+      if (landmarkExclusions.some(([lx, lz, lr]) => Math.hypot(x - lx, z - lz) < lr)) continue;
 
       const y = getTerrainHeight(x, z);
+      if (isDeepWater(x, z) || y < WATER_LEVEL + 0.30) continue;
       const s = 0.65 + rand() * 1.15;
       tDummy.position.set(x, y + s * 0.16, z);
       tDummy.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25);
@@ -2546,17 +2555,18 @@ export function createWorld(scene, biomeId = 'valley') {
       0.04,
       0.0
     );
-    const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, 175);
+    const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, 260);
     bushInst.castShadow = true;
     bushInst.receiveShadow = true;
     const bushPalette = [0x3e7539, 0x4b8540, 0x356832, 0x568d45];
     let placedBushes = 0;
-    for (let i = 0; i < 380 && placedBushes < 175; i++) {
-      const x = (rand() - 0.5) * 420;
-      const z = (rand() - 0.5) * 420;
-      if (getRoadDistance(x, z) < 5.5 || isDeepWater(x, z)) continue;
+    for (let i = 0; i < 650 && placedBushes < 260; i++) {
+      const x = (rand() - 0.5) * 600;
+      const z = (rand() - 0.5) * 600;
+      if (getRoadDistance(x, z) < 5.8 || isDeepWater(x, z)) continue;
       if (Math.hypot(x - -39, z - 46) < 13) continue;
       const y = getTerrainHeight(x, z);
+      if (y < WATER_LEVEL + 0.28) continue;
       const s = 0.75 + rand() * 0.6;
       tDummy.position.set(x, y + 0.22 * s, z);
       tDummy.rotation.set(0, rand() * Math.PI * 2, 0);
@@ -2578,15 +2588,15 @@ export function createWorld(scene, biomeId = 'valley') {
       (() => { const g = new THREE.IcosahedronGeometry(0.055, 0); g.scale(1.0, 0.55, 1.0); g.translate(0.09, 0.22, 0.05); return g; })(),
     ]);
     const flowerInstMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 });
-    const flowerInst = new THREE.InstancedMesh(flowerGeo, flowerInstMat, 360);
+    const flowerInst = new THREE.InstancedMesh(flowerGeo, flowerInstMat, 480);
     const flowerColors = [0xf7d046, 0xf27d9d, 0xfff7e6, 0x9b8bf4];
     let placedFlowers = 0;
-    for (let i = 0; i < 700 && placedFlowers < 360; i++) {
-      const x = (rand() - 0.5) * 340;
-      const z = (rand() - 0.5) * 340;
+    for (let i = 0; i < 980 && placedFlowers < 480; i++) {
+      const x = (rand() - 0.5) * 520;
+      const z = (rand() - 0.5) * 520;
       if (getRoadDistance(x, z) < 5.2 || isDeepWater(x, z)) continue;
       const y = getTerrainHeight(x, z);
-      if (y < WATER_LEVEL + 0.15) continue;
+      if (y < WATER_LEVEL + 0.22) continue;
       tDummy.position.set(x, y, z);
       tDummy.rotation.set(0, rand() * Math.PI * 2, 0);
       const s = 0.8 + rand() * 0.55;
@@ -2602,7 +2612,7 @@ export function createWorld(scene, biomeId = 'valley') {
     worldRoot.add(flowerInst);
 
     // Instanced Multi-Blade Swaying Meadow Grass Tufts
-    const grassCount = 3400;
+    const grassCount = 4600;
     const tuftGeo = mergeSimpleGeos([
       (() => { const g = new THREE.ConeGeometry(0.045, 0.44, 3); g.translate(0, 0.22, 0); return g; })(),
       (() => { const g = new THREE.ConeGeometry(0.038, 0.38, 3); g.rotateZ(0.24); g.translate(0.06, 0.19, 0.03); return g; })(),
@@ -2638,13 +2648,13 @@ export function createWorld(scene, biomeId = 'valley') {
     const grassPalette = [0x5e9443, 0x6ca249, 0x4f843a, 0x7aa64e, 0x899f47, 0x487a35];
     const dummy = new THREE.Object3D();
     let placedGrass = 0;
-    for (let i = 0; i < 7600 && placedGrass < grassCount; i++) {
-      const gx = (rand() - 0.5) * 360;
-      const gz = (rand() - 0.5) * 360;
+    for (let i = 0; i < 11000 && placedGrass < grassCount; i++) {
+      const gx = (rand() - 0.5) * 560;
+      const gz = (rand() - 0.5) * 560;
       if (getRoadDistance(gx, gz) < 5.2 || isDeepWater(gx, gz)) continue;
       if (Math.hypot(gx - -39, gz - 46) < 12) continue;
       const gy = getTerrainHeight(gx, gz);
-      if (gy < WATER_LEVEL + 0.18) continue;
+      if (gy < WATER_LEVEL + 0.24) continue;
       dummy.position.set(gx, gy, gz);
       dummy.rotation.set((rand() - 0.5) * 0.16, rand() * Math.PI * 2, (rand() - 0.5) * 0.16);
       dummy.scale.set(0.75 + rand() * 0.65, 0.68 + rand() * 0.92, 0.75 + rand() * 0.65);
@@ -2662,15 +2672,15 @@ export function createWorld(scene, biomeId = 'valley') {
     const litterGeo = new THREE.IcosahedronGeometry(0.24, 0);
     litterGeo.scale(1.3, 0.08, 0.95);
     const litterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 });
-    const litterInst = new THREE.InstancedMesh(litterGeo, litterMat, 560);
+    const litterInst = new THREE.InstancedMesh(litterGeo, litterMat, 760);
     const litterPalette = [0x6f5534, 0x876438, 0x5c4b2f, 0x9b723b, 0x4f5c30];
     let placedLitter = 0;
-    for (let i = 0; i < 1200 && placedLitter < 560; i++) {
-      const lx = (rand() - 0.5) * 320;
-      const lz = (rand() - 0.5) * 320;
+    for (let i = 0; i < 1800 && placedLitter < 760; i++) {
+      const lx = (rand() - 0.5) * 520;
+      const lz = (rand() - 0.5) * 520;
       if (getRoadDistance(lx, lz) < 4.5 || isDeepWater(lx, lz)) continue;
       const ly = getTerrainHeight(lx, lz);
-      if (ly < WATER_LEVEL + 0.2) continue;
+      if (ly < WATER_LEVEL + 0.25) continue;
       dummy.position.set(lx, ly + 0.015, lz);
       dummy.rotation.set(0, rand() * Math.PI * 2, 0);
       dummy.scale.set(0.8 + rand() * 1.1, 1.0, 0.8 + rand() * 1.1);
@@ -2707,16 +2717,16 @@ export function createWorld(scene, biomeId = 'valley') {
       0.05,
       0.0
     );
-    const fernInst = new THREE.InstancedMesh(fernGeo, fernMat, 300);
+    const fernInst = new THREE.InstancedMesh(fernGeo, fernMat, 420);
     const fernPalette = [0x457d3b, 0x528d40, 0x3b6e35, 0x629647];
     let placedFerns = 0;
-    for (let i = 0; i < 950 && placedFerns < 300; i++) {
-      const fx = (rand() - 0.5) * 340;
-      const fz = (rand() - 0.5) * 340;
+    for (let i = 0; i < 1400 && placedFerns < 420; i++) {
+      const fx = (rand() - 0.5) * 540;
+      const fz = (rand() - 0.5) * 540;
       if (getRoadDistance(fx, fz) < 5.2 || isDeepWater(fx, fz)) continue;
       if (Math.hypot(fx - -39, fz - 46) < 13) continue;
       const fy = getTerrainHeight(fx, fz);
-      if (fy < WATER_LEVEL + 0.12) continue;
+      if (fy < WATER_LEVEL + 0.22) continue;
       dummy.position.set(fx, fy, fz);
       dummy.rotation.set((rand() - 0.5) * 0.12, rand() * Math.PI * 2, (rand() - 0.5) * 0.12);
       dummy.scale.set(0.75 + rand() * 0.75, 0.7 + rand() * 0.65, 0.75 + rand() * 0.75);
