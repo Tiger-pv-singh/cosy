@@ -729,7 +729,6 @@ html, body {
   padding: 7px 12px;
   border-radius: 12px;
   font-size: 12.5px;
-  backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.14);
   animation: feedFade 6s ease forwards;
 }
@@ -1703,7 +1702,6 @@ html, body {
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  backdrop-filter: blur(4px);
 }
 .drone-badge.low-bat {
   border-color: #ff5f56;
@@ -2042,9 +2040,8 @@ body.is-mobile #mobile-controls:not(.hidden) {
   width: 124px;
   height: 124px;
   border-radius: 50%;
-  background: rgba(22, 32, 24, 0.48);
+  background: rgba(22, 32, 24, 0.72);
   border: 2px solid rgba(251, 246, 236, 0.46);
-  backdrop-filter: blur(8px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
   pointer-events: auto;
   touch-action: none;
@@ -2095,7 +2092,6 @@ body.is-mobile #mobile-controls:not(.hidden) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(8px);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
   cursor: pointer;
   transition: transform 0.08s ease, background 0.12s ease;
@@ -2371,8 +2367,7 @@ body.is-mobile .touch-gear-drawer {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 7px;
-  background: rgba(16, 24, 18, 0.72);
-  backdrop-filter: blur(10px);
+  background: rgba(16, 24, 18, 0.86);
   border: 1px solid rgba(251, 246, 236, 0.25);
   border-radius: 16px;
   padding: 8px;

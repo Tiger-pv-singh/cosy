@@ -419,11 +419,13 @@ export function getTerrainHeight(x, z) {
     return h;
   }
 
-  // Pinewood Valley terrain
+  // Pinewood Valley terrain (strictly dry rolling hills outside Pond & Creek)
   let h =
-    Math.sin(x * 0.032) * Math.cos(z * 0.032) * 2.2 +
-    Math.sin(x * 0.08 + 1.1) * Math.sin(z * 0.075) * 0.65 +
-    Math.cos(x * 0.21 + z * 0.17) * 0.12;
+    1.65 +
+    Math.sin(x * 0.032) * Math.cos(z * 0.032) * 1.45 +
+    Math.sin(x * 0.08 + 1.1) * Math.sin(z * 0.075) * 0.45 +
+    Math.cos(x * 0.21 + z * 0.17) * 0.10;
+  h = Math.max(h, WATER_LEVEL + 0.75);
 
   const distOverlook = Math.hypot(x - -36, z - -44);
   if (distOverlook < 26) {
@@ -439,16 +441,25 @@ export function getTerrainHeight(x, z) {
 
   // Smooth grading along the Main Road loop for comfortable high-speed driving
   const mainRd = getMainRoadDistance(x, z);
-  if (mainRd < 6.0) {
-    const mt = THREE.MathUtils.clamp(1 - (mainRd - 3.6) / 2.4, 0, 1);
-    h = THREE.MathUtils.lerp(h, 1.55, mt * mt * (3 - 2 * mt) * 0.82);
+  if (mainRd < 7.2) {
+    const mt = THREE.MathUtils.clamp(1 - (mainRd - 4.2) / 3.0, 0, 1);
+    h = THREE.MathUtils.lerp(h, 1.65, mt * mt * (3 - 2 * mt));
   }
 
-  const distCabin = Math.hypot(x - -39, z - 46);
-  if (distCabin < 20) {
-    const t = Math.max(0, 1 - distCabin / 20);
-    const smooth = t * t * (3 - 2 * t);
-    h = THREE.MathUtils.lerp(h, 1.6, smooth);
+  // Level dry pads around Cabin and the 4 Open-World Landmarks
+  for (const [lx, lz, lr] of [
+    [-39, 46, 20],
+    [28, -208, 18],
+    [202, 52, 18],
+    [-42, 218, 22],
+    [-195, -55, 16],
+  ]) {
+    const ld = Math.hypot(x - lx, z - lz);
+    if (ld < lr) {
+      const t = 1 - ld / lr;
+      const smooth = t * t * (3 - 2 * t);
+      h = THREE.MathUtils.lerp(h, 1.65, smooth);
+    }
   }
 
   const distPond = Math.hypot(x - POND_CENTER.x, z - POND_CENTER.y);
@@ -942,12 +953,11 @@ export function createWorld(scene, biomeId = 'valley') {
 
       if (y < WATER_LEVEL + 0.28) {
         c = sandCol.clone().lerp(dirtCol, 0.28);
-      } else if (mainRoadDist < 4.6) {
-        const sb = THREE.MathUtils.clamp((mainRoadDist - 3.0) / 1.6, 0, 1);
-        c = asphaltCol.clone().lerp(shoulderCol, sb);
-      } else if (roadDist < 3.2) {
-        const blend = THREE.MathUtils.clamp((roadDist - 1.6) / 1.6, 0, 1);
-        c = dirtCol.clone().lerp(grassWarm, blend * 0.55);
+      } else if (mainRoadDist < 5.2) {
+        c = shoulderCol.clone().lerp(grassWarm, THREE.MathUtils.clamp((mainRoadDist - 3.2) / 2.0, 0, 0.7));
+      } else if (roadDist < 3.4) {
+        const blend = THREE.MathUtils.clamp((roadDist - 1.8) / 1.6, 0, 1);
+        c = dirtCol.clone().lerp(grassWarm, blend * 0.65);
       } else if (slope > 1.15 || y > 5.0) {
         const rockMix = THREE.MathUtils.clamp(Math.max((slope - 1.15) * 0.65, (y - 5.0) / 5.0), 0, 0.8);
         c = mossCol.clone().lerp(cliffCol, rockMix);
@@ -990,7 +1000,11 @@ export function createWorld(scene, biomeId = 'valley') {
   };
 
   // Subdivided Water Surface with Animated Ripple + Schlick Fresnel + Sun Glint Shader
-  const waterGeo = new THREE.PlaneGeometry(size * 0.95, size * 0.95, 32, 32);
+  // In Pinewood Valley, restrict water plane strictly to Mirror Pond & Creek basin so outer lowlands never flood
+  const waterGeo =
+    biomeId === 'valley'
+      ? new THREE.PlaneGeometry(155, 130, 28, 28)
+      : new THREE.PlaneGeometry(size * 0.95, size * 0.95, 32, 32);
   waterGeo.rotateX(-Math.PI / 2);
   const waterMat = new THREE.MeshStandardMaterial({
     color: biomeId === 'darbat' ? 0x1e9b8f : biomeId === 'dahariz' ? 0x3b7a78 : 0x2b6e78,
@@ -1037,7 +1051,7 @@ export function createWorld(scene, biomeId = 'valley') {
       );
   };
   const water = new THREE.Mesh(waterGeo, waterMat);
-  water.position.y = WATER_LEVEL;
+  water.position.set(biomeId === 'valley' ? -14 : 0, WATER_LEVEL, biomeId === 'valley' ? 12 : 0);
   worldRoot.add(water);
 
   // Volumetric Canopy Sunbeams (soft additive light shafts filtering down through trees)
@@ -2783,6 +2797,92 @@ export function createWorld(scene, biomeId = 'valley') {
     addSignpost(-25, 38, 0.6);
     addSignpost(20, -14, -0.4);
 
+    // Clean 3D Road Ribbons (Shoulder + Asphalt Main Highway + Dirt Trails + Yellow Dashes + Mileposts)
+    const buildRoadRibbon = (pts2D, width, yOffset, mat, skipFn = null) => {
+      const samplePts = [];
+      for (let i = 0; i < pts2D.length - 1; i++) {
+        const a = pts2D[i];
+        const b = pts2D[i + 1];
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const segs = Math.max(4, Math.ceil(len / 4));
+        for (let s = 0; s < segs; s++) {
+          const t = s / segs;
+          samplePts.push(new THREE.Vector2(THREE.MathUtils.lerp(a.x, b.x, t), THREE.MathUtils.lerp(a.y, b.y, t)));
+        }
+      }
+      samplePts.push(pts2D[pts2D.length - 1].clone());
+
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      const halfW = width * 0.5;
+      for (let i = 0; i < samplePts.length; i++) {
+        const cur = samplePts[i];
+        const prev = samplePts[Math.max(0, i - 1)];
+        const next = samplePts[Math.min(samplePts.length - 1, i + 1)];
+        const tx = next.x - prev.x;
+        const tz = next.y - prev.y;
+        const tLen = Math.hypot(tx, tz) || 1;
+        const nx = -tz / tLen;
+        const nz = tx / tLen;
+
+        const lx = cur.x + nx * halfW;
+        const lz = cur.y + nz * halfW;
+        const rx = cur.x - nx * halfW;
+        const rz = cur.y - nz * halfW;
+        const ly = getTerrainHeight(lx, lz) + yOffset;
+        const ry = getTerrainHeight(rx, rz) + yOffset;
+        positions.push(lx, ly, lz, rx, ry, rz);
+        uvs.push(0, i * 0.25, 1, i * 0.25);
+
+        if (i > 0 && !(skipFn && skipFn(cur.x, cur.y))) {
+          const v0 = (i - 1) * 2;
+          const v1 = v0 + 1;
+          const v2 = i * 2;
+          const v3 = v2 + 1;
+          indices.push(v0, v2, v1, v1, v2, v3);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      worldRoot.add(mesh);
+      return mesh;
+    };
+
+    const shoulderRibbonMat = new THREE.MeshStandardMaterial({
+      color: 0x7b705c,
+      map: groundDetailTex,
+      roughness: 0.94,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const asphaltRibbonMat = new THREE.MeshStandardMaterial({
+      color: 0x3a3e45,
+      map: groundDetailTex,
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const dirtTrailMat = new THREE.MeshStandardMaterial({
+      color: 0x9b7a52,
+      map: groundDetailTex,
+      roughness: 0.92,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+
+    buildRoadRibbon(MAIN_ROAD_POINTS, 9.2, 0.035, shoulderRibbonMat);
+    buildRoadRibbon(MAIN_ROAD_POINTS, 6.4, 0.065, asphaltRibbonMat);
+    buildRoadRibbon(VALLEY_ROAD_POINTS, 4.6, 0.045, dirtTrailMat, (x, z) => Math.hypot(x - -14, z - 16) < 4.5);
+
     // Main Road Centerline Dashes & Mileposts (InstancedMesh)
     const dashMatrices = [];
     const postMatrices = [];
@@ -2797,7 +2897,7 @@ export function createWorld(scene, biomeId = 'valley') {
         const px = THREE.MathUtils.lerp(a.x, b.x, t);
         const pz = THREE.MathUtils.lerp(a.y, b.y, t);
         const py = getTerrainHeight(px, pz);
-        tDummy.position.set(px, py + 0.04, pz);
+        tDummy.position.set(px, py + 0.085, pz);
         tDummy.rotation.set(0, yaw, 0);
         tDummy.scale.set(1, 1, 1);
         tDummy.updateMatrix();

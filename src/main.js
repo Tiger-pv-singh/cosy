@@ -227,15 +227,15 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
-// Offscreen Thumbnail Canvas (prevents full-res readPixels stalls & localStorage quota overflow)
+// Offscreen Thumbnail Canvas (lightweight 256x144 prevents readback stalls & localStorage overflow)
 const thumbCanvas = document.createElement('canvas');
-thumbCanvas.width = 480;
-thumbCanvas.height = 270;
+thumbCanvas.width = 256;
+thumbCanvas.height = 144;
 const thumbCtx = thumbCanvas.getContext('2d');
 
 const scene = new THREE.Scene();
@@ -312,13 +312,18 @@ const FILM_FILTERS = [
 ];
 let filmFilterIndex = 0;
 
+let lastAppliedFilter = '';
 function applyFilmFilterVisuals() {
   const f = FILM_FILTERS[filmFilterIndex];
   const label = `🎨 ${f.label}`;
   if (vfFilterEl) vfFilterEl.textContent = label;
   if (droneFilterEl) droneFilterEl.textContent = label;
   const activeLensView = (isAiming || drone.piloting) && !activeModal;
-  renderer.domElement.style.filter = activeLensView && f.css !== 'none' ? f.css : '';
+  const nextCss = activeLensView && f.css !== 'none' ? f.css : '';
+  if (nextCss !== lastAppliedFilter) {
+    lastAppliedFilter = nextCss;
+    renderer.domElement.style.filter = nextCss;
+  }
 }
 
 function cycleFilmFilter() {
@@ -327,31 +332,24 @@ function cycleFilmFilter() {
   showTrailCamToast(`🎨 Film Filter: ${FILM_FILTERS[filmFilterIndex].label}`);
 }
 
-// Photo Burst Mode state (hold Left-Click up to 5 frames at 0.22s spacing)
-let burstTimer = null;
+// Frame-synced Photo Capture & Burst state (zero double-render or setInterval stalls!)
+let burstActive = false;
+let burstCooldown = 0;
 let burstCount = 0;
+let pendingPhotoCapture = false;
 
 function stopBurst() {
-  if (burstTimer !== null) {
-    clearInterval(burstTimer);
-    burstTimer = null;
-  }
+  burstActive = false;
+  burstCooldown = 0;
   burstCount = 0;
 }
 
 function startBurst() {
-  stopBurst();
   if ((!isAiming && !drone.piloting) || activeModal) return;
-  takePhoto();
+  pendingPhotoCapture = true;
+  burstActive = true;
   burstCount = 1;
-  burstTimer = setInterval(() => {
-    if ((!isAiming && !drone.piloting) || activeModal || burstCount >= 5) {
-      stopBurst();
-      return;
-    }
-    takePhoto();
-    burstCount += 1;
-  }, 220);
+  burstCooldown = 0.24;
 }
 
 function updateTrailCamCountLabel() {
@@ -1259,21 +1257,25 @@ function showToast({ photo, title, stars, subtitle, isNew }) {
   }, 4200);
 }
 
-function takePhoto() {
-  if ((!isAiming && !drone.piloting) || activeModal) return;
+function processPendingPhotoCapture() {
+  pendingPhotoCapture = false;
+  if (activeModal) return;
 
   audio.playShutter();
   shutterFlash.classList.add('flash');
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => shutterFlash.classList.remove('flash'), 75);
 
-  // Render synchronously right before blitting so backbuffer is guaranteed valid without preserveDrawingBuffer
-  renderer.render(scene, camera);
   const activeFilter = FILM_FILTERS[filmFilterIndex];
-  thumbCtx.filter = activeFilter.css !== 'none' ? activeFilter.css : 'none';
-  thumbCtx.drawImage(renderer.domElement, 0, 0, thumbCanvas.width, thumbCanvas.height);
-  thumbCtx.filter = 'none';
-  const photoDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.76);
+  let photoDataUrl = '';
+  try {
+    thumbCtx.filter = activeFilter.css !== 'none' ? activeFilter.css : 'none';
+    thumbCtx.drawImage(renderer.domElement, 0, 0, thumbCanvas.width, thumbCanvas.height);
+    thumbCtx.filter = 'none';
+    photoDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.72);
+  } catch {
+    photoDataUrl = '';
+  }
 
   const preset = TIME_PRESETS[timeIndex];
   const result = player.evaluateShot(preset, cachedGear);
@@ -2862,7 +2864,24 @@ function animate() {
     oobWarningEl?.classList.add('hidden');
   }
 
+  if (burstActive) {
+    if ((!isAiming && !drone.piloting) || activeModal || burstCount >= 5) {
+      stopBurst();
+    } else {
+      burstCooldown -= dt;
+      if (burstCooldown <= 0) {
+        burstCooldown = 0.24;
+        burstCount += 1;
+        pendingPhotoCapture = true;
+      }
+    }
+  }
+
   renderer.render(scene, camera);
+
+  if (pendingPhotoCapture) {
+    processPendingPhotoCapture();
+  }
 }
 
 animate();
