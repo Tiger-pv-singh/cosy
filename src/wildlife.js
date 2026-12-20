@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   getTerrainHeight,
   isDeepWater,
@@ -6,6 +7,8 @@ import {
   POND_RADIUS,
   WATER_LEVEL,
 } from './world.js';
+
+const wildlifeLoader = new GLTFLoader();
 
 export const SPECIES_CATALOG = [
   // Pinewood Valley (20 Species)
@@ -51,6 +54,11 @@ export const SPECIES_CATALOG = [
   { id: 'ibex', biome: 'darbat', name: 'Nubian Ibex', rarity: 'Rare', basePay: 96, description: 'Sure-footed mountain goat sporting massive backward-sweeping ridged scimitar horns.' },
   { id: 'camel', biome: 'darbat', name: 'Dromedary Camel', rarity: 'Uncommon', basePay: 62, description: 'Tall desert ship grazing the Khareef hills of Wadi Darbat and coastal sandbars.' },
   { id: 'seaturtle', biome: 'dahariz', name: 'Green Sea Turtle', rarity: 'Rare', basePay: 88, description: 'Graceful marine reptile resting and gliding in the shallow surf of Khor Al Dahariz.' },
+  // New Sculta Wildlife Additions (43 Total!)
+  { id: 'lynx', biome: 'valley', name: 'Canada Lynx', rarity: 'Rare', basePay: 84, description: 'Elusive snowshoe-pawed wildcat with tufted ears stalking the northern pine ridges.' },
+  { id: 'otter', biome: 'valley', name: 'River Otter', rarity: 'Uncommon', basePay: 46, description: 'Sleek whiskered swimmer sliding along the mossy banks of Mirror Pond.' },
+  { id: 'oryx', biome: 'darbat', name: 'Arabian Oryx', rarity: 'Rare', basePay: 98, description: 'Iconic snow-white desert antelope with a dark face mask and twin spear-like horns.' },
+  { id: 'caracal', biome: 'dahariz', name: 'Desert Caracal', rarity: 'Rare', basePay: 92, description: 'Agile tawny wildcat with tall jet-black ear tufts prowling the palm dunes.' },
 ];
 
 function mat(color, roughness = 0.78) {
@@ -1625,12 +1633,36 @@ function buildOsprey(withSpreadWings = false) {
   return { group: g, headGroup, leftWing, rightWing, centerOffset: 0.38 };
 }
 
+function buildGlbAnimal(glbFile, height, radius, scale = 1.0) {
+  const group = new THREE.Group();
+  const headGroup = new THREE.Group();
+  const tailGroup = new THREE.Group();
+  group.add(headGroup, tailGroup);
+  wildlifeLoader.load(
+    `./models/${glbFile}`,
+    (gltf) => {
+      const m = gltf.scene;
+      m.scale.setScalar(scale);
+      m.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      group.add(m);
+    },
+    undefined,
+    () => {}
+  );
+  return { group, headGroup, tailGroup, legs: [], height, radius };
+}
+
 export function createWildlife(scene, world) {
   const wildlifeRoot = new THREE.Group();
   scene.add(wildlifeRoot);
 
   // Pooled Ground Animal Footprints / Tracks (allows tracking rare mammals!)
-  const TRACK_SPECIES = new Set(['leopard', 'wolf', 'deer', 'moose', 'bear', 'ibex', 'camel', 'fox', 'arabianfox']);
+  const TRACK_SPECIES = new Set(['leopard', 'wolf', 'deer', 'moose', 'bear', 'ibex', 'camel', 'fox', 'arabianfox', 'lynx', 'oryx', 'caracal']);
   const trackPool = [];
   const TRACK_MAX = 72;
   let trackCursor = 0;
@@ -1691,6 +1723,10 @@ export function createWildlife(scene, world) {
     const catalog = SPECIES_CATALOG.find((s) => s.id === speciesId);
     let built;
     if (speciesId === 'fox') built = buildFox();
+    else if (speciesId === 'lynx') built = buildGlbAnimal('lynx.glb', 0.86, 0.55, 1.12);
+    else if (speciesId === 'otter') built = buildGlbAnimal('otter.glb', 0.42, 0.45, 1.08);
+    else if (speciesId === 'oryx') built = buildGlbAnimal('oryx.glb', 1.65, 0.82, 1.12);
+    else if (speciesId === 'caracal') built = buildGlbAnimal('caracal.glb', 0.90, 0.55, 1.08);
     else if (speciesId === 'arabianfox') built = buildFox(0xd9a15f, 1.3);
     else if (speciesId === 'leopard') built = buildArabianLeopard();
     else if (speciesId === 'ibex') built = buildNubianIbex();
@@ -2053,6 +2089,16 @@ export function createWildlife(scene, world) {
       spookRadius: 15,
       defaultBehavior: 'Grazing Hilltop Scrub',
     });
+    spawnAnimal('oryx', 42, -18, {
+      speed: 2.0,
+      spookRadius: 14,
+      defaultBehavior: 'Grazing Khareef Ridge',
+    });
+    spawnAnimal('oryx', -44, 16, {
+      speed: 2.0,
+      spookRadius: 14,
+      defaultBehavior: 'Standing Sentinel',
+    });
     spawnAnimal('camel', 26, 20, {
       speed: 1.15,
       spookRadius: 11,
@@ -2287,6 +2333,16 @@ export function createWildlife(scene, world) {
       activeTimes: ['dusk'],
       defaultBehavior: 'Nocturnal Prowl',
     });
+    spawnAnimal('caracal', -48, -14, {
+      speed: 2.5,
+      spookRadius: 13.0,
+      defaultBehavior: 'Stalking Palm Dunes',
+    });
+    spawnAnimal('caracal', 46, -24, {
+      speed: 2.5,
+      spookRadius: 13.0,
+      defaultBehavior: 'Scanning Tall Reeds',
+    });
   } else {
     // ==========================================================
     // PINEWOOD VALLEY — FULL ROAMING ECOSYSTEM (20 SPECIES)
@@ -2318,6 +2374,11 @@ export function createWildlife(scene, world) {
 
     spawnAnimal('wolf', -16, -54, { speed: 2.6, spookRadius: 12.5, defaultBehavior: 'Patrolling Ridge' });
     spawnAnimal('wolf', -52, 8, { speed: 2.6, spookRadius: 12.5, defaultBehavior: 'Trotting Through Woods' });
+
+    spawnAnimal('lynx', -36, -48, { speed: 2.35, spookRadius: 12.0, defaultBehavior: 'Stalking Pine Ridge' });
+    spawnAnimal('lynx', 48, -32, { speed: 2.35, spookRadius: 12.0, defaultBehavior: 'Watching Forest Clearing' });
+    spawnAnimal('otter', -6, 14, { speed: 1.75, spookRadius: 8.5, defaultBehavior: 'Exploring Pond Bank' });
+    spawnAnimal('otter', 14, 10, { speed: 1.75, spookRadius: 8.5, defaultBehavior: 'Sunbathing Near Creek' });
 
     spawnAnimal('badger', -24, -40, { speed: 1.6, spookRadius: 6.5, defaultBehavior: 'Digging Near Rocks' });
     spawnAnimal('badger', 2, -48, { speed: 1.6, spookRadius: 6.5, defaultBehavior: 'Sniffing Burrow' });
@@ -2742,7 +2803,7 @@ export function createWildlife(scene, world) {
   }
 
   function update(dt, elapsed, playerPos, isSneaking, stealthMult, carPos, carSpeed, timeId = 'sunny') {
-    const isPredator = (id) => id === 'fox' || id === 'arabianfox' || id === 'wolf' || id === 'leopard';
+    const isPredator = (id) => id === 'fox' || id === 'arabianfox' || id === 'wolf' || id === 'leopard' || id === 'lynx' || id === 'caracal';
     const isPrey = (id) => id === 'rabbit' || id === 'plover' || id === 'raccoon';
     const colliders = world.colliders || [];
 

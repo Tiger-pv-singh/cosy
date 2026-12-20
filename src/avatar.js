@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+const avatarLoader = new GLTFLoader();
 
 export const APPEARANCE_OPTIONS = {
   skinTones: ['#f4d2b8', '#e3b692', '#c89268', '#a66e46', '#7e4f31', '#54331f'],
@@ -61,10 +64,26 @@ export function createAvatar(initialLook = DEFAULT_APPEARANCE) {
   const lensMat = new THREE.MeshStandardMaterial({ color: 0x62a8c9, roughness: 0.1, metalness: 0.7 });
 
   // Torso / Jacket
+  const torsoGroup = new THREE.Group();
+  torsoGroup.position.y = 1.12;
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.25), jacketMat);
-  torso.position.y = 1.12;
   torso.castShadow = true;
-  group.add(torso);
+  torsoGroup.add(torso);
+  group.add(torsoGroup);
+
+  avatarLoader.load('./models/avatar_torso.glb', (gltf) => {
+    const m = gltf.scene;
+    m.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        const n = (obj.name || '').toLowerCase();
+        if (!n.includes('belt') && !n.includes('placket')) obj.material = jacketMat;
+      }
+    });
+    while (torsoGroup.children.length > 0) torsoGroup.remove(torsoGroup.children[0]);
+    torsoGroup.add(m);
+  }, undefined, () => {});
 
   // Subtle collar & shirt V-neck
   const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.08, 10), skinMat);
@@ -74,11 +93,27 @@ export function createAvatar(initialLook = DEFAULT_APPEARANCE) {
   // Cross-body camera hanging on chest (dynamically matches your equipped body, finish & lens!)
   const camGroup = new THREE.Group();
   camGroup.position.set(0.06, 1.08, 0.16);
+  const camBodyGroup = new THREE.Group();
   const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.105, 0.085), camBodyMat);
-  camGroup.add(camBody);
+  camBodyGroup.add(camBody);
   const camGrip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 0.025), camAccentMat);
   camGrip.position.set(-0.065, -0.005, 0.04);
-  camGroup.add(camGrip);
+  camBodyGroup.add(camGrip);
+  camGroup.add(camBodyGroup);
+
+  avatarLoader.load('./models/avatar_camera.glb', (gltf) => {
+    const m = gltf.scene;
+    m.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        const n = (obj.name || '').toLowerCase();
+        if (n.includes('grip')) obj.material = camAccentMat;
+        else if (n.includes('chassis') || n.includes('prism')) obj.material = camBodyMat;
+      }
+    });
+    while (camBodyGroup.children.length > 0) camBodyGroup.remove(camBodyGroup.children[0]);
+    camBodyGroup.add(m);
+  }, undefined, () => {});
   const camLensBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.044, 0.12, 12), camBarrelMat);
   camLensBarrel.rotation.x = Math.PI / 2;
   camLensBarrel.position.set(0.01, 0, 0.08);
@@ -94,14 +129,30 @@ export function createAvatar(initialLook = DEFAULT_APPEARANCE) {
   group.add(camGroup);
 
   // Cozy Explorer Backpack
+  const packGroup = new THREE.Group();
+  packGroup.position.set(0, 1.14, -0.2);
   const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.18), packMat);
-  pack.position.set(0, 1.14, -0.2);
   pack.castShadow = true;
-  group.add(pack);
+  packGroup.add(pack);
   const bedroll = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.38, 10), new THREE.MeshStandardMaterial({ color: 0xc27b3a, roughness: 0.85 }));
   bedroll.rotation.z = Math.PI / 2;
-  bedroll.position.set(0, 1.38, -0.2);
-  group.add(bedroll);
+  bedroll.position.set(0, 0.24, 0);
+  packGroup.add(bedroll);
+  group.add(packGroup);
+
+  avatarLoader.load('./models/avatar_backpack.glb', (gltf) => {
+    const m = gltf.scene;
+    m.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        const n = (obj.name || '').toLowerCase();
+        if (n.includes('pack') || n.includes('flap') || n.includes('pouch')) obj.material = packMat;
+      }
+    });
+    while (packGroup.children.length > 0) packGroup.remove(packGroup.children[0]);
+    packGroup.add(m);
+  }, undefined, () => {});
 
   // Head Group
   const headGroup = new THREE.Group();
@@ -378,12 +429,10 @@ export function createAvatar(initialLook = DEFAULT_APPEARANCE) {
       leftArm.rotation.x = THREE.MathUtils.lerp(leftArm.rotation.x, -0.95, Math.min(1, dt * 10));
       rightArm.rotation.x = THREE.MathUtils.lerp(rightArm.rotation.x, -0.95, Math.min(1, dt * 10));
       headGroup.position.y = 1.58;
-      pack.visible = false;
-      bedroll.visible = false;
+      packGroup.visible = false;
       return;
     }
-    pack.visible = true;
-    bedroll.visible = true;
+    packGroup.visible = true;
 
     if (moving) {
       const freq = sprinting ? 13 : sneaking ? 5.5 : 8.5;

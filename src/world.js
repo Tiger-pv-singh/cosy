@@ -1729,24 +1729,36 @@ export function createWorld(scene, biomeId = 'valley') {
     deskLampShade.rotation.z = -0.35;
     cabinGroup.add(deskLampShade);
 
+    const chairGroup = new THREE.Group();
+    chairGroup.position.set(-44.2, CABIN_FLOOR_Y, 47.65);
     const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.55), logMat);
-    chairSeat.position.set(-44.2, CABIN_FLOOR_Y + 0.48, 47.65);
+    chairSeat.position.set(0, 0.48, 0);
     chairSeat.castShadow = true;
-    cabinGroup.add(chairSeat);
+    chairGroup.add(chairSeat);
 
     const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.58, 0.08), logMat);
-    chairBack.position.set(-44.2, CABIN_FLOOR_Y + 0.78, 47.4);
-    cabinGroup.add(chairBack);
+    chairBack.position.set(0, 0.78, -0.25);
+    chairGroup.add(chairBack);
+    cabinGroup.add(chairGroup);
 
+    worldPropLoader.load('./models/chair.glb', (gltf) => {
+      const m = gltf.scene;
+      m.traverse((obj) => { if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; } });
+      while (chairGroup.children.length > 0) chairGroup.remove(chairGroup.children[0]);
+      chairGroup.add(m);
+    }, undefined, () => {});
+
+    const laptopGroup = new THREE.Group();
+    laptopGroup.position.set(-44.2, CABIN_FLOOR_Y + 0.78, 48.5);
     const laptopBase = new THREE.Mesh(
       new THREE.BoxGeometry(0.58, 0.035, 0.4),
       new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.35, metalness: 0.6 })
     );
-    laptopBase.position.set(-44.2, CABIN_FLOOR_Y + 0.8, 48.5);
-    cabinGroup.add(laptopBase);
+    laptopBase.position.set(0, 0.02, 0);
+    laptopGroup.add(laptopBase);
 
     laptopLidPivot = new THREE.Group();
-    laptopLidPivot.position.set(-44.2, CABIN_FLOOR_Y + 0.82, 48.69);
+    laptopLidPivot.position.set(0, 0.04, 0.19);
     const lidShell = new THREE.Mesh(
       new THREE.BoxGeometry(0.58, 0.38, 0.025),
       new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: 0.35, metalness: 0.65 })
@@ -1764,7 +1776,20 @@ export function createWorld(scene, biomeId = 'valley') {
     laptopScreen.rotation.y = Math.PI;
     laptopLidPivot.add(laptopScreen);
     laptopLidPivot.rotation.x = -Math.PI * 0.48;
-    cabinGroup.add(laptopLidPivot);
+    laptopGroup.add(laptopLidPivot);
+    cabinGroup.add(laptopGroup);
+
+    worldPropLoader.load('./models/laptop.glb', (gltf) => {
+      const m = gltf.scene;
+      m.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          if ((obj.name || '').toLowerCase().includes('screen')) obj.material = laptopScreenMat;
+        }
+      });
+      while (laptopGroup.children.length > 0) laptopGroup.remove(laptopGroup.children[0]);
+      laptopGroup.add(m);
+    }, undefined, () => {});
 
     interactables.push({
       id: 'laptop',
