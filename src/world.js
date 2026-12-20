@@ -1868,6 +1868,7 @@ export function createWorld(scene, biomeId = 'valley') {
 
     worldPropLoader.load('./models/laptop.glb', (gltf) => {
       const m = gltf.scene;
+      m.rotation.y = Math.PI;
       m.traverse((obj) => {
         if (obj.isMesh) {
           obj.castShadow = true;

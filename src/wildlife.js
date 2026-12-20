@@ -1700,10 +1700,10 @@ export function createWildlife(scene, world) {
   const isDarbat = world.biomeId === 'darbat';
   const isCircuit = world.biomeId === 'circuit';
   const isOman = isDahariz || isDarbat || isCircuit;
-  const zMin = isDahariz ? -120 : isDarbat ? -85 : -235;
-  const zMax = isDahariz ? 90 : isDarbat ? 95 : 235;
-  const xMin = isDahariz ? -115 : isDarbat ? -95 : -235;
-  const xMax = isDahariz ? 115 : isDarbat ? 95 : 235;
+  const zMin = isDahariz ? -145 : isDarbat ? -115 : -290;
+  const zMax = isDahariz ? 115 : isDarbat ? 120 : 290;
+  const xMin = isDahariz ? -145 : isDarbat ? -125 : -290;
+  const xMax = isDahariz ? 145 : isDarbat ? 125 : 290;
 
   const isWetLand = (cx, cz) => isDeepWater(cx, cz) || getTerrainHeight(cx, cz) < WATER_LEVEL + 0.16;
 
@@ -2093,40 +2093,46 @@ export function createWildlife(scene, world) {
       defaultBehavior: 'Pecking River Pebbles',
     });
 
-    spawnAnimal('leopard', -28, -22, {
-      speed: 2.25,
-      spookRadius: 18,
-      defaultBehavior: 'Stalking Limestone Cliffs',
+    spawnAnimal('leopard', -68, -58, {
+      speed: 2.35,
+      spookRadius: 21,
+      defaultBehavior: 'Stalking High Limestone Cliffs',
     });
-    spawnAnimal('ibex', 28, -26, {
+    spawnAnimal('leopard', 74, -44, {
+      speed: 2.35,
+      spookRadius: 21,
+      activeTimes: ['dawn', 'golden', 'dusk'],
+      defaultBehavior: 'Shadowing Back Gorge',
+    });
+    spawnAnimal('ibex', 64, -52, {
+      speed: 1.55,
+      spookRadius: 17,
+      defaultBehavior: 'Climbing Outer Gorge Ridges',
+    });
+    spawnAnimal('ibex', -72, -18, {
       speed: 1.5,
-      spookRadius: 15,
-      defaultBehavior: 'Climbing Gorge Ridges',
+      spookRadius: 17,
+      defaultBehavior: 'Grazing Remote Cliffs',
     });
-    spawnAnimal('ibex', -34, -10, {
-      speed: 1.45,
-      spookRadius: 15,
-      defaultBehavior: 'Grazing Hilltop Scrub',
+    spawnAnimal('oryx', 82, 24, {
+      speed: 2.1,
+      spookRadius: 17,
+      defaultBehavior: 'Grazing Far Khareef Plateau',
     });
-    spawnAnimal('oryx', 42, -18, {
-      speed: 2.0,
-      spookRadius: 14,
-      defaultBehavior: 'Grazing Khareef Ridge',
+    spawnAnimal('oryx', -86, 48, {
+      speed: 2.1,
+      spookRadius: 17,
+      defaultBehavior: 'Standing Sentinel in Backlands',
     });
-    spawnAnimal('oryx', -44, 16, {
-      speed: 2.0,
-      spookRadius: 14,
-      defaultBehavior: 'Standing Sentinel',
-    });
-    spawnAnimal('camel', 26, 20, {
+    spawnAnimal('camel', 52, 58, {
       speed: 1.15,
-      spookRadius: 11,
-      defaultBehavior: 'Wandering Khareef Valley',
+      spookRadius: 12,
+      defaultBehavior: 'Wandering Outer Khareef Valley',
     });
-    spawnAnimal('camel', -26, 28, {
+    spawnAnimal('camel', -58, 72, {
       speed: 1.1,
-      spookRadius: 11,
-      defaultBehavior: 'Grazing Valley Grass',
+      spookRadius: 12,
+      defaultBehavior: 'Grazing Far Valley Grass',
     });
   } else if (isDahariz) {
     // ==========================================================
@@ -2352,64 +2358,66 @@ export function createWildlife(scene, world) {
       activeTimes: ['dusk'],
       defaultBehavior: 'Nocturnal Prowl',
     });
-    spawnAnimal('caracal', -48, -14, {
-      speed: 2.5,
-      spookRadius: 13.0,
-      defaultBehavior: 'Stalking Palm Dunes',
+    spawnAnimal('caracal', -88, -62, {
+      speed: 2.6,
+      spookRadius: 16.5,
+      defaultBehavior: 'Stalking Back Palm Dunes',
     });
-    spawnAnimal('caracal', 46, -24, {
+    spawnAnimal('caracal', 92, -58, {
+      speed: 2.6,
+      spookRadius: 16.5,
+      defaultBehavior: 'Scanning Outer Coastal Dunes',
+    });
+    spawnAnimal('arabianfox', -105, 18, {
       speed: 2.5,
       spookRadius: 13.0,
-      defaultBehavior: 'Scanning Tall Reeds',
+      defaultBehavior: 'Prowling Far West Road',
+    });
+    spawnAnimal('camel', 96, 34, {
+      speed: 1.05,
+      spookRadius: 12.5,
+      defaultBehavior: 'Crossing Outer Sandbar',
     });
   } else {
     // ==========================================================
     // PINEWOOD VALLEY — FULL ROAMING ECOSYSTEM (22 SPECIES)
     // ==========================================================
-    // Outer Open-World Highway & Landmark Wildlife
-    spawnAnimal('deer', 185, 65, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing East Wildflower Ridge' });
-    spawnAnimal('deer', 175, 42, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Browsing Ridge' });
-    spawnAnimal('fox', 160, -110, { speed: 2.4, spookRadius: 9.5, defaultBehavior: 'Trotting Along Main Road' });
-    spawnAnimal('lynx', 36, -185, { speed: 2.35, spookRadius: 12.0, defaultBehavior: 'Stalking Firewatch Pines' });
-    spawnAnimal('wolf', -160, -45, { speed: 2.6, spookRadius: 12.5, defaultBehavior: 'Patrolling West Canyon' });
-    spawnAnimal('bear', -175, 35, { speed: 1.75, spookRadius: 13.0, defaultBehavior: 'Foraging Near Highway' });
-    spawnAnimal('moose', -25, 185, { speed: 1.8, spookRadius: 12.5, defaultBehavior: 'Grazing South Meadow' });
+    // Outer Open-World Backwoods, Highway & Landmark Wildlife (spread deep so tracking is rewarding)
+    spawnAnimal('deer', 185, 65, { speed: 2.2, spookRadius: 13.5, defaultBehavior: 'Grazing East Wildflower Ridge' });
+    spawnAnimal('deer', 175, 42, { speed: 2.2, spookRadius: 13.5, defaultBehavior: 'Browsing Ridge' });
+    spawnAnimal('deer', -135, -185, { speed: 2.25, spookRadius: 14.0, defaultBehavior: 'Grazing Deep North Clearing' });
+    spawnAnimal('deer', 125, 195, { speed: 2.25, spookRadius: 14.0, defaultBehavior: 'Browsing South Pines' });
+    spawnAnimal('fox', 160, -110, { speed: 2.45, spookRadius: 11.5, defaultBehavior: 'Trotting Along Main Road' });
+    spawnAnimal('fox', -195, -125, { speed: 2.45, spookRadius: 11.5, defaultBehavior: 'Hunting Far West Hollow' });
+    spawnAnimal('fox', 85, 225, { speed: 2.45, spookRadius: 11.5, defaultBehavior: 'Stalking South Meadow' });
+    spawnAnimal('lynx', 36, -185, { speed: 2.45, spookRadius: 15.5, defaultBehavior: 'Stalking Firewatch Pines' });
+    spawnAnimal('lynx', -210, -140, { speed: 2.45, spookRadius: 15.5, defaultBehavior: 'Prowling Back Northwoods' });
+    spawnAnimal('lynx', 220, 115, { speed: 2.45, spookRadius: 15.5, defaultBehavior: 'Watching Far East Ridge' });
+    spawnAnimal('wolf', -160, -45, { speed: 2.65, spookRadius: 16.0, defaultBehavior: 'Patrolling West Canyon' });
+    spawnAnimal('wolf', 145, -205, { speed: 2.65, spookRadius: 16.0, defaultBehavior: 'Running Back North Timberline' });
+    spawnAnimal('wolf', -95, 235, { speed: 2.65, spookRadius: 16.0, defaultBehavior: 'Stalking South Frontier' });
+    spawnAnimal('bear', -175, 35, { speed: 1.8, spookRadius: 15.0, defaultBehavior: 'Foraging Near Highway' });
+    spawnAnimal('bear', 215, -65, { speed: 1.8, spookRadius: 15.0, defaultBehavior: 'Roaming Far East Groves' });
+    spawnAnimal('bear', -65, -235, { speed: 1.8, spookRadius: 15.0, defaultBehavior: 'Foraging Deep North Ridge' });
+    spawnAnimal('moose', -25, 185, { speed: 1.85, spookRadius: 14.5, defaultBehavior: 'Grazing South Meadow' });
+    spawnAnimal('moose', -225, 95, { speed: 1.85, spookRadius: 14.5, defaultBehavior: 'Wading Far West Marsh' });
+    spawnAnimal('moose', 175, 155, { speed: 1.85, spookRadius: 14.5, defaultBehavior: 'Browsing Backwoods Willows' });
+    spawnAnimal('badger', -145, 125, { speed: 1.65, spookRadius: 9.0, defaultBehavior: 'Digging Near Back Boulders' });
+    spawnAnimal('badger', 165, -165, { speed: 1.65, spookRadius: 9.0, defaultBehavior: 'Sniffing Remote Burrow' });
     spawnAnimal('eagle', 28, -205, { soaring: true, soarCenter: new THREE.Vector3(28, 32, -205), soarRadius: 34, defaultBehavior: 'Soaring Over Firewatch Tower' });
     spawnAnimal('rabbit', -28, 32, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Nibbling Clover' });
-    spawnAnimal('rabbit', -20, 48, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Ear Twitching' });
-    spawnAnimal('rabbit', 4, 4, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Foraging' });
     spawnAnimal('rabbit', 16, 28, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Nibbling Clover' });
-    spawnAnimal('rabbit', -6, 36, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Foraging' });
+    spawnAnimal('rabbit', -120, -60, { speed: 2.7, spookRadius: 8.5, defaultBehavior: 'Foraging in Back Clearing' });
 
-    spawnAnimal('raccoon', -31, 36, { speed: 1.9, spookRadius: 7.0, defaultBehavior: 'Foraging by Trail' });
-    spawnAnimal('raccoon', -10, 6, { speed: 1.9, spookRadius: 7.0, defaultBehavior: 'Washing Paws by Creek' });
-    spawnAnimal('raccoon', 18, -11, { speed: 1.9, spookRadius: 7.0, defaultBehavior: 'Foraging Near Shore' });
+    spawnAnimal('raccoon', -31, 36, { speed: 1.9, spookRadius: 7.5, defaultBehavior: 'Foraging by Trail' });
+    spawnAnimal('raccoon', -105, 85, { speed: 1.9, spookRadius: 8.0, defaultBehavior: 'Foraging Near Back Trail' });
+    spawnAnimal('raccoon', 135, -35, { speed: 1.9, spookRadius: 8.0, defaultBehavior: 'Exploring East Hollow' });
 
-    spawnAnimal('fox', -25, 22, { speed: 2.4, spookRadius: 9.5, defaultBehavior: 'Sniffing Pine Trail' });
-    spawnAnimal('fox', 12, -26, { speed: 2.4, spookRadius: 9.5, defaultBehavior: 'Stalking Tall Grass' });
-    spawnAnimal('fox', -26, -24, { speed: 2.4, spookRadius: 9.5, defaultBehavior: 'Trotting Along Ridge' });
+    spawnAnimal('fox', 82, -78, { speed: 2.4, spookRadius: 11.0, defaultBehavior: 'Stalking Outer Grass' });
+    spawnAnimal('deer', 92, 54, { speed: 2.25, spookRadius: 13.5, defaultBehavior: 'Grazing Outer Meadow' });
 
-    spawnAnimal('deer', 8, 22, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing Meadow' });
-    spawnAnimal('deer', 18, 6, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing Meadow' });
-    spawnAnimal('deer', -4, -18, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing Meadow' });
-    spawnAnimal('deer', 28, 18, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing Meadow' });
-
-    spawnAnimal('moose', -26, 12, { speed: 1.8, spookRadius: 12.5, defaultBehavior: 'Wading Near Creek' });
-    spawnAnimal('moose', 18, -38, { speed: 1.8, spookRadius: 12.5, defaultBehavior: 'Browsing Willows' });
-
-    spawnAnimal('bear', -54, -22, { speed: 1.75, spookRadius: 13.0, defaultBehavior: 'Foraging in Pines' });
-    spawnAnimal('bear', 44, 24, { speed: 1.75, spookRadius: 13.0, defaultBehavior: 'Sniffing Berry Bushes' });
-
-    spawnAnimal('wolf', -16, -54, { speed: 2.6, spookRadius: 12.5, defaultBehavior: 'Patrolling Ridge' });
-    spawnAnimal('wolf', -52, 8, { speed: 2.6, spookRadius: 12.5, defaultBehavior: 'Trotting Through Woods' });
-
-    spawnAnimal('lynx', -36, -48, { speed: 2.35, spookRadius: 12.0, defaultBehavior: 'Stalking Pine Ridge' });
-    spawnAnimal('lynx', 48, -32, { speed: 2.35, spookRadius: 12.0, defaultBehavior: 'Watching Forest Clearing' });
-    spawnAnimal('otter', -6, 14, { speed: 1.75, spookRadius: 8.5, defaultBehavior: 'Exploring Pond Bank' });
-    spawnAnimal('otter', 14, 10, { speed: 1.75, spookRadius: 8.5, defaultBehavior: 'Sunbathing Near Creek' });
-
-    spawnAnimal('badger', -24, -40, { speed: 1.6, spookRadius: 6.5, defaultBehavior: 'Digging Near Rocks' });
-    spawnAnimal('badger', 2, -48, { speed: 1.6, spookRadius: 6.5, defaultBehavior: 'Sniffing Burrow' });
+    spawnAnimal('otter', -6, 14, { speed: 1.75, spookRadius: 9.5, defaultBehavior: 'Exploring Pond Bank' });
+    spawnAnimal('otter', 14, 10, { speed: 1.75, spookRadius: 9.5, defaultBehavior: 'Sunbathing Near Creek' });
 
     for (let i = 0; i < Math.min(4, world.logSpots.length); i++) {
       const lp = world.logSpots[i];
@@ -2583,7 +2591,7 @@ export function createWildlife(scene, world) {
   }
 
   // Pick truly varied, biome-wide waypoints instead of looping around spawn
-  function pickRoamLandTarget(currentPos, minDist = 14, maxDist = 52) {
+  function pickRoamLandTarget(currentPos, minDist = 20, maxDist = 85) {
     for (let i = 0; i < 18; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = minDist + Math.random() * (maxDist - minDist);
