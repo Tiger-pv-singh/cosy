@@ -794,10 +794,10 @@ export function createWorld(scene, biomeId = 'valley') {
   const sunLight = new THREE.DirectionalLight(0xfff7e4, 1.9);
   sunLight.position.set(52, 82, 42);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 5;
-  sunLight.shadow.camera.far = 260;
-  const d = 76;
+  sunLight.shadow.camera.far = 220;
+  const d = 64;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
@@ -807,7 +807,7 @@ export function createWorld(scene, biomeId = 'valley') {
   worldRoot.add(sunLight.target);
 
   // Wider, smoother open-world terrain mesh (WORLD_RADIUS=380 -> ~2.7x wider)
-  const segs = 210;
+  const segs = 140;
   const size = WORLD_RADIUS * 2.5;
   const terrainGeo = new THREE.PlaneGeometry(size, size, segs, segs);
   terrainGeo.rotateX(-Math.PI / 2);
@@ -974,8 +974,6 @@ export function createWorld(scene, biomeId = 'valley') {
     new THREE.MeshStandardMaterial({
       vertexColors: true,
       map: groundDetailTex,
-      bumpMap: groundDetailTex,
-      bumpScale: 0.34,
       roughness: 0.92,
       metalness: 0.0,
       envMapIntensity: 0.35,
@@ -992,7 +990,7 @@ export function createWorld(scene, biomeId = 'valley') {
   };
 
   // Subdivided Water Surface with Animated Ripple + Schlick Fresnel + Sun Glint Shader
-  const waterGeo = new THREE.PlaneGeometry(size * 0.95, size * 0.95, 64, 64);
+  const waterGeo = new THREE.PlaneGeometry(size * 0.95, size * 0.95, 32, 32);
   waterGeo.rotateX(-Math.PI / 2);
   const waterMat = new THREE.MeshStandardMaterial({
     color: biomeId === 'darbat' ? 0x1e9b8f : biomeId === 'dahariz' ? 0x3b7a78 : 0x2b6e78,
@@ -1078,14 +1076,11 @@ export function createWorld(scene, biomeId = 'valley') {
       }
     `,
   });
-  const beamGeo = new THREE.CylinderGeometry(1.1, 4.8, 38, 12, 1, true);
+  const beamGeo = new THREE.CylinderGeometry(0.9, 3.2, 34, 10, 1, true);
   const beamOffsets = [
-    [-16, 16, -14],
-    [18, 17, -12],
-    [-8, 18, 16],
-    [22, 16, 18],
-    [0, 19, -24],
-    [-26, 16, 4],
+    [-16, 15, -14],
+    [18, 16, -12],
+    [0, 17, 18],
   ];
   for (const [bx, by, bz] of beamOffsets) {
     const bm = new THREE.Mesh(beamGeo, beamMat);
@@ -2281,7 +2276,7 @@ export function createWorld(scene, biomeId = 'valley') {
           [0.08, 6.2, -0.05, 0.76, 0.92, 7.3],
         ];
         for (const [px, py, pz, r, sy, sd] of puffs) {
-          addPart(canopyParts, makeDisplacedIco(r, 1, sd, sy), px, py, pz);
+          addPart(canopyParts, makeDisplacedIco(r, 0, sd, sy), px, py, pz);
         }
       } else if (typeIdx === 1) {
         // 1: Broadleaf Meadow Oak (gnarled curved trunk + 3 forked limbs + 5 wide foliage puffs)
@@ -2298,7 +2293,7 @@ export function createWorld(scene, biomeId = 'valley') {
           [-0.22, 4.7, 0.35, 1.12, 0.85, 6.9],
         ];
         for (const [px, py, pz, r, sy, sd] of puffs) {
-          addPart(canopyParts, makeDisplacedIco(r, 1, sd, sy), px, py, pz);
+          addPart(canopyParts, makeDisplacedIco(r, 0, sd, sy), px, py, pz);
         }
       } else if (typeIdx === 2) {
         // 2: Silver Birch (slender leaning pale trunk + forked limbs + 4 airy foliage puffs)
@@ -2313,7 +2308,7 @@ export function createWorld(scene, biomeId = 'valley') {
           [0.08, 4.85, -0.12, 0.88, 0.92, 6.4],
         ];
         for (const [px, py, pz, r, sy, sd] of puffs) {
-          addPart(canopyParts, makeDisplacedIco(r, 1, sd, sy), px, py, pz);
+          addPart(canopyParts, makeDisplacedIco(r, 0, sd, sy), px, py, pz);
         }
       } else {
         // 3: Spreading Cedar (sturdy trunk + wide horizontal limbs + 5 layered flat puffs)
@@ -2330,7 +2325,7 @@ export function createWorld(scene, biomeId = 'valley') {
           [-0.12, 4.95, -0.08, 0.98, 0.65, 6.8],
         ];
         for (const [px, py, pz, r, sy, sd] of puffs) {
-          addPart(canopyParts, makeDisplacedIco(r, 1, sd, sy), px, py, pz);
+          addPart(canopyParts, makeDisplacedIco(r, 0, sd, sy), px, py, pz);
         }
       }
 
@@ -2344,9 +2339,7 @@ export function createWorld(scene, biomeId = 'valley') {
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: foliageTex,
-        bumpMap: foliageTex,
-        bumpScale: 0.16,
-        roughness: 0.72,
+        roughness: 0.74,
         envMapIntensity: 0.65,
       }),
       0.075,
@@ -2356,9 +2349,7 @@ export function createWorld(scene, biomeId = 'valley') {
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: foliageTex,
-        bumpMap: foliageTex,
-        bumpScale: 0.16,
-        roughness: 0.68,
+        roughness: 0.70,
         envMapIntensity: 0.72,
       }),
       0.095,
@@ -2394,11 +2385,11 @@ export function createWorld(scene, biomeId = 'valley') {
     ];
     const tDummy = new THREE.Object3D();
     const tmpColor = new THREE.Color();
-    for (let i = 0; i < 920; i++) {
+    for (let i = 0; i < 640; i++) {
       let x;
       let z;
       let archIdx;
-      if (i < 520) {
+      if (i < 380) {
         const g = groves[i % groves.length];
         const a = rand() * Math.PI * 2;
         const r = Math.pow(rand(), 0.6) * g.radius;
@@ -2446,9 +2437,9 @@ export function createWorld(scene, biomeId = 'valley') {
       const trunkInst = new THREE.InstancedMesh(bucket.trunkGeo, bucket.trunkMat, bucket.matrices.length);
       const canopyInst = new THREE.InstancedMesh(bucket.canopyGeo, bucket.canopyMat, bucket.matrices.length);
       trunkInst.castShadow = true;
-      trunkInst.receiveShadow = true;
+      trunkInst.receiveShadow = false;
       canopyInst.castShadow = true;
-      canopyInst.receiveShadow = true;
+      canopyInst.receiveShadow = false;
       for (let i = 0; i < bucket.matrices.length; i++) {
         trunkInst.setMatrixAt(i, bucket.matrices[i]);
         canopyInst.setMatrixAt(i, bucket.matrices[i]);
@@ -2540,16 +2531,14 @@ export function createWorld(scene, biomeId = 'valley') {
 
     // Instanced Multi-Puff Bushes / Shrubs
     const bushGeo = mergeSimpleGeos([
-      makeDisplacedIco(0.55, 1, 2.1, 0.78),
-      (() => { const g = makeDisplacedIco(0.42, 1, 4.3, 0.75); g.translate(0.35, -0.06, 0.2); return g; })(),
-      (() => { const g = makeDisplacedIco(0.40, 1, 6.5, 0.76); g.translate(-0.32, -0.08, -0.18); return g; })(),
+      makeDisplacedIco(0.55, 0, 2.1, 0.78),
+      (() => { const g = makeDisplacedIco(0.42, 0, 4.3, 0.75); g.translate(0.35, -0.06, 0.2); return g; })(),
+      (() => { const g = makeDisplacedIco(0.40, 0, 6.5, 0.76); g.translate(-0.32, -0.08, -0.18); return g; })(),
     ]);
     const bushMat = addCanopyWindShader(
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: foliageTex,
-        bumpMap: foliageTex,
-        bumpScale: 0.14,
         roughness: 0.74,
       }),
       0.04,
@@ -2612,7 +2601,7 @@ export function createWorld(scene, biomeId = 'valley') {
     worldRoot.add(flowerInst);
 
     // Instanced Multi-Blade Swaying Meadow Grass Tufts
-    const grassCount = 4600;
+    const grassCount = 2000;
     const tuftGeo = mergeSimpleGeos([
       (() => { const g = new THREE.ConeGeometry(0.045, 0.44, 3); g.translate(0, 0.22, 0); return g; })(),
       (() => { const g = new THREE.ConeGeometry(0.038, 0.38, 3); g.rotateZ(0.24); g.translate(0.06, 0.19, 0.03); return g; })(),
@@ -2710,8 +2699,6 @@ export function createWorld(scene, biomeId = 'valley') {
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: foliageTex,
-        bumpMap: foliageTex,
-        bumpScale: 0.12,
         roughness: 0.72,
       }),
       0.05,

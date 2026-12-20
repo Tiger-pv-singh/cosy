@@ -225,7 +225,7 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
 });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1226,12 +1226,19 @@ function toggleAim(force) {
     return;
   }
   isAiming = typeof force === 'boolean' ? force : !isAiming;
+  if (isAiming && isBinoculars) {
+    isBinoculars = false;
+    binocularsOverlay?.classList.add('hidden');
+  }
   if (!isAiming) stopBurst();
   player.setAiming(isAiming);
   viewfinder.classList.toggle('hidden', !isAiming);
   timePillTop.classList.toggle('hidden', isAiming);
   walkDot.classList.toggle('hidden', isAiming || player.isDriving);
   applyFilmFilterVisuals();
+  if (isAiming && !isMobile && !activeModal && document.pointerLockElement !== renderer.domElement) {
+    lockCursor();
+  }
 }
 
 function showToast({ photo, title, stars, subtitle, isNew }) {
@@ -2037,10 +2044,31 @@ window.addEventListener('mouseup', (e) => {
   if (e.button === 0) stopBurst();
 });
 
+let fallbackMouseX = null;
+let fallbackMouseY = null;
 window.addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === renderer.domElement && !activeModal) {
+  if (!hasStarted || activeModal) {
+    fallbackMouseX = null;
+    fallbackMouseY = null;
+    return;
+  }
+  if (document.pointerLockElement === renderer.domElement) {
+    fallbackMouseX = null;
+    fallbackMouseY = null;
     if (drone.piloting) drone.onMouseMove(e.movementX, e.movementY);
     else player.onMouseMove(e.movementX, e.movementY);
+  } else if (!isMobile && pauseOverlay.classList.contains('hidden') && (e.buttons & 1 || isAiming)) {
+    if (fallbackMouseX !== null && fallbackMouseY !== null) {
+      const dx = THREE.MathUtils.clamp(e.clientX - fallbackMouseX, -45, 45);
+      const dy = THREE.MathUtils.clamp(e.clientY - fallbackMouseY, -45, 45);
+      if (drone.piloting) drone.onMouseMove(dx, dy);
+      else player.onMouseMove(dx, dy);
+    }
+    fallbackMouseX = e.clientX;
+    fallbackMouseY = e.clientY;
+  } else {
+    fallbackMouseX = null;
+    fallbackMouseY = null;
   }
 });
 
@@ -2514,6 +2542,7 @@ if (loadingScreen) {
 }
 
 const clock = new THREE.Clock();
+let lastMinimapDraw = -1;
 
 function animate() {
   requestAnimationFrame(animate);
@@ -2715,7 +2744,7 @@ function animate() {
       vfLens.textContent = lensStr;
     }
     const nextTarget = pState.targetAnimal
-      ? `${pState.targetAnimal.animal.variant ? `✨ ${pState.targetAnimal.animal.variant} ` : ''}${pState.targetAnimal.animal.name} • ${pState.targetAnimal.animal.behaviorLabel} • ${Math.round(pState.targetAnimal.distance)}m`
+      ? `${pState.targetAnimal.animal.variant ? `✨ ${pState.targetAnimal.animal.variant} ` : ''}${pState.targetAnimal.animal.name} • ${pState.targetAnimal.animal.behaviorLabel} • ${Math.round(pState.targetAnimal.dist)}m`
       : '';
     vfReticle.classList.toggle('locked', !!pState.targetAnimal);
     if (nextTarget !== lastTargetText) {
@@ -2787,7 +2816,10 @@ function animate() {
     droneYaw: drone.yaw || 0,
   });
 
-  drawMinimap();
+  if (elapsed - lastMinimapDraw >= 0.08) {
+    lastMinimapDraw = elapsed;
+    drawMinimap();
+  }
 
   // Soft Out-of-Bounds Warning + 2.0s Forced Return to Playable Reserve
   if (hasStarted && !activeModal) {

@@ -1654,7 +1654,7 @@ function buildGlbAnimal(glbFile, height, radius, scale = 1.0) {
     undefined,
     () => {}
   );
-  return { group, headGroup, tailGroup, legs: [], height, radius };
+  return { group, headGroup, tailGroup, legs: [], height, radius, centerOffset: height * 0.55 };
 }
 
 export function createWildlife(scene, world) {
