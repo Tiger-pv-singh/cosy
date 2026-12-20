@@ -1661,6 +1661,15 @@ export function createWildlife(scene, world) {
   const wildlifeRoot = new THREE.Group();
   scene.add(wildlifeRoot);
 
+  const contactShadowGeo = new THREE.CircleGeometry(1, 14);
+  contactShadowGeo.rotateX(-Math.PI / 2);
+  const contactShadowMat = new THREE.MeshBasicMaterial({
+    color: 0x0a1009,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+  });
+
   // Pooled Ground Animal Footprints / Tracks (allows tracking rare mammals!)
   const TRACK_SPECIES = new Set(['leopard', 'wolf', 'deer', 'moose', 'bear', 'ibex', 'camel', 'fox', 'arabianfox', 'lynx', 'oryx', 'caracal']);
   const trackPool = [];
@@ -1908,6 +1917,12 @@ export function createWildlife(scene, world) {
           obj.material = nextM;
         }
       });
+    }
+    if (!aquatic && !extra.soaring && !extra.perchedBird) {
+      const cShadow = new THREE.Mesh(contactShadowGeo, contactShadowMat);
+      cShadow.scale.set(built.radius * 0.95, 1, built.radius * 1.15);
+      cShadow.position.y = 0.025;
+      built.group.add(cShadow);
     }
     wildlifeRoot.add(built.group);
 

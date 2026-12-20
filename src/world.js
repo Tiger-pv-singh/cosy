@@ -840,6 +840,7 @@ export function createWorld(scene, biomeId = 'valley') {
   } else {
     const grassLush = new THREE.Color(0x558c42);
     const grassWarm = new THREE.Color(0x6e9d48);
+    const dryGrassCol = new THREE.Color(0x95944f);
     const mossCol = new THREE.Color(0x3f6e38);
     const dirtCol = new THREE.Color(0x9d7c54);
     const sandCol = new THREE.Color(0xcab68a);
@@ -851,22 +852,27 @@ export function createWorld(scene, biomeId = 'valley') {
       const y = getTerrainHeight(x, z);
       posAttr.setY(i, y);
 
+      const slope =
+        Math.abs(getTerrainHeight(x + 1.4, z) - y) +
+        Math.abs(getTerrainHeight(x, z + 1.4) - y);
       const roadDist = getRoadDistance(x, z);
       const creekDist = getCreekDistance(x, z);
       let c;
 
-      if (y < WATER_LEVEL + 0.25) {
-        c = sandCol.clone().lerp(dirtCol, 0.25);
+      if (y < WATER_LEVEL + 0.28) {
+        c = sandCol.clone().lerp(dirtCol, 0.28);
       } else if (roadDist < 3.2) {
         const blend = THREE.MathUtils.clamp((roadDist - 1.6) / 1.6, 0, 1);
         c = dirtCol.clone().lerp(grassWarm, blend * 0.55);
+      } else if (slope > 1.15 || y > 5.0) {
+        const rockMix = THREE.MathUtils.clamp(Math.max((slope - 1.15) * 0.65, (y - 5.0) / 5.0), 0, 0.8);
+        c = mossCol.clone().lerp(cliffCol, rockMix);
       } else if (creekDist < 6.5) {
         c = mossCol.clone().lerp(grassLush, (creekDist - 3.0) / 3.5);
-      } else if (y > 5.0) {
-        c = mossCol.clone().lerp(cliffCol, THREE.MathUtils.clamp((y - 5.0) / 5.0, 0, 0.7));
       } else {
         const noise = (Math.sin(x * 0.06) + Math.cos(z * 0.06) + 2) * 0.25;
-        c = grassLush.clone().lerp(grassWarm, noise);
+        const dryMix = THREE.MathUtils.clamp((Math.sin(x * 0.035 + 1.1) * Math.cos(z * 0.04) + 0.2) * 0.55, 0, 0.45);
+        c = grassLush.clone().lerp(grassWarm, noise).lerp(dryGrassCol, dryMix);
       }
       colors.push(c.r, c.g, c.b);
     }
@@ -890,21 +896,60 @@ export function createWorld(scene, biomeId = 'valley') {
   terrain.receiveShadow = true;
   worldRoot.add(terrain);
 
-  // Water Surface
-  const waterGeo = new THREE.PlaneGeometry(size * 0.95, size * 0.95, 12, 12);
+  const grassUniforms = { uTime: { value: 0 } };
+
+  // Subdivided Water Surface with Animated Ripple Shader
+  const waterGeo = new THREE.PlaneGeometry(size * 0.95, size * 0.95, 64, 64);
   waterGeo.rotateX(-Math.PI / 2);
   const waterMat = new THREE.MeshStandardMaterial({
-    color: biomeId === 'darbat' ? 0x1e9b8f : biomeId === 'dahariz' ? 0x3b7a78 : 0x2f7588,
+    color: biomeId === 'darbat' ? 0x1e9b8f : biomeId === 'dahariz' ? 0x3b7a78 : 0x2b6e78,
     roughness: 0.08,
-    metalness: 0.48,
+    metalness: 0.45,
     transparent: true,
     opacity: biomeId === 'darbat' ? 0.88 : 0.85,
   });
+  waterMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = grassUniforms.uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+         float wx = position.x;
+         float wz = position.z;
+         float dx = cos(wx * 0.28 + uTime * 1.6) * 0.018 + cos((wx + wz) * 0.19 - uTime * 1.1) * 0.012;
+         float dz = sin(wz * 0.31 + uTime * 1.4) * 0.018 + cos((wx + wz) * 0.19 - uTime * 1.1) * 0.012;
+         objectNormal = normalize(vec3(-dx, 1.0, -dz));`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         transformed.y += sin(position.x * 0.28 + uTime * 1.6) * 0.03 + cos(position.z * 0.31 + uTime * 1.4) * 0.025;`
+      );
+  };
   const water = new THREE.Mesh(waterGeo, waterMat);
   water.position.y = WATER_LEVEL;
   worldRoot.add(water);
 
-  const grassUniforms = { uTime: { value: 0 } };
+  // Sunlit Floating Dust / Pollen Particles
+  const dustCount = 160;
+  const dustGeo = new THREE.BufferGeometry();
+  const dustPos = new Float32Array(dustCount * 3);
+  for (let i = 0; i < dustCount; i++) {
+    dustPos[i * 3] = (Math.random() - 0.5) * 48;
+    dustPos[i * 3 + 1] = 0.6 + Math.random() * 7.5;
+    dustPos[i * 3 + 2] = (Math.random() - 0.5) * 48;
+  }
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+  const dustMat = new THREE.PointsMaterial({
+    color: 0xfff3c4,
+    size: 0.08,
+    transparent: true,
+    opacity: 0.48,
+    depthWrite: false,
+  });
+  const dustPoints = new THREE.Points(dustGeo, dustMat);
+  worldRoot.add(dustPoints);
   let cabinLight = null;
   let laptopLidPivot = null;
   let laptopScreenMat = null;
@@ -1933,94 +1978,269 @@ export function createWorld(scene, biomeId = 'valley') {
 
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x593d2b, map: barkTex, roughness: 0.9 });
     const birchMat = new THREE.MeshStandardMaterial({ color: 0xdfd8c7, map: barkTex, roughness: 0.85 });
-    const pineMats = [
-      new THREE.MeshStandardMaterial({ color: 0x2a5432, roughness: 0.82 }),
-      new THREE.MeshStandardMaterial({ color: 0x33623a, roughness: 0.82 }),
-    ];
-    const leafMats = [
-      new THREE.MeshStandardMaterial({ color: 0x4c853c, roughness: 0.78 }),
-      new THREE.MeshStandardMaterial({ color: 0x629642, roughness: 0.78 }),
-      new THREE.MeshStandardMaterial({ color: 0xc98436, roughness: 0.78 }),
-    ];
 
-    function addPineTree(x, z, scale = 1) {
-      const y = getTerrainHeight(x, z);
-      const g = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 2.8, 12), trunkMat);
-      trunk.position.y = 1.4;
-      trunk.castShadow = true;
-      g.add(trunk);
-
-      const mat = pineMats[Math.floor(rand() * pineMats.length)];
-      for (let i = 0; i < 4; i++) {
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.05 - i * 0.36, 2.4 - i * 0.22, 16), mat);
-        cone.position.y = 2.5 + i * 1.25;
-        cone.castShadow = true;
-        cone.receiveShadow = true;
-        g.add(cone);
+    // Helper: merge multiple BufferGeometries (non-indexed pos+normal) for InstancedMesh batching
+    function mergeSimpleGeos(geos) {
+      const nonIdx = geos.map((g) => {
+        const ng = g.index ? g.toNonIndexed() : g;
+        if (!ng.attributes.normal) ng.computeVertexNormals();
+        return ng;
+      });
+      let totalVerts = 0;
+      for (const g of nonIdx) totalVerts += g.attributes.position.count;
+      const pos = new Float32Array(totalVerts * 3);
+      const norm = new Float32Array(totalVerts * 3);
+      let offset = 0;
+      for (const g of nonIdx) {
+        const p = g.attributes.position.array;
+        const n = g.attributes.normal.array;
+        pos.set(p, offset);
+        norm.set(n, offset);
+        offset += p.length;
+        if (g !== geos[0]) g.dispose();
       }
-      g.position.set(x, y, z);
-      g.scale.setScalar(scale);
-      worldRoot.add(g);
-      colliders.push({ x, z, r: 0.85 * scale });
+      const out = new THREE.BufferGeometry();
+      out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      out.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+      return out;
+    }
 
-      if (scale > 1.1) {
+    function makeDisplacedIco(radius, detail, seedOffset, stretchY = 0.82) {
+      const geo = new THREE.IcosahedronGeometry(radius, detail);
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const vx = p.getX(i);
+        const vy = p.getY(i);
+        const vz = p.getZ(i);
+        const disp =
+          1.0 +
+          0.18 * Math.sin(vx * 3.1 + seedOffset) * Math.cos(vy * 2.7 + vz * 2.3) +
+          0.10 * Math.cos(vz * 4.2 - vx * 2.9 + seedOffset);
+        p.setXYZ(i, vx * disp, vy * disp * stretchY, vz * disp);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // Wind sway material hook for instanced canopies
+    function addCanopyWindShader(mat, amp = 0.08, heightBase = 2.2) {
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uTime = grassUniforms.uTime;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float uTime;')
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+             float hf = clamp((position.y - ${heightBase.toFixed(2)}) / 4.5, 0.0, 1.0);
+             vec4 ip = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+             transformed.x += sin(uTime * 1.15 + ip.x * 0.14 + ip.z * 0.11 + position.y * 0.3) * ${amp.toFixed(3)} * hf;
+             transformed.z += cos(uTime * 0.95 + ip.z * 0.16 - ip.x * 0.09) * ${(amp * 0.65).toFixed(3)} * hf;`
+          );
+      };
+      return mat;
+    }
+
+    // Build 4 distinct procedural tree archetypes (curved tapered trunks + angled limbs + displaced Icosahedron canopy puffs)
+    const buildTreeArchetype = (typeIdx) => {
+      const trunkParts = [];
+      const canopyParts = [];
+      const addPart = (list, geo, px, py, pz, rx = 0, ry = 0, rz = 0) => {
+        const g = geo.clone();
+        if (rx || ry || rz) {
+          const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz));
+          g.applyMatrix4(m);
+        }
+        g.translate(px, py, pz);
+        list.push(g);
+        geo.dispose();
+      };
+
+      if (typeIdx === 0) {
+        // 0: Tall Mountain Pine (gently curved trunk + angled limbs + 6 irregular needle puffs)
+        addPart(trunkParts, new THREE.CylinderGeometry(0.20, 0.36, 2.6, 8), 0, 1.3, 0, 0.02, 0, 0.03);
+        addPart(trunkParts, new THREE.CylinderGeometry(0.08, 0.20, 2.8, 7), 0.08, 3.8, 0.03, -0.02, 0, -0.04);
+        addPart(trunkParts, new THREE.CylinderGeometry(0.04, 0.08, 1.3, 6), 0.45, 3.1, 0.15, 0.2, 0, -0.92);
+        addPart(trunkParts, new THREE.CylinderGeometry(0.04, 0.08, 1.2, 6), -0.42, 3.5, -0.22, -0.25, 0, 0.88);
+        addPart(trunkParts, new THREE.CylinderGeometry(0.035, 0.07, 1.0, 6), 0.12, 4.3, -0.45, -0.85, 0, 0.12);
+
+        const puffs = [
+          [0.0, 3.1, 0.0, 1.75, 0.72, 1.1],
+          [0.65, 3.4, 0.35, 1.18, 0.74, 2.4],
+          [-0.62, 3.7, -0.32, 1.15, 0.75, 3.7],
+          [0.12, 4.5, 0.05, 1.38, 0.78, 4.9],
+          [-0.25, 5.4, 0.18, 1.02, 0.84, 6.1],
+          [0.08, 6.2, -0.05, 0.76, 0.92, 7.3],
+        ];
+        for (const [px, py, pz, r, sy, sd] of puffs) {
+          addPart(canopyParts, makeDisplacedIco(r, 1, sd, sy), px, py, pz);
+        }
+      } else if (typeIdx === 1) {
+        // 1: Broadleaf Meadow Oak (gnarled curved trunk + 3 forked limbs + 5 wide foliage puffs)
+        addPart(trunkParts, new THREE.CylinderGeometry(0.24, 0.40, 2.2, 8), 0, 1.1, 0, 0.03, 0, -0.04);
+        addPart(trunkParts, new THREE.CylinderGeometry(0.11, 0.21, 1.8, 7), 0.35, 2.7, 0.2, 0.18, 0, -0.42);
+        addPart(trunkParts, new THREE.CylinderGeometry(0.10, 0.19, 1.7, 7), -0.38, 2.6, -0.18, -0.16, 0, 0.46);
+        addPart(trunkParts, new THREE.CylinderGeometry(0.08, 0.15, 1.5, 6), 0.05, 2.9, -0.32, -0.42, 0, 0.08);
+
+        const puffs = [
+          [0.0, 4.1, 0.0, 1.68, 0.80, 1.8],
+          [0.95, 3.6, 0.48, 1.25, 0.78, 3.1],
+          [-0.92, 3.5, -0.38, 1.28, 0.76, 4.5],
+          [0.18, 3.8, -0.82, 1.18, 0.82, 5.7],
+          [-0.22, 4.7, 0.35, 1.12, 0.85, 6.9],
+        ];
+        for (const [px, py, pz, r, sy, sd] of puffs) {
+          addPart(canopyParts, makeDisplacedIco(r, 1, sd, sy), px, py, pz);
+        }
+      } else if (typeIdx === 2) {
+        // 2: Silver Birch (slender leaning pale trunk + forked limbs + 4 airy foliage puffs)
+        addPart(trunkParts, new THREE.CylinderGeometry(0.13, 0.23, 2.7, 8), 0.05, 1.35, 0, 0.02, 0, -0.06);
+        addPart(trunkParts, new THREE.CylinderGeometry(0.06, 0.12, 1.7, 6), 0.32, 3.1, 0.16, 0.18, 0, -0.34);
+        addPart(trunkParts, new THREE.CylinderGeometry(0.055, 0.11, 1.6, 6), -0.18, 3.2, -0.14, -0.14, 0, 0.28);
+
+        const puffs = [
+          [0.12, 4.15, 0.05, 1.28, 0.90, 2.2],
+          [0.72, 3.65, 0.34, 0.98, 0.85, 3.8],
+          [-0.48, 3.80, -0.28, 1.02, 0.86, 5.1],
+          [0.08, 4.85, -0.12, 0.88, 0.92, 6.4],
+        ];
+        for (const [px, py, pz, r, sy, sd] of puffs) {
+          addPart(canopyParts, makeDisplacedIco(r, 1, sd, sy), px, py, pz);
+        }
+      } else {
+        // 3: Spreading Cedar (sturdy trunk + wide horizontal limbs + 5 layered flat puffs)
+        addPart(trunkParts, new THREE.CylinderGeometry(0.22, 0.38, 2.5, 8), 0, 1.25, 0, -0.02, 0, 0.02);
+        addPart(trunkParts, new THREE.CylinderGeometry(0.09, 0.18, 2.0, 7), 0.0, 3.2, 0.0, 0.02, 0, 0.03);
+        addPart(trunkParts, new THREE.CylinderGeometry(0.05, 0.11, 1.5, 6), 0.58, 2.8, 0.25, 0.15, 0, -1.05);
+        addPart(trunkParts, new THREE.CylinderGeometry(0.05, 0.11, 1.4, 6), -0.55, 3.2, -0.22, -0.18, 0, 1.02);
+
+        const puffs = [
+          [0.0, 3.4, 0.0, 1.95, 0.54, 1.4],
+          [1.05, 3.1, 0.42, 1.25, 0.52, 2.9],
+          [-0.98, 3.5, -0.35, 1.22, 0.54, 4.2],
+          [0.15, 4.25, 0.15, 1.45, 0.58, 5.6],
+          [-0.12, 4.95, -0.08, 0.98, 0.65, 6.8],
+        ];
+        for (const [px, py, pz, r, sy, sd] of puffs) {
+          addPart(canopyParts, makeDisplacedIco(r, 1, sd, sy), px, py, pz);
+        }
+      }
+
+      return {
+        trunkGeo: mergeSimpleGeos(trunkParts),
+        canopyGeo: mergeSimpleGeos(canopyParts),
+      };
+    };
+
+    const pineCanopyMat = addCanopyWindShader(
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 }),
+      0.075,
+      2.2
+    );
+    const leafCanopyMat = addCanopyWindShader(
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.80 }),
+      0.095,
+      2.2
+    );
+
+    const treeBuckets = [
+      { ...buildTreeArchetype(0), trunkMat, canopyMat: pineCanopyMat, palette: [0x2a5432, 0x315f38, 0x25492c, 0x386a3f], matrices: [], colors: [] },
+      { ...buildTreeArchetype(1), trunkMat, canopyMat: leafCanopyMat, palette: [0x4c853c, 0x5c9142, 0x437637, 0x6f9b44], matrices: [], colors: [] },
+      { ...buildTreeArchetype(2), trunkMat: birchMat, canopyMat: leafCanopyMat, palette: [0x76a346, 0xc98a38, 0x91ad44, 0x629642], matrices: [], colors: [] },
+      { ...buildTreeArchetype(3), trunkMat, canopyMat: pineCanopyMat, palette: [0x2c5a3e, 0x346444, 0x244c34, 0x3d704a], matrices: [], colors: [] },
+    ];
+
+    // Natural grove centers (clustered forest edges + open photography clearings)
+    const groves = [];
+    for (let g = 0; g < 16; g++) {
+      const ga = (g / 16) * Math.PI * 2 + (rand() - 0.5) * 0.35;
+      const gd = 22 + rand() * 88;
+      groves.push({
+        x: Math.cos(ga) * gd,
+        z: Math.sin(ga) * gd,
+        radius: 12 + rand() * 14,
+        archBias: Math.floor(rand() * 4),
+      });
+    }
+
+    const tDummy = new THREE.Object3D();
+    const tmpColor = new THREE.Color();
+    for (let i = 0; i < 310; i++) {
+      let x;
+      let z;
+      let archIdx;
+      if (i < 235) {
+        const g = groves[i % groves.length];
+        const a = rand() * Math.PI * 2;
+        const r = Math.pow(rand(), 0.65) * g.radius;
+        x = g.x + Math.cos(a) * r;
+        z = g.z + Math.sin(a) * r;
+        archIdx = rand() < 0.68 ? g.archBias : Math.floor(rand() * 4);
+      } else {
+        const angle = rand() * Math.PI * 2;
+        const dist = 14 + rand() * 106;
+        x = Math.cos(angle) * dist;
+        z = Math.sin(angle) * dist;
+        archIdx = Math.floor(rand() * 4);
+      }
+
+      if (getRoadDistance(x, z) < 5.8) continue;
+      if (getCreekDistance(x, z) < 5.5) continue;
+      if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.y) < POND_RADIUS + 3.2) continue;
+      if (Math.hypot(x - -39, z - 46) < 16.5) continue;
+
+      const y = getTerrainHeight(x, z);
+      const scale = 0.88 + rand() * 0.72;
+      const rotY = rand() * Math.PI * 2;
+      tDummy.position.set(x, y - 0.08, z);
+      tDummy.rotation.set((rand() - 0.5) * 0.04, rotY, (rand() - 0.5) * 0.04);
+      tDummy.scale.set(scale * (0.94 + rand() * 0.12), scale, scale * (0.94 + rand() * 0.12));
+      tDummy.updateMatrix();
+
+      const bucket = treeBuckets[archIdx];
+      bucket.matrices.push(tDummy.matrix.clone());
+      const hex = bucket.palette[Math.floor(rand() * bucket.palette.length)];
+      bucket.colors.push(tmpColor.setHex(hex).clone());
+
+      colliders.push({ x, z, r: 0.78 * scale });
+      if ((archIdx === 0 || archIdx === 3) && scale > 1.08) {
         perches.push({
-          pos: new THREE.Vector3(x + 0.65 * scale, y + 4.4 * scale, z + 0.45 * scale),
+          pos: new THREE.Vector3(x + 0.65 * scale, y + 4.2 * scale, z + 0.45 * scale),
           type: 'tree',
         });
       }
     }
 
-    function addLeafTree(x, z, scale = 1) {
-      const y = getTerrainHeight(x, z);
-      const g = new THREE.Group();
-      const isBirch = rand() > 0.45;
-      const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.3, 3.0, 12),
-        isBirch ? birchMat : trunkMat
-      );
-      trunk.position.y = 1.5;
-      trunk.castShadow = true;
-      g.add(trunk);
-
-      const lMat = leafMats[Math.floor(rand() * leafMats.length)];
-      const offsets = [
-        [0, 3.6, 0, 1.55],
-        [0.85, 3.1, 0.45, 1.1],
-        [-0.75, 3.2, -0.35, 1.15],
-        [0.2, 4.1, -0.4, 1.05],
-      ];
-      for (const [ox, oy, oz, r] of offsets) {
-        const crown = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), lMat);
-        crown.position.set(ox, oy, oz);
-        crown.castShadow = true;
-        crown.receiveShadow = true;
-        g.add(crown);
+    for (const bucket of treeBuckets) {
+      if (bucket.matrices.length === 0) continue;
+      const trunkInst = new THREE.InstancedMesh(bucket.trunkGeo, bucket.trunkMat, bucket.matrices.length);
+      const canopyInst = new THREE.InstancedMesh(bucket.canopyGeo, bucket.canopyMat, bucket.matrices.length);
+      trunkInst.castShadow = true;
+      trunkInst.receiveShadow = true;
+      canopyInst.castShadow = true;
+      canopyInst.receiveShadow = true;
+      for (let i = 0; i < bucket.matrices.length; i++) {
+        trunkInst.setMatrixAt(i, bucket.matrices[i]);
+        canopyInst.setMatrixAt(i, bucket.matrices[i]);
+        canopyInst.setColorAt(i, bucket.colors[i]);
       }
-      g.position.set(x, y, z);
-      g.scale.setScalar(scale);
-      worldRoot.add(g);
-      colliders.push({ x, z, r: 0.8 * scale });
+      trunkInst.instanceMatrix.needsUpdate = true;
+      canopyInst.instanceMatrix.needsUpdate = true;
+      if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true;
+      worldRoot.add(trunkInst, canopyInst);
     }
 
-    for (let i = 0; i < 240; i++) {
-      const angle = rand() * Math.PI * 2;
-      const dist = 12 + rand() * 108;
-      const x = Math.cos(angle) * dist;
-      const z = Math.sin(angle) * dist;
-
-      if (getRoadDistance(x, z) < 5.8) continue;
-      if (getCreekDistance(x, z) < 5.5) continue;
-      if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.y) < POND_RADIUS + 3) continue;
-      if (Math.hypot(x - -39, z - 46) < 16.5) continue;
-
-      const scale = 0.9 + rand() * 0.72;
-      if (rand() > 0.38) addPineTree(x, z, scale);
-      else addLeafTree(x, z, scale);
-    }
-
-    for (let i = 0; i < 65; i++) {
+    // Instanced Partially Buried Displaced Boulders
+    const boulderGeo = makeDisplacedIco(0.85, 2, 9.1, 0.72);
+    const boulderInstMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      bumpMap: groundDetailTex,
+      bumpScale: 0.24,
+      roughness: 0.9,
+    });
+    const boulderMatrices = [];
+    const boulderColors = [];
+    const rockPalette = [0x7c7970, 0x6c6b64, 0x8b8579, 0x5f635e];
+    for (let i = 0; i < 72; i++) {
       const angle = rand() * Math.PI * 2;
       const dist = 8 + rand() * 98;
       const x = Math.cos(angle) * dist;
@@ -2030,19 +2250,29 @@ export function createWorld(scene, biomeId = 'valley') {
       if (Math.hypot(x - -39, z - 46) < 15) continue;
 
       const y = getTerrainHeight(x, z);
-      const s = 0.65 + rand() * 1.1;
-      const rock = makeSmoothRock(s);
-      rock.scale.set(1.25, 0.75, 1.05);
-      rock.position.set(x, y + s * 0.3, z);
-      rock.rotation.y = rand() * Math.PI;
-      rock.castShadow = true;
-      rock.receiveShadow = true;
-      worldRoot.add(rock);
-      colliders.push({ x, z, r: s * 0.95 });
-
+      const s = 0.65 + rand() * 1.15;
+      tDummy.position.set(x, y + s * 0.16, z);
+      tDummy.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25);
+      tDummy.scale.set(s * 1.22, s * 0.85, s * 1.04);
+      tDummy.updateMatrix();
+      boulderMatrices.push(tDummy.matrix.clone());
+      boulderColors.push(tmpColor.setHex(rockPalette[Math.floor(rand() * rockPalette.length)]).clone());
+      colliders.push({ x, z, r: s * 0.92 });
       if (s > 0.95) {
-        perches.push({ pos: new THREE.Vector3(x, y + s * 0.9, z), type: 'rock' });
+        perches.push({ pos: new THREE.Vector3(x, y + s * 0.72, z), type: 'rock' });
       }
+    }
+    if (boulderMatrices.length > 0) {
+      const boulderInst = new THREE.InstancedMesh(boulderGeo, boulderInstMat, boulderMatrices.length);
+      boulderInst.castShadow = true;
+      boulderInst.receiveShadow = true;
+      for (let i = 0; i < boulderMatrices.length; i++) {
+        boulderInst.setMatrixAt(i, boulderMatrices[i]);
+        boulderInst.setColorAt(i, boulderColors[i]);
+      }
+      boulderInst.instanceMatrix.needsUpdate = true;
+      if (boulderInst.instanceColor) boulderInst.instanceColor.needsUpdate = true;
+      worldRoot.add(boulderInst);
     }
 
     hawkRockPos = new THREE.Vector3(-36, getTerrainHeight(-36, -44) + 2.08, -44);
@@ -2076,47 +2306,76 @@ export function createWorld(scene, biomeId = 'valley') {
       }
     }
 
-    const bushMat = new THREE.MeshStandardMaterial({ color: 0x3e7539, roughness: 0.85 });
-    for (let i = 0; i < 85; i++) {
-      const x = (rand() - 0.5) * 180;
-      const z = (rand() - 0.5) * 180;
+    // Instanced Multi-Puff Bushes / Shrubs
+    const bushGeo = mergeSimpleGeos([
+      makeDisplacedIco(0.55, 1, 2.1, 0.78),
+      (() => { const g = makeDisplacedIco(0.42, 1, 4.3, 0.75); g.translate(0.35, -0.06, 0.2); return g; })(),
+      (() => { const g = makeDisplacedIco(0.40, 1, 6.5, 0.76); g.translate(-0.32, -0.08, -0.18); return g; })(),
+    ]);
+    const bushMat = addCanopyWindShader(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 }), 0.04, 0.0);
+    const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, 110);
+    bushInst.castShadow = true;
+    bushInst.receiveShadow = true;
+    const bushPalette = [0x3e7539, 0x4b8540, 0x356832, 0x568d45];
+    let placedBushes = 0;
+    for (let i = 0; i < 240 && placedBushes < 110; i++) {
+      const x = (rand() - 0.5) * 185;
+      const z = (rand() - 0.5) * 185;
       if (getRoadDistance(x, z) < 4.5 || isDeepWater(x, z)) continue;
       if (Math.hypot(x - -39, z - 46) < 13) continue;
       const y = getTerrainHeight(x, z);
-      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.65 + rand() * 0.35, 12, 10), bushMat);
-      bush.scale.y = 0.78;
-      bush.position.set(x, y + 0.35, z);
-      bush.castShadow = true;
-      worldRoot.add(bush);
+      const s = 0.75 + rand() * 0.6;
+      tDummy.position.set(x, y + 0.22 * s, z);
+      tDummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      tDummy.scale.set(s, s * (0.85 + rand() * 0.25), s);
+      tDummy.updateMatrix();
+      bushInst.setMatrixAt(placedBushes, tDummy.matrix);
+      bushInst.setColorAt(placedBushes, tmpColor.setHex(bushPalette[Math.floor(rand() * bushPalette.length)]));
+      placedBushes++;
     }
+    bushInst.count = placedBushes;
+    bushInst.instanceMatrix.needsUpdate = true;
+    if (bushInst.instanceColor) bushInst.instanceColor.needsUpdate = true;
+    worldRoot.add(bushInst);
 
+    // Instanced Wildflower Clusters
+    const flowerGeo = mergeSimpleGeos([
+      (() => { const g = new THREE.CylinderGeometry(0.014, 0.016, 0.26, 5); g.translate(0, 0.13, 0); return g; })(),
+      (() => { const g = new THREE.IcosahedronGeometry(0.075, 0); g.scale(1.1, 0.55, 1.1); g.translate(0, 0.27, 0); return g; })(),
+      (() => { const g = new THREE.IcosahedronGeometry(0.055, 0); g.scale(1.0, 0.55, 1.0); g.translate(0.09, 0.22, 0.05); return g; })(),
+    ]);
+    const flowerInstMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 });
+    const flowerInst = new THREE.InstancedMesh(flowerGeo, flowerInstMat, 260);
     const flowerColors = [0xf7d046, 0xf27d9d, 0xfff7e6, 0x9b8bf4];
-    const stemMat = new THREE.MeshStandardMaterial({ color: 0x457d38 });
-    for (let i = 0; i < 200; i++) {
-      const x = (rand() - 0.5) * 150;
-      const z = (rand() - 0.5) * 150;
+    let placedFlowers = 0;
+    for (let i = 0; i < 480 && placedFlowers < 260; i++) {
+      const x = (rand() - 0.5) * 155;
+      const z = (rand() - 0.5) * 155;
       if (getRoadDistance(x, z) < 3.6 || isDeepWater(x, z)) continue;
       const y = getTerrainHeight(x, z);
-      const fg = new THREE.Group();
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.28, 6), stemMat);
-      stem.position.y = 0.14;
-      fg.add(stem);
-      const petal = new THREE.Mesh(
-        new THREE.SphereGeometry(0.09, 8, 6),
-        new THREE.MeshStandardMaterial({ color: flowerColors[Math.floor(rand() * flowerColors.length)] })
-      );
-      petal.scale.y = 0.55;
-      petal.position.y = 0.29;
-      fg.add(petal);
-      fg.position.set(x, y, z);
-      worldRoot.add(fg);
+      if (y < WATER_LEVEL + 0.15) continue;
+      tDummy.position.set(x, y, z);
+      tDummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      const s = 0.8 + rand() * 0.55;
+      tDummy.scale.setScalar(s);
+      tDummy.updateMatrix();
+      flowerInst.setMatrixAt(placedFlowers, tDummy.matrix);
+      flowerInst.setColorAt(placedFlowers, tmpColor.setHex(flowerColors[Math.floor(rand() * flowerColors.length)]));
+      placedFlowers++;
     }
+    flowerInst.count = placedFlowers;
+    flowerInst.instanceMatrix.needsUpdate = true;
+    if (flowerInst.instanceColor) flowerInst.instanceColor.needsUpdate = true;
+    worldRoot.add(flowerInst);
 
-    // Instanced Swaying Meadow Grass
-    const grassCount = 1800;
-    const bladeGeo = new THREE.ConeGeometry(0.06, 0.45, 4);
-    bladeGeo.translate(0, 0.225, 0);
-    const bladeMat = new THREE.MeshStandardMaterial({ color: 0x5e9443, roughness: 0.85 });
+    // Instanced Multi-Blade Swaying Meadow Grass Tufts
+    const grassCount = 2400;
+    const tuftGeo = mergeSimpleGeos([
+      (() => { const g = new THREE.ConeGeometry(0.045, 0.44, 3); g.translate(0, 0.22, 0); return g; })(),
+      (() => { const g = new THREE.ConeGeometry(0.038, 0.38, 3); g.rotateZ(0.24); g.translate(0.06, 0.19, 0.03); return g; })(),
+      (() => { const g = new THREE.ConeGeometry(0.040, 0.40, 3); g.rotateZ(-0.22); g.rotateY(1.1); g.translate(-0.05, 0.20, -0.04); return g; })(),
+    ]);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
     bladeMat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = grassUniforms.uTime;
       shader.vertexShader = shader.vertexShader
@@ -2126,28 +2385,98 @@ export function createWorld(scene, biomeId = 'valley') {
           `#include <begin_vertex>
            float hFactor = clamp(position.y / 0.45, 0.0, 1.0);
            vec4 instPos = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-           transformed.x += sin(uTime * 1.8 + instPos.x * 0.35 + instPos.z * 0.25) * 0.09 * hFactor;`
+           transformed.x += sin(uTime * 1.8 + instPos.x * 0.35 + instPos.z * 0.25) * 0.095 * hFactor;`
         );
     };
-    const grassMesh = new THREE.InstancedMesh(bladeGeo, bladeMat, grassCount);
+    const grassMesh = new THREE.InstancedMesh(tuftGeo, bladeMat, grassCount);
+    const grassPalette = [0x5e9443, 0x6ca249, 0x4f843a, 0x7aa64e];
     const dummy = new THREE.Object3D();
     let placedGrass = 0;
-    for (let i = 0; i < 4200 && placedGrass < grassCount; i++) {
-      const gx = (rand() - 0.5) * 145;
-      const gz = (rand() - 0.5) * 145;
+    for (let i = 0; i < 5200 && placedGrass < grassCount; i++) {
+      const gx = (rand() - 0.5) * 155;
+      const gz = (rand() - 0.5) * 155;
       if (getRoadDistance(gx, gz) < 3.6 || isDeepWater(gx, gz)) continue;
       if (Math.hypot(gx - -39, gz - 46) < 12) continue;
       const gy = getTerrainHeight(gx, gz);
-      if (gy < WATER_LEVEL + 0.2) continue;
+      if (gy < WATER_LEVEL + 0.18) continue;
       dummy.position.set(gx, gy, gz);
       dummy.rotation.y = rand() * Math.PI * 2;
-      dummy.scale.set(0.8 + rand() * 0.6, 0.7 + rand() * 0.8, 0.8 + rand() * 0.6);
+      dummy.scale.set(0.85 + rand() * 0.55, 0.75 + rand() * 0.8, 0.85 + rand() * 0.55);
       dummy.updateMatrix();
-      grassMesh.setMatrixAt(placedGrass++, dummy.matrix);
+      grassMesh.setMatrixAt(placedGrass, dummy.matrix);
+      grassMesh.setColorAt(placedGrass, tmpColor.setHex(grassPalette[Math.floor(rand() * grassPalette.length)]));
+      placedGrass++;
     }
     grassMesh.count = placedGrass;
     grassMesh.instanceMatrix.needsUpdate = true;
+    if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
     worldRoot.add(grassMesh);
+
+    // Instanced Forest Ferns
+    const fernFronds = [];
+    for (let f = 0; f < 5; f++) {
+      const a = (f / 5) * Math.PI * 2;
+      const fg = new THREE.ConeGeometry(0.11, 0.55, 4);
+      fg.scale(1.0, 1.0, 0.28);
+      fg.translate(0, 0.27, 0);
+      fg.rotateX(0.65);
+      fg.rotateY(a);
+      fernFronds.push(fg);
+    }
+    const fernGeo = mergeSimpleGeos(fernFronds);
+    const fernMat = addCanopyWindShader(new THREE.MeshStandardMaterial({ color: 0x457d3b, roughness: 0.82 }), 0.05, 0.0);
+    const fernInst = new THREE.InstancedMesh(fernGeo, fernMat, 220);
+    let placedFerns = 0;
+    for (let i = 0; i < 650 && placedFerns < 220; i++) {
+      const fx = (rand() - 0.5) * 165;
+      const fz = (rand() - 0.5) * 165;
+      if (getRoadDistance(fx, fz) < 4.0 || isDeepWater(fx, fz)) continue;
+      if (Math.hypot(fx - -39, fz - 46) < 13) continue;
+      const fy = getTerrainHeight(fx, fz);
+      if (fy < WATER_LEVEL + 0.12) continue;
+      dummy.position.set(fx, fy, fz);
+      dummy.rotation.y = rand() * Math.PI * 2;
+      dummy.scale.setScalar(0.75 + rand() * 0.65);
+      dummy.updateMatrix();
+      fernInst.setMatrixAt(placedFerns++, dummy.matrix);
+    }
+    fernInst.count = placedFerns;
+    fernInst.instanceMatrix.needsUpdate = true;
+    worldRoot.add(fernInst);
+
+    // Instanced Water-Edge Reeds & Cattails (Mirror Pond & Creek Edges)
+    const valleyReedGeo = mergeSimpleGeos([
+      (() => { const g = new THREE.CylinderGeometry(0.014, 0.025, 1.45, 5); g.translate(0, 0.725, 0); return g; })(),
+      (() => { const g = new THREE.CylinderGeometry(0.032, 0.032, 0.24, 6); g.translate(0, 1.24, 0); return g; })(),
+      (() => { const g = new THREE.ConeGeometry(0.025, 1.25, 4); g.rotateZ(0.12); g.translate(0.08, 0.62, 0.04); return g; })(),
+    ]);
+    const valleyReedMat = addCanopyWindShader(new THREE.MeshStandardMaterial({ color: 0x558c40, roughness: 0.8 }), 0.08, 0.0);
+    const valleyReedInst = new THREE.InstancedMesh(valleyReedGeo, valleyReedMat, 220);
+    let placedReeds = 0;
+    for (let i = 0; i < 1600 && placedReeds < 220; i++) {
+      let rx;
+      let rz;
+      if (i < 1100) {
+        const ang = rand() * Math.PI * 2;
+        const rad = POND_RADIUS - 1.4 + rand() * 3.4;
+        rx = POND_CENTER.x + Math.cos(ang) * rad;
+        rz = POND_CENTER.y + Math.sin(ang) * rad;
+      } else {
+        rx = (rand() - 0.5) * 140;
+        rz = (rand() - 0.5) * 140;
+        if (getCreekDistance(rx, rz) > 4.2) continue;
+      }
+      const ry = getTerrainHeight(rx, rz);
+      if (ry < WATER_LEVEL - 0.22 || ry > WATER_LEVEL + 0.45) continue;
+      dummy.position.set(rx, ry - 0.05, rz);
+      dummy.rotation.y = rand() * Math.PI * 2;
+      dummy.scale.set(0.85 + rand() * 0.4, 0.8 + rand() * 0.55, 0.85 + rand() * 0.4);
+      dummy.updateMatrix();
+      valleyReedInst.setMatrixAt(placedReeds++, dummy.matrix);
+    }
+    valleyReedInst.count = placedReeds;
+    valleyReedInst.instanceMatrix.needsUpdate = true;
+    worldRoot.add(valleyReedInst);
 
     const addSignpost = (x, z, rotY) => {
       const sy = getTerrainHeight(x, z);
@@ -2496,6 +2825,13 @@ export function createWorld(scene, biomeId = 'valley') {
     }
 
     if (focusPos) {
+      dustPoints.position.set(focusPos.x, 0, focusPos.z);
+      const dArr = dustGeo.attributes.position.array;
+      for (let i = 0; i < dustCount; i++) {
+        dArr[i * 3] += Math.sin(elapsed * 0.4 + i) * dt * 0.14;
+        dArr[i * 3 + 1] += Math.cos(elapsed * 0.55 + i * 1.7) * dt * 0.08;
+      }
+      dustGeo.attributes.position.needsUpdate = true;
       sky.mesh.position.set(focusPos.x, 0, focusPos.z);
       stars.position.set(focusPos.x, 0, focusPos.z);
       sunDisc.position.copy(currentSunDir).normalize().multiplyScalar(540).add(sky.mesh.position);
