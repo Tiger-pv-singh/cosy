@@ -6,6 +6,7 @@ import {
   setActiveBiomeId,
   TIME_PRESETS,
   WEATHER_MODES,
+  WORLD_RADIUS,
 } from './world.js';
 import { createWildlife, SPECIES_CATALOG } from './wildlife.js';
 import { createCar } from './car.js';
@@ -120,7 +121,7 @@ const trailCamCountEl = document.getElementById('trailcam-count');
 const trailCamToast = document.getElementById('trailcam-toast');
 const oobWarningEl = document.getElementById('oob-warning');
 const oobTextEl = document.getElementById('oob-text');
-const SOFT_BOUND_RADIUS = 146;
+const SOFT_BOUND_RADIUS = WORLD_RADIUS - 32;
 const OOB_RETURN_DELAY = 2.0;
 let oobTimer = 0;
 const binocularsOverlay = document.getElementById('binoculars-overlay');

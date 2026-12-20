@@ -2360,8 +2360,17 @@ export function createWildlife(scene, world) {
     });
   } else {
     // ==========================================================
-    // PINEWOOD VALLEY — FULL ROAMING ECOSYSTEM (20 SPECIES)
+    // PINEWOOD VALLEY — FULL ROAMING ECOSYSTEM (22 SPECIES)
     // ==========================================================
+    // Outer Open-World Highway & Landmark Wildlife
+    spawnAnimal('deer', 185, 65, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Grazing East Wildflower Ridge' });
+    spawnAnimal('deer', 175, 42, { speed: 2.2, spookRadius: 12.0, defaultBehavior: 'Browsing Ridge' });
+    spawnAnimal('fox', 160, -110, { speed: 2.4, spookRadius: 9.5, defaultBehavior: 'Trotting Along Main Road' });
+    spawnAnimal('lynx', 36, -185, { speed: 2.35, spookRadius: 12.0, defaultBehavior: 'Stalking Firewatch Pines' });
+    spawnAnimal('wolf', -160, -45, { speed: 2.6, spookRadius: 12.5, defaultBehavior: 'Patrolling West Canyon' });
+    spawnAnimal('bear', -175, 35, { speed: 1.75, spookRadius: 13.0, defaultBehavior: 'Foraging Near Highway' });
+    spawnAnimal('moose', -25, 185, { speed: 1.8, spookRadius: 12.5, defaultBehavior: 'Grazing South Meadow' });
+    spawnAnimal('eagle', 28, -205, { soaring: true, soarCenter: new THREE.Vector3(28, 32, -205), soarRadius: 34, defaultBehavior: 'Soaring Over Firewatch Tower' });
     spawnAnimal('rabbit', -28, 32, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Nibbling Clover' });
     spawnAnimal('rabbit', -20, 48, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Ear Twitching' });
     spawnAnimal('rabbit', 4, 4, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Foraging' });

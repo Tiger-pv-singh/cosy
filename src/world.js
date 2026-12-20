@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const worldPropLoader = new GLTFLoader();
 
-export const WORLD_RADIUS = 230;
+export const WORLD_RADIUS = 380;
 
 export const WEATHER_MODES = [
   { id: 'clear', label: '☀️ Clear' },
@@ -94,25 +94,42 @@ export const VALLEY_ROAD_POINTS = [
   new THREE.Vector2(-34, -42),
 ];
 
-// Google Maps road/track loop around Khor Al Dahariz (West road, Amazing Beach East track, South Sandbar)
-export const DAHARIZ_ROAD_POINTS = [
-  new THREE.Vector2(-60, -68),
-  new THREE.Vector2(-58, 12),
-  new THREE.Vector2(-54, 28),
-  new THREE.Vector2(-24, 30),
-  new THREE.Vector2(44, 18),
-  new THREE.Vector2(46, -12),
-  new THREE.Vector2(34, -56),
+// Grand Open-World Main Road Loop (connects Cabin Trailhead, North Lookout, East Ridge, South Outpost & West Canyon)
+export const MAIN_ROAD_POINTS = [
+  new THREE.Vector2(-35, 46),
+  new THREE.Vector2(-85, 85),
+  new THREE.Vector2(-185, 30),
+  new THREE.Vector2(-195, -55),
+  new THREE.Vector2(-115, -155),
+  new THREE.Vector2(18, -195),
+  new THREE.Vector2(150, -135),
+  new THREE.Vector2(195, -10),
+  new THREE.Vector2(185, 45),
+  new THREE.Vector2(115, 160),
+  new THREE.Vector2(-35, 205),
+  new THREE.Vector2(-115, 145),
+  new THREE.Vector2(-85, 85),
 ];
 
-// Scenic Wadi Darbat valley track curving past the overlook deck & river banks
+// Google Maps road/track loop around Khor Al Dahariz (widened open coastal loop)
+export const DAHARIZ_ROAD_POINTS = [
+  new THREE.Vector2(-95, -120),
+  new THREE.Vector2(-75, 12),
+  new THREE.Vector2(-68, 42),
+  new THREE.Vector2(-24, 48),
+  new THREE.Vector2(88, 36),
+  new THREE.Vector2(96, -24),
+  new THREE.Vector2(65, -105),
+];
+
+// Scenic Wadi Darbat valley track curving past the overlook deck, river banks & outer ridge
 export const DARBAT_ROAD_POINTS = [
-  new THREE.Vector2(-32, 46),
-  new THREE.Vector2(-12, 34),
-  new THREE.Vector2(18, 28),
-  new THREE.Vector2(36, 12),
-  new THREE.Vector2(38, -14),
-  new THREE.Vector2(28, -32),
+  new THREE.Vector2(-65, 85),
+  new THREE.Vector2(-24, 46),
+  new THREE.Vector2(22, 34),
+  new THREE.Vector2(68, 16),
+  new THREE.Vector2(76, -32),
+  new THREE.Vector2(48, -68),
 ];
 
 export const TIME_PRESETS = [
@@ -122,7 +139,7 @@ export const TIME_PRESETS = [
     skyTop: 0x7ea8c9,
     skyHorizon: 0xdfeaf0,
     fog: 0xd9e6ed,
-    fogDensity: 0.0072,
+    fogDensity: 0.0046,
     sunColor: 0xffe2be,
     sunIntensity: 1.45,
     hemiSky: 0xdcebf7,
@@ -139,7 +156,7 @@ export const TIME_PRESETS = [
     skyTop: 0x3b86c9,
     skyHorizon: 0xb7dff0,
     fog: 0xb3dae8,
-    fogDensity: 0.0035,
+    fogDensity: 0.0024,
     sunColor: 0xfff7e4,
     sunIntensity: 1.9,
     hemiSky: 0xc2ebff,
@@ -156,7 +173,7 @@ export const TIME_PRESETS = [
     skyTop: 0x5e6991,
     skyHorizon: 0xf7b072,
     fog: 0xefb480,
-    fogDensity: 0.0052,
+    fogDensity: 0.0034,
     sunColor: 0xffab52,
     sunIntensity: 2.0,
     hemiSky: 0xffcda0,
@@ -173,7 +190,7 @@ export const TIME_PRESETS = [
     skyTop: 0x111930,
     skyHorizon: 0x38466e,
     fog: 0x2b3654,
-    fogDensity: 0.0068,
+    fogDensity: 0.0044,
     sunColor: 0x99b3ff,
     sunIntensity: 0.65,
     hemiSky: 0x4a5b8c,
@@ -219,6 +236,18 @@ export const CIRCUIT_ROAD_POINTS = [
   new THREE.Vector2(-44, 14),
 ];
 
+export function getMainRoadDistance(x, z) {
+  if (activeBiomeId !== 'valley') return Infinity;
+  let minDist = Infinity;
+  for (let i = 0; i < MAIN_ROAD_POINTS.length - 1; i++) {
+    const a = MAIN_ROAD_POINTS[i];
+    const b = MAIN_ROAD_POINTS[i + 1];
+    const d = distToSegment(x, z, a.x, a.y, b.x, b.y);
+    if (d < minDist) minDist = d;
+  }
+  return minDist;
+}
+
 export function getRoadDistance(x, z) {
   const pts =
     activeBiomeId === 'dahariz'
@@ -228,7 +257,7 @@ export function getRoadDistance(x, z) {
       : activeBiomeId === 'circuit'
       ? CIRCUIT_ROAD_POINTS
       : VALLEY_ROAD_POINTS;
-  let minDist = Infinity;
+  let minDist = activeBiomeId === 'valley' ? getMainRoadDistance(x, z) : Infinity;
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i];
     const b = pts[i + 1];
@@ -301,10 +330,10 @@ export function getTerrainHeight(x, z) {
       const rt = THREE.MathUtils.clamp(1 - (rd - 5.2) / 4.3, 0, 1);
       h = THREE.MathUtils.lerp(h, 0.88, rt * rt * (3 - 2 * rt));
     }
-    // Outer Redrock canyon walls
+    // Outer Redrock canyon walls (widened open world)
     const edgeR = Math.hypot(x, z);
-    if (edgeR > 80) {
-      const et = Math.min(1.8, (edgeR - 80) / 36);
+    if (edgeR > 165) {
+      const et = Math.min(1.8, (edgeR - 165) / 52);
       h += et * et * 16 + Math.sin(x * 0.12 + z * 0.09) * 1.8 * Math.min(1, et);
     }
     return h;
@@ -325,10 +354,10 @@ export function getTerrainHeight(x, z) {
       h += terrace + crag * t;
     }
 
-    // Lush rising Dhofar gorge walls on East and West flanks
-    const wallDist = Math.abs(x) - 42;
+    // Lush rising Dhofar gorge walls on East and West flanks (widened)
+    const wallDist = Math.abs(x) - 95;
     if (wallDist > 0) {
-      const wt = Math.min(1.6, wallDist / 38);
+      const wt = Math.min(1.6, wallDist / 52);
       h += wt * wt * 14.0 + Math.sin(z * 0.08 + x * 0.05) * 2.2 * Math.min(1, wt);
     }
 
@@ -403,9 +432,16 @@ export function getTerrainHeight(x, z) {
   }
 
   const distCenter = Math.hypot(x, z);
-  if (distCenter > 88) {
-    const rim = (distCenter - 88) / 48;
+  if (distCenter > 245) {
+    const rim = (distCenter - 245) / 72;
     h += rim * rim * 14.5;
+  }
+
+  // Smooth grading along the Main Road loop for comfortable high-speed driving
+  const mainRd = getMainRoadDistance(x, z);
+  if (mainRd < 6.0) {
+    const mt = THREE.MathUtils.clamp(1 - (mainRd - 3.6) / 2.4, 0, 1);
+    h = THREE.MathUtils.lerp(h, 1.55, mt * mt * (3 - 2 * mt) * 0.82);
   }
 
   const distCabin = Math.hypot(x - -39, z - 46);
@@ -728,8 +764,8 @@ export function createWorld(scene, biomeId = 'valley') {
   worldRoot.add(sunLight);
   worldRoot.add(sunLight.target);
 
-  // Wider, smoother terrain mesh (WORLD_RADIUS=195 -> ~89% more area!)
-  const segs = 180;
+  // Wider, smoother open-world terrain mesh (WORLD_RADIUS=380 -> ~2.7x wider)
+  const segs = 210;
   const size = WORLD_RADIUS * 2.5;
   const terrainGeo = new THREE.PlaneGeometry(size, size, segs, segs);
   terrainGeo.rotateX(-Math.PI / 2);
@@ -843,6 +879,8 @@ export function createWorld(scene, biomeId = 'valley') {
     const dryGrassCol = new THREE.Color(0x95944f);
     const mossCol = new THREE.Color(0x3f6e38);
     const dirtCol = new THREE.Color(0x9d7c54);
+    const asphaltCol = new THREE.Color(0x4a4e54);
+    const shoulderCol = new THREE.Color(0x7e7462);
     const sandCol = new THREE.Color(0xcab68a);
     const cliffCol = new THREE.Color(0x6e6a60);
 
@@ -855,12 +893,16 @@ export function createWorld(scene, biomeId = 'valley') {
       const slope =
         Math.abs(getTerrainHeight(x + 1.4, z) - y) +
         Math.abs(getTerrainHeight(x, z + 1.4) - y);
+      const mainRoadDist = getMainRoadDistance(x, z);
       const roadDist = getRoadDistance(x, z);
       const creekDist = getCreekDistance(x, z);
       let c;
 
       if (y < WATER_LEVEL + 0.28) {
         c = sandCol.clone().lerp(dirtCol, 0.28);
+      } else if (mainRoadDist < 4.6) {
+        const sb = THREE.MathUtils.clamp((mainRoadDist - 3.0) / 1.6, 0, 1);
+        c = asphaltCol.clone().lerp(shoulderCol, sb);
       } else if (roadDist < 3.2) {
         const blend = THREE.MathUtils.clamp((roadDist - 1.6) / 1.6, 0, 1);
         c = dirtCol.clone().lerp(grassWarm, blend * 0.55);
@@ -2149,26 +2191,26 @@ export function createWorld(scene, biomeId = 'valley') {
       { ...buildTreeArchetype(3), trunkMat, canopyMat: pineCanopyMat, palette: [0x2c5a3e, 0x346444, 0x244c34, 0x3d704a], matrices: [], colors: [] },
     ];
 
-    // Natural grove centers (clustered forest edges + open photography clearings)
+    // Natural grove centers (clustered forest edges + open photography clearings across wider open world)
     const groves = [];
-    for (let g = 0; g < 16; g++) {
-      const ga = (g / 16) * Math.PI * 2 + (rand() - 0.5) * 0.35;
-      const gd = 22 + rand() * 88;
+    for (let g = 0; g < 28; g++) {
+      const ga = (g / 28) * Math.PI * 2 + (rand() - 0.5) * 0.35;
+      const gd = 26 + rand() * 235;
       groves.push({
         x: Math.cos(ga) * gd,
         z: Math.sin(ga) * gd,
-        radius: 12 + rand() * 14,
+        radius: 15 + rand() * 18,
         archBias: Math.floor(rand() * 4),
       });
     }
 
     const tDummy = new THREE.Object3D();
     const tmpColor = new THREE.Color();
-    for (let i = 0; i < 310; i++) {
+    for (let i = 0; i < 480; i++) {
       let x;
       let z;
       let archIdx;
-      if (i < 235) {
+      if (i < 370) {
         const g = groves[i % groves.length];
         const a = rand() * Math.PI * 2;
         const r = Math.pow(rand(), 0.65) * g.radius;
@@ -2177,13 +2219,13 @@ export function createWorld(scene, biomeId = 'valley') {
         archIdx = rand() < 0.68 ? g.archBias : Math.floor(rand() * 4);
       } else {
         const angle = rand() * Math.PI * 2;
-        const dist = 14 + rand() * 106;
+        const dist = 16 + rand() * 245;
         x = Math.cos(angle) * dist;
         z = Math.sin(angle) * dist;
         archIdx = Math.floor(rand() * 4);
       }
 
-      if (getRoadDistance(x, z) < 5.8) continue;
+      if (getRoadDistance(x, z) < 7.2) continue;
       if (getCreekDistance(x, z) < 5.5) continue;
       if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.y) < POND_RADIUS + 3.2) continue;
       if (Math.hypot(x - -39, z - 46) < 16.5) continue;
@@ -2240,12 +2282,12 @@ export function createWorld(scene, biomeId = 'valley') {
     const boulderMatrices = [];
     const boulderColors = [];
     const rockPalette = [0x7c7970, 0x6c6b64, 0x8b8579, 0x5f635e];
-    for (let i = 0; i < 72; i++) {
+    for (let i = 0; i < 128; i++) {
       const angle = rand() * Math.PI * 2;
-      const dist = 8 + rand() * 98;
+      const dist = 10 + rand() * 235;
       const x = Math.cos(angle) * dist;
       const z = Math.sin(angle) * dist;
-      if (getRoadDistance(x, z) < 4.6) continue;
+      if (getRoadDistance(x, z) < 6.2) continue;
       if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.y) < POND_RADIUS + 1.5) continue;
       if (Math.hypot(x - -39, z - 46) < 15) continue;
 
@@ -2313,15 +2355,15 @@ export function createWorld(scene, biomeId = 'valley') {
       (() => { const g = makeDisplacedIco(0.40, 1, 6.5, 0.76); g.translate(-0.32, -0.08, -0.18); return g; })(),
     ]);
     const bushMat = addCanopyWindShader(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 }), 0.04, 0.0);
-    const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, 110);
+    const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, 175);
     bushInst.castShadow = true;
     bushInst.receiveShadow = true;
     const bushPalette = [0x3e7539, 0x4b8540, 0x356832, 0x568d45];
     let placedBushes = 0;
-    for (let i = 0; i < 240 && placedBushes < 110; i++) {
-      const x = (rand() - 0.5) * 185;
-      const z = (rand() - 0.5) * 185;
-      if (getRoadDistance(x, z) < 4.5 || isDeepWater(x, z)) continue;
+    for (let i = 0; i < 380 && placedBushes < 175; i++) {
+      const x = (rand() - 0.5) * 420;
+      const z = (rand() - 0.5) * 420;
+      if (getRoadDistance(x, z) < 5.5 || isDeepWater(x, z)) continue;
       if (Math.hypot(x - -39, z - 46) < 13) continue;
       const y = getTerrainHeight(x, z);
       const s = 0.75 + rand() * 0.6;
@@ -2345,13 +2387,13 @@ export function createWorld(scene, biomeId = 'valley') {
       (() => { const g = new THREE.IcosahedronGeometry(0.055, 0); g.scale(1.0, 0.55, 1.0); g.translate(0.09, 0.22, 0.05); return g; })(),
     ]);
     const flowerInstMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 });
-    const flowerInst = new THREE.InstancedMesh(flowerGeo, flowerInstMat, 260);
+    const flowerInst = new THREE.InstancedMesh(flowerGeo, flowerInstMat, 360);
     const flowerColors = [0xf7d046, 0xf27d9d, 0xfff7e6, 0x9b8bf4];
     let placedFlowers = 0;
-    for (let i = 0; i < 480 && placedFlowers < 260; i++) {
-      const x = (rand() - 0.5) * 155;
-      const z = (rand() - 0.5) * 155;
-      if (getRoadDistance(x, z) < 3.6 || isDeepWater(x, z)) continue;
+    for (let i = 0; i < 700 && placedFlowers < 360; i++) {
+      const x = (rand() - 0.5) * 340;
+      const z = (rand() - 0.5) * 340;
+      if (getRoadDistance(x, z) < 5.2 || isDeepWater(x, z)) continue;
       const y = getTerrainHeight(x, z);
       if (y < WATER_LEVEL + 0.15) continue;
       tDummy.position.set(x, y, z);
@@ -2369,7 +2411,7 @@ export function createWorld(scene, biomeId = 'valley') {
     worldRoot.add(flowerInst);
 
     // Instanced Multi-Blade Swaying Meadow Grass Tufts
-    const grassCount = 2400;
+    const grassCount = 3400;
     const tuftGeo = mergeSimpleGeos([
       (() => { const g = new THREE.ConeGeometry(0.045, 0.44, 3); g.translate(0, 0.22, 0); return g; })(),
       (() => { const g = new THREE.ConeGeometry(0.038, 0.38, 3); g.rotateZ(0.24); g.translate(0.06, 0.19, 0.03); return g; })(),
@@ -2392,10 +2434,10 @@ export function createWorld(scene, biomeId = 'valley') {
     const grassPalette = [0x5e9443, 0x6ca249, 0x4f843a, 0x7aa64e];
     const dummy = new THREE.Object3D();
     let placedGrass = 0;
-    for (let i = 0; i < 5200 && placedGrass < grassCount; i++) {
-      const gx = (rand() - 0.5) * 155;
-      const gz = (rand() - 0.5) * 155;
-      if (getRoadDistance(gx, gz) < 3.6 || isDeepWater(gx, gz)) continue;
+    for (let i = 0; i < 7600 && placedGrass < grassCount; i++) {
+      const gx = (rand() - 0.5) * 360;
+      const gz = (rand() - 0.5) * 360;
+      if (getRoadDistance(gx, gz) < 5.2 || isDeepWater(gx, gz)) continue;
       if (Math.hypot(gx - -39, gz - 46) < 12) continue;
       const gy = getTerrainHeight(gx, gz);
       if (gy < WATER_LEVEL + 0.18) continue;
@@ -2425,12 +2467,12 @@ export function createWorld(scene, biomeId = 'valley') {
     }
     const fernGeo = mergeSimpleGeos(fernFronds);
     const fernMat = addCanopyWindShader(new THREE.MeshStandardMaterial({ color: 0x457d3b, roughness: 0.82 }), 0.05, 0.0);
-    const fernInst = new THREE.InstancedMesh(fernGeo, fernMat, 220);
+    const fernInst = new THREE.InstancedMesh(fernGeo, fernMat, 300);
     let placedFerns = 0;
-    for (let i = 0; i < 650 && placedFerns < 220; i++) {
-      const fx = (rand() - 0.5) * 165;
-      const fz = (rand() - 0.5) * 165;
-      if (getRoadDistance(fx, fz) < 4.0 || isDeepWater(fx, fz)) continue;
+    for (let i = 0; i < 950 && placedFerns < 300; i++) {
+      const fx = (rand() - 0.5) * 340;
+      const fz = (rand() - 0.5) * 340;
+      if (getRoadDistance(fx, fz) < 5.2 || isDeepWater(fx, fz)) continue;
       if (Math.hypot(fx - -39, fz - 46) < 13) continue;
       const fy = getTerrainHeight(fx, fz);
       if (fy < WATER_LEVEL + 0.12) continue;
@@ -2499,6 +2541,143 @@ export function createWorld(scene, biomeId = 'valley') {
     };
     addSignpost(-25, 38, 0.6);
     addSignpost(20, -14, -0.4);
+
+    // Main Road Centerline Dashes & Mileposts (InstancedMesh)
+    const dashMatrices = [];
+    const postMatrices = [];
+    for (let i = 0; i < MAIN_ROAD_POINTS.length - 1; i++) {
+      const a = MAIN_ROAD_POINTS[i];
+      const b = MAIN_ROAD_POINTS[i + 1];
+      const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+      const yaw = Math.atan2(b.x - a.x, b.y - a.y);
+      const steps = Math.max(2, Math.floor(segLen / 9));
+      for (let s = 1; s < steps; s++) {
+        const t = s / steps;
+        const px = THREE.MathUtils.lerp(a.x, b.x, t);
+        const pz = THREE.MathUtils.lerp(a.y, b.y, t);
+        const py = getTerrainHeight(px, pz);
+        tDummy.position.set(px, py + 0.04, pz);
+        tDummy.rotation.set(0, yaw, 0);
+        tDummy.scale.set(1, 1, 1);
+        tDummy.updateMatrix();
+        dashMatrices.push(tDummy.matrix.clone());
+
+        if (s % 4 === 0) {
+          const sideX = Math.cos(yaw) * 4.5;
+          const sideZ = -Math.sin(yaw) * 4.5;
+          const mx = px + sideX;
+          const mz = pz + sideZ;
+          tDummy.position.set(mx, getTerrainHeight(mx, mz) + 0.45, mz);
+          tDummy.rotation.set(0, yaw, 0);
+          tDummy.scale.set(1, 1, 1);
+          tDummy.updateMatrix();
+          postMatrices.push(tDummy.matrix.clone());
+        }
+      }
+    }
+    if (dashMatrices.length > 0) {
+      const dashInst = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.18, 0.025, 2.4),
+        new THREE.MeshStandardMaterial({ color: 0xe6c35c, roughness: 0.7 }),
+        dashMatrices.length
+      );
+      dashMatrices.forEach((m, idx) => dashInst.setMatrixAt(idx, m));
+      dashInst.instanceMatrix.needsUpdate = true;
+      worldRoot.add(dashInst);
+    }
+    if (postMatrices.length > 0) {
+      const postInst = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.06, 0.07, 0.9, 6),
+        darkWoodMat,
+        postMatrices.length
+      );
+      postInst.castShadow = true;
+      postMatrices.forEach((m, idx) => postInst.setMatrixAt(idx, m));
+      postInst.instanceMatrix.needsUpdate = true;
+      worldRoot.add(postInst);
+    }
+
+    // 1. North Firewatch Lookout Tower (28, -208)
+    const fwX = 28;
+    const fwZ = -208;
+    const fwY = getTerrainHeight(fwX, fwZ);
+    const fwGroup = new THREE.Group();
+    fwGroup.position.set(fwX, fwY, fwZ);
+    for (const [lx, lz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) {
+      const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 5.2, 8), darkWoodMat);
+      stilt.position.set(lx, 2.6, lz);
+      stilt.castShadow = true;
+      fwGroup.add(stilt);
+    }
+    const fwDeck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 4.2), floorMat);
+    fwDeck.position.y = 5.1;
+    fwDeck.castShadow = true;
+    fwDeck.receiveShadow = true;
+    fwGroup.add(fwDeck);
+    const fwRoof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.4, 4), darkWoodMat);
+    fwRoof.rotation.y = Math.PI * 0.25;
+    fwRoof.position.y = 7.7;
+    fwRoof.castShadow = true;
+    fwGroup.add(fwRoof);
+    for (const [lx, lz] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.0, 6), darkWoodMat);
+      post.position.set(lx, 6.1, lz);
+      fwGroup.add(post);
+    }
+    worldRoot.add(fwGroup);
+    colliders.push({ x: fwX, z: fwZ, r: 2.2 });
+
+    // 2. East Wildflower Ridge Trailhead & Overlook (202, 52)
+    const erX = 202;
+    const erZ = 52;
+    const erY = getTerrainHeight(erX, erZ);
+    const erBench = new THREE.Group();
+    erBench.position.set(erX, erY, erZ);
+    erBench.rotation.y = -Math.PI * 0.35;
+    worldRoot.add(erBench);
+    worldPropLoader.load('./models/bench.glb', (gltf) => {
+      const m = gltf.scene;
+      m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      erBench.add(m);
+    }, undefined, () => {});
+    const erLantern = new THREE.Group();
+    erLantern.position.set(erX + 2.2, erY, erZ - 1.4);
+    worldRoot.add(erLantern);
+    worldPropLoader.load('./models/lantern.glb', (gltf) => {
+      const m = gltf.scene;
+      m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      erLantern.add(m);
+    }, undefined, () => {});
+
+    // 3. South Ranger Outpost (-42, 218)
+    const soX = -42;
+    const soZ = 218;
+    const soY = getTerrainHeight(soX, soZ);
+    const soGroup = new THREE.Group();
+    soGroup.position.set(soX, soY, soZ);
+    const soBody = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.8, 3.8), floorMat);
+    soBody.position.y = 1.4;
+    soBody.castShadow = true;
+    soBody.receiveShadow = true;
+    soGroup.add(soBody);
+    const soRoof = new THREE.Mesh(new THREE.ConeGeometry(4.1, 1.5, 4), darkWoodMat);
+    soRoof.rotation.y = Math.PI * 0.25;
+    soRoof.position.y = 3.5;
+    soRoof.castShadow = true;
+    soGroup.add(soRoof);
+    worldRoot.add(soGroup);
+    colliders.push({ x: soX, z: soZ, r: 2.8 });
+
+    // 4. West Mossy Canyon Arch (-204, -58 & -186, -52)
+    for (const [ax, az, s] of [[-204, -58, 3.2], [-186, -52, 2.9]]) {
+      const archRock = makeSmoothRock(s);
+      archRock.scale.set(1.15, 1.55, 1.05);
+      archRock.position.set(ax, getTerrainHeight(ax, az) + s * 0.85, az);
+      archRock.castShadow = true;
+      archRock.receiveShadow = true;
+      worldRoot.add(archRock);
+      colliders.push({ x: ax, z: az, r: s * 0.9 });
+    }
 
     // Outdoor Crackling Campfire (stone ring + crossed logs + flickering flames + embers!)
     const fireX = -29;
