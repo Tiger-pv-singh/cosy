@@ -2923,6 +2923,26 @@ export function createWorld(scene, biomeId = 'valley') {
       colliders.push({ x: ax, z: az, r: s * 0.9 });
     }
 
+    // 5. Environmental Storytelling: Outer Trailhead Signposts & Stone Hiker Cairns
+    addSignpost(22, -196, 0.3);
+    addSignpost(194, 46, -1.1);
+    addSignpost(-38, 210, 2.8);
+    addSignpost(-190, -48, 1.4);
+    for (const [cx, cz] of [[34, -198], [198, 56], [-48, 212], [-188, -60]]) {
+      const cy = getTerrainHeight(cx, cz);
+      const cairn = new THREE.Group();
+      cairn.position.set(cx, cy, cz);
+      for (let k = 0; k < 4; k++) {
+        const stone = makeSmoothRock(0.32 - k * 0.055);
+        stone.scale.set(1.2, 0.62, 1.1);
+        stone.position.y = 0.14 + k * 0.21;
+        stone.rotation.y = k * 0.9;
+        stone.castShadow = true;
+        cairn.add(stone);
+      }
+      worldRoot.add(cairn);
+    }
+
     // Outdoor Crackling Campfire (stone ring + crossed logs + flickering flames + embers!)
     const fireX = -29;
     const fireZ = 39;

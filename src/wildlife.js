@@ -3171,28 +3171,60 @@ export function createWildlife(scene, world) {
       }
 
       if (threatPos && a.state !== 'flee') {
-        a.huntTarget = null;
-        a.state = 'flee';
-        a.timer = 2.6 + Math.random() * 1.4;
-        propagateAlert(a, threatPos);
-        if (a.aquatic) {
-          a.targetPos = pickWaterTarget(a.group.position);
-        } else if (a.shorebird) {
-          a.targetPos = pickRandomShoreSpot(a.group.position);
-        } else {
-          tmpAway.copy(a.group.position).sub(threatPos).setY(0).normalize();
-          a.wanderHeading = Math.atan2(tmpAway.x, tmpAway.z) + (Math.random() - 0.5) * 0.5;
-          const fx = THREE.MathUtils.clamp(a.group.position.x + tmpAway.x * 24, xMin, xMax);
-          const fz = THREE.MathUtils.clamp(a.group.position.z + tmpAway.z * 24, zMin, zMax);
-          if (isDeepWater(fx, fz)) {
-            a.targetPos = pickRoamLandTarget(a.group.position, 16, 40);
+        if (threatPos === playerPos && a.state !== 'alert' && !a.aquatic && !a.shorebird && distPlayer > playerSpook * 0.68) {
+          a.huntTarget = null;
+          a.state = 'alert';
+          a.timer = 1.15;
+        } else if (a.state !== 'alert') {
+          a.huntTarget = null;
+          a.state = 'flee';
+          a.timer = 2.6 + Math.random() * 1.4;
+          propagateAlert(a, threatPos);
+          if (a.aquatic) {
+            a.targetPos = pickWaterTarget(a.group.position);
+          } else if (a.shorebird) {
+            a.targetPos = pickRandomShoreSpot(a.group.position);
           } else {
-            a.targetPos.set(fx, getTerrainHeight(fx, fz), fz);
+            tmpAway.copy(a.group.position).sub(threatPos).setY(0).normalize();
+            a.wanderHeading = Math.atan2(tmpAway.x, tmpAway.z) + (Math.random() - 0.5) * 0.5;
+            const fx = THREE.MathUtils.clamp(a.group.position.x + tmpAway.x * 24, xMin, xMax);
+            const fz = THREE.MathUtils.clamp(a.group.position.z + tmpAway.z * 24, zMin, zMax);
+            if (isDeepWater(fx, fz)) {
+              a.targetPos = pickRoamLandTarget(a.group.position, 16, 40);
+            } else {
+              a.targetPos.set(fx, getTerrainHeight(fx, fz), fz);
+            }
           }
         }
       }
 
       a.timer -= dt;
+
+      if (a.state === 'alert') {
+        for (const leg of a.legs) {
+          leg.rotation.x = THREE.MathUtils.lerp(leg.rotation.x, 0, Math.min(1, dt * 10));
+        }
+        const toPYaw = Math.atan2(playerPos.x - a.group.position.x, playerPos.z - a.group.position.z);
+        a.group.rotation.y = lerpAngle(a.group.rotation.y, toPYaw, Math.min(1, dt * 6.5));
+        if (a.headGroup) {
+          a.headGroup.rotation.x = THREE.MathUtils.lerp(a.headGroup.rotation.x, -0.14, Math.min(1, dt * 8));
+        }
+        a.behaviorLabel = 'Alert! Freeze!';
+        if (distPlayer > playerSpook + 1.4 && (!carPos || a.group.position.distanceTo(carPos) > carSpook + 2)) {
+          a.state = 'idle';
+          a.timer = 2.0 + Math.random() * 2.0;
+        } else if (a.timer <= 0 || distPlayer < playerSpook * 0.68) {
+          a.state = 'flee';
+          a.timer = 2.8 + Math.random() * 1.4;
+          propagateAlert(a, playerPos);
+          tmpAway.copy(a.group.position).sub(playerPos).setY(0).normalize();
+          a.wanderHeading = Math.atan2(tmpAway.x, tmpAway.z) + (Math.random() - 0.5) * 0.5;
+          const fx = THREE.MathUtils.clamp(a.group.position.x + tmpAway.x * 26, xMin, xMax);
+          const fz = THREE.MathUtils.clamp(a.group.position.z + tmpAway.z * 26, zMin, zMax);
+          a.targetPos = isWetLand(fx, fz) ? pickRoamLandTarget(a.group.position, 20, 48) : new THREE.Vector3(fx, getTerrainHeight(fx, fz), fz);
+        }
+        continue;
+      }
 
       if (a.state === 'feeding') {
         for (const leg of a.legs) {

@@ -2,9 +2,13 @@ import * as THREE from 'three';
 import {
   BIOMES,
   createWorld,
+  DAHARIZ_ROAD_POINTS,
+  DARBAT_ROAD_POINTS,
   getActiveBiomeId,
+  MAIN_ROAD_POINTS,
   setActiveBiomeId,
   TIME_PRESETS,
+  VALLEY_ROAD_POINTS,
   WEATHER_MODES,
   WORLD_RADIUS,
 } from './world.js';
@@ -356,6 +360,47 @@ function updateTrailCamCountLabel() {
   }
 }
 
+const BIOME_LANDMARKS = {
+  valley: [
+    { name: 'Base Cabin', tag: 'CB', x: -39, z: 46 },
+    { name: 'Mirror Pond', tag: 'MP', x: 0, z: 32 },
+    { name: 'N Lookout', tag: 'NL', x: 28, z: -208 },
+    { name: 'E Wildflower Ridge', tag: 'ER', x: 202, z: 52 },
+    { name: 'S Ranger Outpost', tag: 'SO', x: -42, z: 218 },
+    { name: 'W Mossy Canyon', tag: 'WC', x: -195, z: -55 },
+  ],
+  dahariz: [
+    { name: 'Base Dunes', tag: 'BD', x: -35, z: 38 },
+    { name: 'Khawr Lagoon', tag: 'KL', x: 0, z: 0 },
+    { name: 'Coastal Sandbar', tag: 'SB', x: 10, z: 38 },
+    { name: 'Outer Reef', tag: 'OR', x: 92, z: -58 },
+  ],
+  darbat: [
+    { name: 'Overlook Deck', tag: 'OD', x: 0, z: 34 },
+    { name: 'Emerald Falls', tag: 'EF', x: 0, z: -32 },
+    { name: 'High Cliffs', tag: 'HC', x: -68, z: -58 },
+    { name: 'Khareef Plateau', tag: 'KP', x: 82, z: 24 },
+  ],
+};
+let activeWaypoint = null;
+
+if (minimapCanvas) {
+  minimapCanvas.style.cursor = 'pointer';
+  minimapCanvas.title = 'Click to cycle Waypoint';
+  minimapCanvas.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const list = BIOME_LANDMARKS[getActiveBiomeId()] || [];
+    if (!list.length) return;
+    if (!activeWaypoint) {
+      activeWaypoint = list[0];
+    } else {
+      const idx = list.findIndex((l) => l.name === activeWaypoint.name);
+      activeWaypoint = idx >= 0 && idx + 1 < list.length ? list[idx + 1] : null;
+    }
+    showTrailCamToast(activeWaypoint ? `📍 Waypoint: ${activeWaypoint.name}` : '📍 Waypoint cleared');
+  });
+}
+
 function drawMinimap() {
   if (!minimapCtx || !minimapCanvas) return;
   const hidden = !showMinimap || !hasStarted || !!activeModal;
@@ -368,7 +413,7 @@ function drawMinimap() {
   const cy = h / 2;
   const r = Math.min(cx, cy) - 2;
   const biomeId = getActiveBiomeId();
-  const scale = 0.72; // world meters -> px
+  const scale = 0.42; // wider open-world radar view (~175m radius)
 
   minimapCtx.clearRect(0, 0, w, h);
   minimapCtx.save();
@@ -401,7 +446,7 @@ function drawMinimap() {
     minimapCtx.ellipse(lx, lz, 23 * scale, 22 * scale, 0, 0, Math.PI * 2);
     minimapCtx.fill();
     minimapCtx.strokeStyle = 'rgba(223, 248, 251, 0.7)';
-    minimapCtx.lineWidth = 2.5;
+    minimapCtx.lineWidth = 2.0;
     minimapCtx.beginPath();
     const [wx1, wz1] = toMap(-10, -32);
     const [wx2, wz2] = toMap(10, -32);
@@ -420,6 +465,83 @@ function drawMinimap() {
     minimapCtx.beginPath();
     minimapCtx.ellipse(lx, lz, 26 * scale, 18 * scale, 0, 0, Math.PI * 2);
     minimapCtx.fill();
+  }
+
+  // Dirt Trails + Main Highway Network
+  const trailPts =
+    biomeId === 'dahariz'
+      ? DAHARIZ_ROAD_POINTS
+      : biomeId === 'darbat'
+      ? DARBAT_ROAD_POINTS
+      : VALLEY_ROAD_POINTS;
+  if (trailPts.length > 1) {
+    minimapCtx.strokeStyle = 'rgba(210, 178, 126, 0.55)';
+    minimapCtx.lineWidth = 2.2;
+    minimapCtx.beginPath();
+    trailPts.forEach((pt, idx) => {
+      const [rx, rz] = toMap(pt.x, pt.y);
+      if (idx === 0) minimapCtx.moveTo(rx, rz);
+      else minimapCtx.lineTo(rx, rz);
+    });
+    minimapCtx.stroke();
+  }
+  if (biomeId === 'valley' && MAIN_ROAD_POINTS.length > 1) {
+    minimapCtx.strokeStyle = 'rgba(235, 232, 220, 0.72)';
+    minimapCtx.lineWidth = 3.2;
+    minimapCtx.beginPath();
+    MAIN_ROAD_POINTS.forEach((pt, idx) => {
+      const [rx, rz] = toMap(pt.x, pt.y);
+      if (idx === 0) minimapCtx.moveTo(rx, rz);
+      else minimapCtx.lineTo(rx, rz);
+    });
+    minimapCtx.stroke();
+  }
+
+  // Landmarks (gold diamonds)
+  const lmList = BIOME_LANDMARKS[biomeId] || [];
+  for (const lm of lmList) {
+    const [lx, lz] = toMap(lm.x, lm.z);
+    if (Math.hypot(lx - cx, lz - cy) <= r - 4) {
+      minimapCtx.fillStyle = lm.tag === 'CB' ? '#f59f45' : '#ffe28a';
+      minimapCtx.beginPath();
+      minimapCtx.moveTo(lx, lz - 3.8);
+      minimapCtx.lineTo(lx + 3.8, lz);
+      minimapCtx.lineTo(lx, lz + 3.8);
+      minimapCtx.lineTo(lx - 3.8, lz);
+      minimapCtx.closePath();
+      minimapCtx.fill();
+    }
+  }
+
+  // Active Waypoint Marker + Edge Compass Chevron
+  if (activeWaypoint) {
+    const [wx, wz] = toMap(activeWaypoint.x, activeWaypoint.z);
+    const dx = wx - cx;
+    const dz = wz - cy;
+    const distPx = Math.hypot(dx, dz);
+    const pulse = 5.5 + Math.sin(performance.now() * 0.008) * 1.6;
+    if (distPx <= r - 5) {
+      minimapCtx.strokeStyle = '#ff6b6b';
+      minimapCtx.lineWidth = 2;
+      minimapCtx.beginPath();
+      minimapCtx.arc(wx, wz, pulse, 0, Math.PI * 2);
+      minimapCtx.stroke();
+    } else {
+      const ang = Math.atan2(dz, dx);
+      const ex = cx + Math.cos(ang) * (r - 7);
+      const ey = cy + Math.sin(ang) * (r - 7);
+      minimapCtx.save();
+      minimapCtx.translate(ex, ey);
+      minimapCtx.rotate(ang);
+      minimapCtx.fillStyle = '#ff6b6b';
+      minimapCtx.beginPath();
+      minimapCtx.moveTo(5, 0);
+      minimapCtx.lineTo(-4, -3.5);
+      minimapCtx.lineTo(-4, 3.5);
+      minimapCtx.closePath();
+      minimapCtx.fill();
+      minimapCtx.restore();
+    }
   }
 
   // Deployed Trail Cameras (mint green dots)
@@ -1551,6 +1673,28 @@ function openPhoneApp(appId) {
     });
     card.appendChild(callCarBtn);
     phoneAppBody.appendChild(card);
+
+    // Waypoint selector for Reserve Landmarks
+    const wpCard = document.createElement('div');
+    wpCard.className = 'phone-card-item';
+    wpCard.innerHTML = `<strong>Landmarks &amp; Waypoints</strong><br><small style="opacity:0.8">Pin a destination on your radar:</small>`;
+    const lms = BIOME_LANDMARKS[getActiveBiomeId()] || [];
+    for (const lm of lms) {
+      const dist = Math.round(Math.hypot(lm.x - player.playerPos.x, lm.z - player.playerPos.z));
+      const wBtn = document.createElement('button');
+      wBtn.type = 'button';
+      const isActive = activeWaypoint?.name === lm.name;
+      wBtn.className = isActive ? 'btn-owned' : 'btn-secondary';
+      wBtn.style.marginTop = '4px';
+      wBtn.textContent = `${isActive ? '✓ ' : '📍 '}${lm.name} (${dist}m)`;
+      wBtn.addEventListener('click', () => {
+        activeWaypoint = isActive ? null : lm;
+        showTrailCamToast(activeWaypoint ? `📍 Waypoint: ${lm.name}` : '📍 Waypoint cleared');
+        openPhoneApp('compass');
+      });
+      wpCard.appendChild(wBtn);
+    }
+    phoneAppBody.appendChild(wpCard);
   } else if (appId === 'audio') {
     phoneAppTitle.textContent = 'Field Audio';
     const card = document.createElement('div');
@@ -2571,7 +2715,7 @@ function animate() {
       vfLens.textContent = lensStr;
     }
     const nextTarget = pState.targetAnimal
-      ? `${pState.targetAnimal.animal.variant ? `✨ ${pState.targetAnimal.animal.variant} ` : ''}${pState.targetAnimal.animal.name} • ${pState.targetAnimal.animal.behaviorLabel}`
+      ? `${pState.targetAnimal.animal.variant ? `✨ ${pState.targetAnimal.animal.variant} ` : ''}${pState.targetAnimal.animal.name} • ${pState.targetAnimal.animal.behaviorLabel} • ${Math.round(pState.targetAnimal.distance)}m`
       : '';
     vfReticle.classList.toggle('locked', !!pState.targetAnimal);
     if (nextTarget !== lastTargetText) {
