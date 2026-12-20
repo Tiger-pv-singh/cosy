@@ -2418,6 +2418,25 @@ export function createWildlife(scene, world) {
 
     spawnAnimal('otter', -6, 14, { speed: 1.75, spookRadius: 9.5, defaultBehavior: 'Exploring Pond Bank' });
     spawnAnimal('otter', 14, 10, { speed: 1.75, spookRadius: 9.5, defaultBehavior: 'Sunbathing Near Creek' });
+    spawnAnimal('swan', 110, 90, {
+      fixedPos: new THREE.Vector3(110, WATER_LEVEL - 0.04, 90),
+      speed: 0.95,
+      spookRadius: 7.5,
+      defaultBehavior: 'Gliding on Backwoods Lake',
+    });
+    spawnAnimal('duck', 105, 96, {
+      fixedPos: new THREE.Vector3(105, WATER_LEVEL - 0.04, 96),
+      speed: 1.2,
+      spookRadius: 7.0,
+      defaultBehavior: 'Paddling on Backwoods Lake',
+    });
+    spawnAnimal('heron', 92, 92, {
+      fixedPos: new THREE.Vector3(92, WATER_LEVEL - 0.24, 92),
+      wader: true,
+      speed: 0.7,
+      spookRadius: 8.5,
+      defaultBehavior: 'Stalking Lake Shallows',
+    });
 
     for (let i = 0; i < Math.min(4, world.logSpots.length); i++) {
       const lp = world.logSpots[i];

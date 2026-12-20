@@ -6,6 +6,8 @@ import {
   DARBAT_ROAD_POINTS,
   getActiveBiomeId,
   MAIN_ROAD_POINTS,
+  POND_CENTER,
+  POND_RADIUS,
   setActiveBiomeId,
   TIME_PRESETS,
   VALLEY_ROAD_POINTS,
@@ -361,7 +363,8 @@ function updateTrailCamCountLabel() {
 const BIOME_LANDMARKS = {
   valley: [
     { name: 'Base Cabin', tag: 'CB', x: -39, z: 46 },
-    { name: 'Mirror Pond', tag: 'MP', x: 0, z: 32 },
+    { name: 'Mirror Pond', tag: 'MP', x: 38, z: -24 },
+    { name: 'Backwoods Lake', tag: 'BL', x: 110, z: 92 },
     { name: 'N Lookout', tag: 'NL', x: 28, z: -208 },
     { name: 'E Wildflower Ridge', tag: 'ER', x: 202, z: 52 },
     { name: 'S Ranger Outpost', tag: 'SO', x: -42, z: 218 },
@@ -458,10 +461,14 @@ function drawMinimap() {
     minimapCtx.ellipse(lx, lz, 58 * scale, 46 * scale, -0.15, 0, Math.PI * 2);
     minimapCtx.fill();
   } else {
-    const [lx, lz] = toMap(0, 32);
-    minimapCtx.fillStyle = 'rgba(76, 152, 198, 0.52)';
+    const [lx, lz] = toMap(POND_CENTER.x, POND_CENTER.y);
+    minimapCtx.fillStyle = 'rgba(76, 152, 198, 0.58)';
     minimapCtx.beginPath();
-    minimapCtx.ellipse(lx, lz, 26 * scale, 18 * scale, 0, 0, Math.PI * 2);
+    minimapCtx.ellipse(lx, lz, POND_RADIUS * scale, POND_RADIUS * scale, 0, 0, Math.PI * 2);
+    minimapCtx.fill();
+    const [blx, blz] = toMap(110, 92);
+    minimapCtx.beginPath();
+    minimapCtx.ellipse(blx, blz, 22 * scale, 22 * scale, 0, 0, Math.PI * 2);
     minimapCtx.fill();
   }
 

@@ -463,17 +463,25 @@ export function getTerrainHeight(x, z) {
   }
 
   const distPond = Math.hypot(x - POND_CENTER.x, z - POND_CENTER.y);
-  if (distPond < POND_RADIUS + 6.5) {
-    const t = Math.max(0, 1 - distPond / (POND_RADIUS + 6.5));
-    const bank = Math.pow(t, 0.58);
-    h = THREE.MathUtils.lerp(h, -1.95, bank);
+  if (distPond < POND_RADIUS + 7.5) {
+    const t = Math.max(0, 1 - distPond / (POND_RADIUS + 7.5));
+    const bank = Math.pow(t, 0.36);
+    h = THREE.MathUtils.lerp(h, -2.05, bank);
+  }
+
+  // Second Scenic Backwoods Lake (110, 92) inside the East-South Highway Loop
+  const distLake = Math.hypot(x - 110, z - 92);
+  if (distLake < 28) {
+    const t = Math.max(0, 1 - distLake / 28);
+    const bank = Math.pow(t, 0.38);
+    h = THREE.MathUtils.lerp(h, -2.0, bank);
   }
 
   const creekDist = getCreekDistance(x, z);
-  if (creekDist < 6.4) {
-    const t = 1 - creekDist / 6.4;
-    const bank = Math.pow(t, 0.62);
-    h = THREE.MathUtils.lerp(h, -1.55, bank);
+  if (creekDist < 7.2) {
+    const t = 1 - creekDist / 7.2;
+    const bank = Math.pow(t, 0.42);
+    h = THREE.MathUtils.lerp(h, -1.65, bank);
   }
 
   const distBridge = Math.hypot(x - -14, z - 16);
@@ -1053,6 +1061,15 @@ export function createWorld(scene, biomeId = 'valley') {
   const water = new THREE.Mesh(waterGeo, waterMat);
   water.position.set(biomeId === 'valley' ? -12 : 0, WATER_LEVEL, biomeId === 'valley' ? 14 : 0);
   worldRoot.add(water);
+
+  let valleyLakeWater = null;
+  if (biomeId === 'valley') {
+    const lakeWaterGeo = new THREE.PlaneGeometry(66, 66, 16, 16);
+    lakeWaterGeo.rotateX(-Math.PI / 2);
+    valleyLakeWater = new THREE.Mesh(lakeWaterGeo, waterMat);
+    valleyLakeWater.position.set(110, WATER_LEVEL, 92);
+    worldRoot.add(valleyLakeWater);
+  }
 
   // Volumetric Canopy Sunbeams (soft additive light shafts filtering down through trees)
   const beamGroup = new THREE.Group();
@@ -3341,6 +3358,7 @@ export function createWorld(scene, biomeId = 'valley') {
   function update(dt, elapsed, focusPos) {
     grassUniforms.uTime.value = elapsed;
     water.position.y = WATER_LEVEL + Math.sin(elapsed * 1.4) * 0.02;
+    if (valleyLakeWater) valleyLakeWater.position.y = water.position.y;
     if (cabinLight) {
       cabinLight.intensity = baseCabinLightIntensity + Math.sin(elapsed * 7.5) * 0.16;
     }
