@@ -463,17 +463,17 @@ export function getTerrainHeight(x, z) {
   }
 
   const distPond = Math.hypot(x - POND_CENTER.x, z - POND_CENTER.y);
-  if (distPond < POND_RADIUS + 5.5) {
-    const t = Math.max(0, 1 - distPond / (POND_RADIUS + 5.5));
-    const smooth = t * t * (3 - 2 * t);
-    h = THREE.MathUtils.lerp(h, -1.7, smooth);
+  if (distPond < POND_RADIUS + 6.5) {
+    const t = Math.max(0, 1 - distPond / (POND_RADIUS + 6.5));
+    const bank = Math.pow(t, 0.58);
+    h = THREE.MathUtils.lerp(h, -1.95, bank);
   }
 
   const creekDist = getCreekDistance(x, z);
-  if (creekDist < 5.2) {
-    const t = 1 - creekDist / 5.2;
-    const smooth = t * t * (3 - 2 * t);
-    h = THREE.MathUtils.lerp(h, -1.15, smooth * 0.85);
+  if (creekDist < 6.4) {
+    const t = 1 - creekDist / 6.4;
+    const bank = Math.pow(t, 0.62);
+    h = THREE.MathUtils.lerp(h, -1.55, bank);
   }
 
   const distBridge = Math.hypot(x - -14, z - 16);
@@ -1003,7 +1003,7 @@ export function createWorld(scene, biomeId = 'valley') {
   // In Pinewood Valley, restrict water plane strictly to Mirror Pond & Creek basin so outer lowlands never flood
   const waterGeo =
     biomeId === 'valley'
-      ? new THREE.PlaneGeometry(155, 130, 28, 28)
+      ? new THREE.PlaneGeometry(180, 150, 32, 32)
       : new THREE.PlaneGeometry(size * 0.95, size * 0.95, 32, 32);
   waterGeo.rotateX(-Math.PI / 2);
   const waterMat = new THREE.MeshStandardMaterial({
@@ -1051,7 +1051,7 @@ export function createWorld(scene, biomeId = 'valley') {
       );
   };
   const water = new THREE.Mesh(waterGeo, waterMat);
-  water.position.set(biomeId === 'valley' ? -14 : 0, WATER_LEVEL, biomeId === 'valley' ? 12 : 0);
+  water.position.set(biomeId === 'valley' ? -12 : 0, WATER_LEVEL, biomeId === 'valley' ? 14 : 0);
   worldRoot.add(water);
 
   // Volumetric Canopy Sunbeams (soft additive light shafts filtering down through trees)
