@@ -225,7 +225,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
 // Offscreen Thumbnail Canvas (prevents full-res readPixels stalls & localStorage quota overflow)
@@ -239,16 +239,25 @@ const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerH
 
 function createEnvMap() {
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 64;
+  c.width = 256;
+  c.height = 128;
   const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, 64);
-  g.addColorStop(0.0, '#4c8bc9');
-  g.addColorStop(0.45, '#cbe6f5');
-  g.addColorStop(0.52, '#628a4f');
-  g.addColorStop(1.0, '#2b4228');
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0.0, '#3a76b8');
+  g.addColorStop(0.36, '#8ac0e6');
+  g.addColorStop(0.49, '#dfeef5');
+  g.addColorStop(0.52, '#5e7f48');
+  g.addColorStop(0.75, '#3b5732');
+  g.addColorStop(1.0, '#1e2c1b');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 64);
+  ctx.fillRect(0, 0, 256, 128);
+  // Subtle solar highlight lobe for realistic water/wet-stone/metal IBL reflections
+  const sg = ctx.createRadialGradient(178, 36, 2, 178, 36, 44);
+  sg.addColorStop(0, 'rgba(255, 248, 220, 0.95)');
+  sg.addColorStop(0.35, 'rgba(255, 226, 165, 0.35)');
+  sg.addColorStop(1, 'rgba(255, 220, 150, 0)');
+  ctx.fillStyle = sg;
+  ctx.fillRect(120, 0, 116, 80);
   const tex = new THREE.CanvasTexture(c);
   tex.mapping = THREE.EquirectangularReflectionMapping;
   tex.colorSpace = THREE.SRGBColorSpace;

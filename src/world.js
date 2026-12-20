@@ -627,6 +627,48 @@ function makeGroundDetailTexture() {
   return tex;
 }
 
+function makeFoliageDetailTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#c8cfc2';
+  ctx.fillRect(0, 0, 256, 256);
+  // Deep interstitial canopy crevices (micro-AO)
+  for (let i = 0; i < 240; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const r = 4 + Math.random() * 14;
+    const v = 105 + Math.floor(Math.random() * 55);
+    ctx.fillStyle = `rgba(${v - 8},${v},${v - 14},0.42)`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Crisp sunlit leaf/needle highlights
+  for (let i = 0; i < 520; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const rx = 3 + Math.random() * 7;
+    const ry = 1.5 + Math.random() * 3.5;
+    const ang = Math.random() * Math.PI;
+    const v = 195 + Math.floor(Math.random() * 58);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.fillStyle = `rgba(${v - 6},${v},${v - 14},0.55)`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function makeBarkTexture() {
   const c = document.createElement('canvas');
   c.width = 128;
@@ -925,33 +967,46 @@ export function createWorld(scene, biomeId = 'valley') {
 
   const groundDetailTex = makeGroundDetailTexture();
   const barkTex = makeBarkTexture();
+  const foliageTex = makeFoliageDetailTexture();
 
   const terrain = new THREE.Mesh(
     terrainGeo,
     new THREE.MeshStandardMaterial({
       vertexColors: true,
       map: groundDetailTex,
-      roughness: 0.94,
+      bumpMap: groundDetailTex,
+      bumpScale: 0.34,
+      roughness: 0.92,
       metalness: 0.0,
+      envMapIntensity: 0.35,
     })
   );
   terrain.receiveShadow = true;
   worldRoot.add(terrain);
 
-  const grassUniforms = { uTime: { value: 0 } };
+  const grassUniforms = {
+    uTime: { value: 0 },
+    uSunDir: { value: new THREE.Vector3(0.5, 0.78, 0.38).normalize() },
+    uSunColor: { value: new THREE.Color(0xfff5d6) },
+    uSkyHorizon: { value: new THREE.Color(0xbce0f0) },
+  };
 
-  // Subdivided Water Surface with Animated Ripple Shader
+  // Subdivided Water Surface with Animated Ripple + Schlick Fresnel + Sun Glint Shader
   const waterGeo = new THREE.PlaneGeometry(size * 0.95, size * 0.95, 64, 64);
   waterGeo.rotateX(-Math.PI / 2);
   const waterMat = new THREE.MeshStandardMaterial({
     color: biomeId === 'darbat' ? 0x1e9b8f : biomeId === 'dahariz' ? 0x3b7a78 : 0x2b6e78,
-    roughness: 0.08,
-    metalness: 0.45,
+    roughness: 0.07,
+    metalness: 0.42,
     transparent: true,
-    opacity: biomeId === 'darbat' ? 0.88 : 0.85,
+    opacity: biomeId === 'darbat' ? 0.86 : 0.83,
+    envMapIntensity: 1.15,
   });
   waterMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = grassUniforms.uTime;
+    shader.uniforms.uSunDir = grassUniforms.uSunDir;
+    shader.uniforms.uSunColor = grassUniforms.uSunColor;
+    shader.uniforms.uSkyHorizon = grassUniforms.uSkyHorizon;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime;')
       .replace(
@@ -968,10 +1023,76 @@ export function createWorld(scene, biomeId = 'valley') {
         `#include <begin_vertex>
          transformed.y += sin(position.x * 0.28 + uTime * 1.6) * 0.03 + cos(position.z * 0.31 + uTime * 1.4) * 0.025;`
       );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSunDir;\nuniform vec3 uSunColor;\nuniform vec3 uSkyHorizon;')
+      .replace(
+        '#include <dithering_fragment>',
+        `vec3 wV = normalize(vViewPosition);
+         vec3 wN = normalize(vNormal);
+         float fresnel = pow(1.0 - clamp(dot(wN, wV), 0.0, 1.0), 4.0);
+         vec3 wSunView = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
+         vec3 wH = normalize(wSunView + wV);
+         float wSpec = pow(clamp(dot(wN, wH), 0.0, 1.0), 96.0);
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, uSkyHorizon, fresnel * 0.52) + uSunColor * wSpec * 0.72;
+         gl_FragColor.a = clamp(gl_FragColor.a + fresnel * 0.14, 0.0, 0.96);
+         #include <dithering_fragment>`
+      );
   };
   const water = new THREE.Mesh(waterGeo, waterMat);
   water.position.y = WATER_LEVEL;
   worldRoot.add(water);
+
+  // Volumetric Canopy Sunbeams (soft additive light shafts filtering down through trees)
+  const beamGroup = new THREE.Group();
+  const beamMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: grassUniforms.uSunColor,
+      uOpacity: { value: 0.045 },
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vN;
+      varying vec3 vV;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      varying vec3 vN;
+      varying vec3 vV;
+      void main() {
+        float edgeFade = pow(abs(dot(normalize(vN), normalize(vV))), 1.8);
+        float vertFade = smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.45, vUv.y);
+        gl_FragColor = vec4(uColor, edgeFade * vertFade * uOpacity);
+      }
+    `,
+  });
+  const beamGeo = new THREE.CylinderGeometry(1.1, 4.8, 38, 12, 1, true);
+  const beamOffsets = [
+    [-16, 16, -14],
+    [18, 17, -12],
+    [-8, 18, 16],
+    [22, 16, 18],
+    [0, 19, -24],
+    [-26, 16, 4],
+  ];
+  for (const [bx, by, bz] of beamOffsets) {
+    const bm = new THREE.Mesh(beamGeo, beamMat);
+    bm.position.set(bx, by, bz);
+    beamGroup.add(bm);
+  }
+  worldRoot.add(beamGroup);
 
   // Sunlit Floating Dust / Pollen Particles
   const dustCount = 160;
@@ -2019,10 +2140,29 @@ export function createWorld(scene, biomeId = 'valley') {
       worldRoot.add(rg);
     }
 
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x593d2b, map: barkTex, roughness: 0.9 });
-    const birchMat = new THREE.MeshStandardMaterial({ color: 0xdfd8c7, map: barkTex, roughness: 0.85 });
+    const addBarkAoShader = (mat) => {
+      mat.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying float vBarkAo;')
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+             vBarkAo = mix(0.55, 1.0, clamp(position.y / 1.5, 0.0, 1.0));`
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying float vBarkAo;')
+          .replace('#include <dithering_fragment>', `gl_FragColor.rgb *= vBarkAo;\n#include <dithering_fragment>`);
+      };
+      return mat;
+    };
+    const trunkMat = addBarkAoShader(
+      new THREE.MeshStandardMaterial({ color: 0x593d2b, map: barkTex, bumpMap: barkTex, bumpScale: 0.18, roughness: 0.88 })
+    );
+    const birchMat = addBarkAoShader(
+      new THREE.MeshStandardMaterial({ color: 0xdfd8c7, map: barkTex, bumpMap: barkTex, bumpScale: 0.16, roughness: 0.84 })
+    );
 
-    // Helper: merge multiple BufferGeometries (non-indexed pos+normal) for InstancedMesh batching
+    // Helper: merge multiple BufferGeometries (non-indexed pos+normal+uv) for InstancedMesh batching
     function mergeSimpleGeos(geos) {
       const nonIdx = geos.map((g) => {
         const ng = g.index ? g.toNonIndexed() : g;
@@ -2033,18 +2173,31 @@ export function createWorld(scene, biomeId = 'valley') {
       for (const g of nonIdx) totalVerts += g.attributes.position.count;
       const pos = new Float32Array(totalVerts * 3);
       const norm = new Float32Array(totalVerts * 3);
+      const uv = new Float32Array(totalVerts * 2);
       let offset = 0;
+      let uvOffset = 0;
       for (const g of nonIdx) {
         const p = g.attributes.position.array;
         const n = g.attributes.normal.array;
+        const count = g.attributes.position.count;
         pos.set(p, offset);
         norm.set(n, offset);
+        if (g.attributes.uv) {
+          uv.set(g.attributes.uv.array, uvOffset);
+        } else {
+          for (let k = 0; k < count; k++) {
+            uv[uvOffset + k * 2] = p[k * 3] * 0.4 + 0.5;
+            uv[uvOffset + k * 2 + 1] = p[k * 3 + 1] * 0.4 + p[k * 3 + 2] * 0.4 + 0.5;
+          }
+        }
         offset += p.length;
+        uvOffset += count * 2;
         if (g !== geos[0]) g.dispose();
       }
       const out = new THREE.BufferGeometry();
       out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       out.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+      out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       return out;
     }
 
@@ -2065,19 +2218,32 @@ export function createWorld(scene, biomeId = 'valley') {
       return geo;
     }
 
-    // Wind sway material hook for instanced canopies
+    // Wind sway + Crevice AO + Subsurface Scattering (SSS) material hook for instanced foliage
     function addCanopyWindShader(mat, amp = 0.08, heightBase = 2.2) {
       mat.onBeforeCompile = (shader) => {
         shader.uniforms.uTime = grassUniforms.uTime;
+        shader.uniforms.uSunDir = grassUniforms.uSunDir;
+        shader.uniforms.uSunColor = grassUniforms.uSunColor;
         shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nuniform float uTime;')
+          .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying float vFolAo;')
           .replace(
             '#include <begin_vertex>',
             `#include <begin_vertex>
              float hf = clamp((position.y - ${heightBase.toFixed(2)}) / 4.5, 0.0, 1.0);
+             vFolAo = mix(0.62, 1.08, clamp((position.y - ${(heightBase * 0.6).toFixed(2)}) / 3.2, 0.0, 1.0));
              vec4 ip = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
              transformed.x += sin(uTime * 1.15 + ip.x * 0.14 + ip.z * 0.11 + position.y * 0.3) * ${amp.toFixed(3)} * hf;
              transformed.z += cos(uTime * 0.95 + ip.z * 0.16 - ip.x * 0.09) * ${(amp * 0.65).toFixed(3)} * hf;`
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform vec3 uSunDir;\nuniform vec3 uSunColor;\nvarying float vFolAo;')
+          .replace(
+            '#include <dithering_fragment>',
+            `gl_FragColor.rgb *= vFolAo;
+             vec3 sssSun = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
+             float sss = pow(clamp(dot(normalize(vViewPosition), -sssSun), 0.0, 1.0), 2.5);
+             gl_FragColor.rgb += diffuseColor.rgb * uSunColor * (sss * 0.36 + 0.03);
+             #include <dithering_fragment>`
           );
       };
       return mat;
@@ -2175,21 +2341,35 @@ export function createWorld(scene, biomeId = 'valley') {
     };
 
     const pineCanopyMat = addCanopyWindShader(
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 }),
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: foliageTex,
+        bumpMap: foliageTex,
+        bumpScale: 0.16,
+        roughness: 0.72,
+        envMapIntensity: 0.65,
+      }),
       0.075,
       2.2
     );
     const leafCanopyMat = addCanopyWindShader(
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.80 }),
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: foliageTex,
+        bumpMap: foliageTex,
+        bumpScale: 0.16,
+        roughness: 0.68,
+        envMapIntensity: 0.72,
+      }),
       0.095,
       2.2
     );
 
     const treeBuckets = [
-      { ...buildTreeArchetype(0), trunkMat, canopyMat: pineCanopyMat, palette: [0x2a5432, 0x315f38, 0x25492c, 0x386a3f], matrices: [], colors: [] },
-      { ...buildTreeArchetype(1), trunkMat, canopyMat: leafCanopyMat, palette: [0x4c853c, 0x5c9142, 0x437637, 0x6f9b44], matrices: [], colors: [] },
-      { ...buildTreeArchetype(2), trunkMat: birchMat, canopyMat: leafCanopyMat, palette: [0x76a346, 0xc98a38, 0x91ad44, 0x629642], matrices: [], colors: [] },
-      { ...buildTreeArchetype(3), trunkMat, canopyMat: pineCanopyMat, palette: [0x2c5a3e, 0x346444, 0x244c34, 0x3d704a], matrices: [], colors: [] },
+      { ...buildTreeArchetype(0), trunkMat, canopyMat: pineCanopyMat, palette: [0x2a5432, 0x315f38, 0x25492c, 0x386a3f, 0x2f5a3a, 0x3f6e42], matrices: [], colors: [] },
+      { ...buildTreeArchetype(1), trunkMat, canopyMat: leafCanopyMat, palette: [0x4c853c, 0x5c9142, 0x437637, 0x6f9b44, 0x558a3e, 0x7da146], matrices: [], colors: [] },
+      { ...buildTreeArchetype(2), trunkMat: birchMat, canopyMat: leafCanopyMat, palette: [0x76a346, 0xc98a38, 0x91ad44, 0x629642, 0xb89640, 0x82aa4c], matrices: [], colors: [] },
+      { ...buildTreeArchetype(3), trunkMat, canopyMat: pineCanopyMat, palette: [0x2c5a3e, 0x346444, 0x244c34, 0x3d704a, 0x295437, 0x46764c], matrices: [], colors: [] },
     ];
 
     // Natural grove centers (clustered forest edges + open photography clearings across wider open world)
@@ -2355,7 +2535,17 @@ export function createWorld(scene, biomeId = 'valley') {
       (() => { const g = makeDisplacedIco(0.42, 1, 4.3, 0.75); g.translate(0.35, -0.06, 0.2); return g; })(),
       (() => { const g = makeDisplacedIco(0.40, 1, 6.5, 0.76); g.translate(-0.32, -0.08, -0.18); return g; })(),
     ]);
-    const bushMat = addCanopyWindShader(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 }), 0.04, 0.0);
+    const bushMat = addCanopyWindShader(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: foliageTex,
+        bumpMap: foliageTex,
+        bumpScale: 0.14,
+        roughness: 0.74,
+      }),
+      0.04,
+      0.0
+    );
     const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, 175);
     bushInst.castShadow = true;
     bushInst.receiveShadow = true;
@@ -2418,21 +2608,34 @@ export function createWorld(scene, biomeId = 'valley') {
       (() => { const g = new THREE.ConeGeometry(0.038, 0.38, 3); g.rotateZ(0.24); g.translate(0.06, 0.19, 0.03); return g; })(),
       (() => { const g = new THREE.ConeGeometry(0.040, 0.40, 3); g.rotateZ(-0.22); g.rotateY(1.1); g.translate(-0.05, 0.20, -0.04); return g; })(),
     ]);
-    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.76 });
     bladeMat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = grassUniforms.uTime;
+      shader.uniforms.uSunDir = grassUniforms.uSunDir;
+      shader.uniforms.uSunColor = grassUniforms.uSunColor;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;')
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying float vGrassAo;')
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
            float hFactor = clamp(position.y / 0.45, 0.0, 1.0);
+           vGrassAo = mix(0.54, 1.12, hFactor);
            vec4 instPos = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
            transformed.x += sin(uTime * 1.8 + instPos.x * 0.35 + instPos.z * 0.25) * 0.095 * hFactor;`
         );
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uSunDir;\nuniform vec3 uSunColor;\nvarying float vGrassAo;')
+        .replace(
+          '#include <dithering_fragment>',
+          `gl_FragColor.rgb *= vGrassAo;
+           vec3 gSun = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
+           float gSss = pow(clamp(dot(normalize(vViewPosition), -gSun), 0.0, 1.0), 2.5);
+           gl_FragColor.rgb += diffuseColor.rgb * uSunColor * (gSss * 0.34 + 0.03);
+           #include <dithering_fragment>`
+        );
     };
     const grassMesh = new THREE.InstancedMesh(tuftGeo, bladeMat, grassCount);
-    const grassPalette = [0x5e9443, 0x6ca249, 0x4f843a, 0x7aa64e];
+    const grassPalette = [0x5e9443, 0x6ca249, 0x4f843a, 0x7aa64e, 0x899f47, 0x487a35];
     const dummy = new THREE.Object3D();
     let placedGrass = 0;
     for (let i = 0; i < 7600 && placedGrass < grassCount; i++) {
@@ -2443,8 +2646,8 @@ export function createWorld(scene, biomeId = 'valley') {
       const gy = getTerrainHeight(gx, gz);
       if (gy < WATER_LEVEL + 0.18) continue;
       dummy.position.set(gx, gy, gz);
-      dummy.rotation.y = rand() * Math.PI * 2;
-      dummy.scale.set(0.85 + rand() * 0.55, 0.75 + rand() * 0.8, 0.85 + rand() * 0.55);
+      dummy.rotation.set((rand() - 0.5) * 0.16, rand() * Math.PI * 2, (rand() - 0.5) * 0.16);
+      dummy.scale.set(0.75 + rand() * 0.65, 0.68 + rand() * 0.92, 0.75 + rand() * 0.65);
       dummy.updateMatrix();
       grassMesh.setMatrixAt(placedGrass, dummy.matrix);
       grassMesh.setColorAt(placedGrass, tmpColor.setHex(grassPalette[Math.floor(rand() * grassPalette.length)]));
@@ -2454,6 +2657,32 @@ export function createWorld(scene, biomeId = 'valley') {
     grassMesh.instanceMatrix.needsUpdate = true;
     if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
     worldRoot.add(grassMesh);
+
+    // Instanced Forest-Floor Leaf Litter & Pine Needles (breaks up uniform green floor)
+    const litterGeo = new THREE.IcosahedronGeometry(0.24, 0);
+    litterGeo.scale(1.3, 0.08, 0.95);
+    const litterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 });
+    const litterInst = new THREE.InstancedMesh(litterGeo, litterMat, 560);
+    const litterPalette = [0x6f5534, 0x876438, 0x5c4b2f, 0x9b723b, 0x4f5c30];
+    let placedLitter = 0;
+    for (let i = 0; i < 1200 && placedLitter < 560; i++) {
+      const lx = (rand() - 0.5) * 320;
+      const lz = (rand() - 0.5) * 320;
+      if (getRoadDistance(lx, lz) < 4.5 || isDeepWater(lx, lz)) continue;
+      const ly = getTerrainHeight(lx, lz);
+      if (ly < WATER_LEVEL + 0.2) continue;
+      dummy.position.set(lx, ly + 0.015, lz);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      dummy.scale.set(0.8 + rand() * 1.1, 1.0, 0.8 + rand() * 1.1);
+      dummy.updateMatrix();
+      litterInst.setMatrixAt(placedLitter, dummy.matrix);
+      litterInst.setColorAt(placedLitter, tmpColor.setHex(litterPalette[Math.floor(rand() * litterPalette.length)]));
+      placedLitter++;
+    }
+    litterInst.count = placedLitter;
+    litterInst.instanceMatrix.needsUpdate = true;
+    if (litterInst.instanceColor) litterInst.instanceColor.needsUpdate = true;
+    worldRoot.add(litterInst);
 
     // Instanced Forest Ferns
     const fernFronds = [];
@@ -2467,8 +2696,19 @@ export function createWorld(scene, biomeId = 'valley') {
       fernFronds.push(fg);
     }
     const fernGeo = mergeSimpleGeos(fernFronds);
-    const fernMat = addCanopyWindShader(new THREE.MeshStandardMaterial({ color: 0x457d3b, roughness: 0.82 }), 0.05, 0.0);
+    const fernMat = addCanopyWindShader(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: foliageTex,
+        bumpMap: foliageTex,
+        bumpScale: 0.12,
+        roughness: 0.72,
+      }),
+      0.05,
+      0.0
+    );
     const fernInst = new THREE.InstancedMesh(fernGeo, fernMat, 300);
+    const fernPalette = [0x457d3b, 0x528d40, 0x3b6e35, 0x629647];
     let placedFerns = 0;
     for (let i = 0; i < 950 && placedFerns < 300; i++) {
       const fx = (rand() - 0.5) * 340;
@@ -2478,13 +2718,16 @@ export function createWorld(scene, biomeId = 'valley') {
       const fy = getTerrainHeight(fx, fz);
       if (fy < WATER_LEVEL + 0.12) continue;
       dummy.position.set(fx, fy, fz);
-      dummy.rotation.y = rand() * Math.PI * 2;
-      dummy.scale.setScalar(0.75 + rand() * 0.65);
+      dummy.rotation.set((rand() - 0.5) * 0.12, rand() * Math.PI * 2, (rand() - 0.5) * 0.12);
+      dummy.scale.set(0.75 + rand() * 0.75, 0.7 + rand() * 0.65, 0.75 + rand() * 0.75);
       dummy.updateMatrix();
-      fernInst.setMatrixAt(placedFerns++, dummy.matrix);
+      fernInst.setMatrixAt(placedFerns, dummy.matrix);
+      fernInst.setColorAt(placedFerns, tmpColor.setHex(fernPalette[Math.floor(rand() * fernPalette.length)]));
+      placedFerns++;
     }
     fernInst.count = placedFerns;
     fernInst.instanceMatrix.needsUpdate = true;
+    if (fernInst.instanceColor) fernInst.instanceColor.needsUpdate = true;
     worldRoot.add(fernInst);
 
     // Instanced Water-Edge Reeds & Cattails (Mirror Pond & Creek Edges)
@@ -2943,20 +3186,23 @@ export function createWorld(scene, biomeId = 'valley') {
     sky.uniforms.sunDir.value.copy(preset.sunPos).normalize();
     sky.uniforms.sunColor.value.setHex(preset.sunColor);
     sky.uniforms.warmAmt.value = preset.id === 'golden' ? 0.95 : preset.id === 'dusk' ? 0.55 : preset.id === 'morning' ? 0.6 : 0.25;
-    // Gentle aerial perspective linear fog (tighter in Misty Fog or Khareef Rain!)
-    let fogNear = preset.id === 'morning' ? 75 : preset.id === 'dusk' ? 85 : 115;
-    let fogFar = preset.id === 'morning' ? 360 : preset.id === 'dusk' ? 340 : 490;
-    if (activeWeatherId === 'mist') {
-      fogNear = 28;
-      fogFar = 165;
-    } else if (activeWeatherId === 'rain') {
-      fogNear = 36;
-      fogFar = 205;
-    }
-    scene.fog = new THREE.Fog(preset.fog, fogNear, fogFar);
+    // Smooth exponential aerial perspective fog (FogExp2 matched to horizon)
+    let fogDensity = preset.fogDensity || 0.0028;
+    if (activeWeatherId === 'mist') fogDensity = 0.0115;
+    else if (activeWeatherId === 'rain') fogDensity = 0.0085;
+    scene.fog = new THREE.FogExp2(preset.fog, fogDensity);
     sunLight.color.setHex(preset.sunColor);
     sunLight.intensity = activeWeatherId === 'rain' ? preset.sunIntensity * 0.72 : preset.sunIntensity;
     currentSunDir.copy(preset.sunPos);
+    grassUniforms.uSunDir.value.copy(preset.sunPos).normalize();
+    grassUniforms.uSunColor.value.setHex(preset.sunColor);
+    grassUniforms.uSkyHorizon.value.setHex(preset.skyHorizon);
+    beamMat.uniforms.uOpacity.value =
+      activeWeatherId === 'rain' || preset.id === 'dusk'
+        ? 0.0
+        : preset.id === 'golden' || preset.id === 'morning'
+        ? 0.082
+        : 0.038;
     sunLight.position.copy(currentSunDir);
     sunDisc.position.copy(preset.sunPos).normalize().multiplyScalar(540);
     sunDisc.material.color.setHex(preset.sunColor);
@@ -3005,6 +3251,12 @@ export function createWorld(scene, biomeId = 'valley') {
     }
 
     if (focusPos) {
+      beamGroup.position.set(focusPos.x, 0, focusPos.z);
+      beamGroup.rotation.set(
+        THREE.MathUtils.clamp(-grassUniforms.uSunDir.value.z * 0.38, -0.45, 0.45),
+        0,
+        THREE.MathUtils.clamp(grassUniforms.uSunDir.value.x * 0.38, -0.45, 0.45)
+      );
       dustPoints.position.set(focusPos.x, 0, focusPos.z);
       const dArr = dustGeo.attributes.position.array;
       for (let i = 0; i < dustCount; i++) {
