@@ -59,6 +59,11 @@ export const SPECIES_CATALOG = [
   { id: 'otter', biome: 'valley', name: 'River Otter', rarity: 'Uncommon', basePay: 46, description: 'Sleek whiskered swimmer sliding along the mossy banks of Mirror Pond.' },
   { id: 'oryx', biome: 'darbat', name: 'Arabian Oryx', rarity: 'Rare', basePay: 98, description: 'Iconic snow-white desert antelope with a dark face mask and twin spear-like horns.' },
   { id: 'caracal', biome: 'dahariz', name: 'Desert Caracal', rarity: 'Rare', basePay: 92, description: 'Agile tawny wildcat with tall jet-black ear tufts prowling the palm dunes.' },
+  // Open-World Expansion Wildlife (47 Total!)
+  { id: 'snowyowl', biome: 'valley', name: 'Snowy Owl', rarity: 'Rare', basePay: 86, description: 'Ghost-white northern owl with golden eyes perched near quiet outer ridge clearings.' },
+  { id: 'redstag', biome: 'valley', name: 'Red Stag', rarity: 'Rare', basePay: 94, description: 'Crowned woodland stag with wide branching antlers roaming the deep backwoods.' },
+  { id: 'jackal', biome: 'dahariz', name: 'Golden Jackal', rarity: 'Uncommon', basePay: 58, description: 'Agile dusk-prowling coastal canid trotting across the outer dunes and khawr flats.' },
+  { id: 'pelican', biome: 'darbat', name: 'Dalmatian Pelican', rarity: 'Rare', basePay: 90, description: 'Giant pale waterbird with a warm amber throat pouch resting along the Wadi Darbat lagoon.' },
 ];
 
 function mat(color, roughness = 0.78) {
@@ -1671,7 +1676,7 @@ export function createWildlife(scene, world) {
   });
 
   // Pooled Ground Animal Footprints / Tracks (allows tracking rare mammals!)
-  const TRACK_SPECIES = new Set(['leopard', 'wolf', 'deer', 'moose', 'bear', 'ibex', 'camel', 'fox', 'arabianfox', 'lynx', 'oryx', 'caracal']);
+  const TRACK_SPECIES = new Set(['leopard', 'wolf', 'deer', 'moose', 'bear', 'ibex', 'camel', 'fox', 'arabianfox', 'lynx', 'oryx', 'caracal', 'redstag', 'jackal']);
   const trackPool = [];
   const TRACK_MAX = 72;
   let trackCursor = 0;
@@ -1738,6 +1743,10 @@ export function createWildlife(scene, world) {
     else if (speciesId === 'otter') built = buildGlbAnimal('otter.glb', 0.42, 0.45, 1.08);
     else if (speciesId === 'oryx') built = buildGlbAnimal('oryx.glb', 1.65, 0.82, 1.12);
     else if (speciesId === 'caracal') built = buildGlbAnimal('caracal.glb', 0.90, 0.55, 1.08);
+    else if (speciesId === 'snowyowl') built = buildGlbAnimal('snowyowl.glb', 0.68, 0.36, 1.12);
+    else if (speciesId === 'redstag') built = buildGlbAnimal('redstag.glb', 1.98, 0.88, 1.1);
+    else if (speciesId === 'jackal') built = buildGlbAnimal('jackal.glb', 0.83, 0.55, 1.08);
+    else if (speciesId === 'pelican') built = buildGlbAnimal('pelican.glb', 0.98, 0.62, 1.15);
     else if (speciesId === 'arabianfox') built = buildFox(0xd9a15f, 1.3);
     else if (speciesId === 'leopard') built = buildArabianLeopard();
     else if (speciesId === 'ibex') built = buildNubianIbex();
@@ -2134,6 +2143,16 @@ export function createWildlife(scene, world) {
       spookRadius: 12,
       defaultBehavior: 'Grazing Far Valley Grass',
     });
+    spawnAnimal('pelican', 22, 18, {
+      speed: 0.9,
+      spookRadius: 10.5,
+      defaultBehavior: 'Resting by Wadi Lagoon',
+    });
+    spawnAnimal('pelican', -26, 44, {
+      speed: 0.9,
+      spookRadius: 10.5,
+      defaultBehavior: 'Preening Near Water Edge',
+    });
   } else if (isDahariz) {
     // ==========================================================
     // KHOR AL DAHARIZ (SALALAH, OMAN) — REALISTIC SPACED WILDLIFE
@@ -2378,6 +2397,16 @@ export function createWildlife(scene, world) {
       spookRadius: 12.5,
       defaultBehavior: 'Crossing Outer Sandbar',
     });
+    spawnAnimal('jackal', -84, -46, {
+      speed: 2.55,
+      spookRadius: 14.5,
+      defaultBehavior: 'Trotting Along Outer Khawr Dunes',
+    });
+    spawnAnimal('jackal', 74, -22, {
+      speed: 2.55,
+      spookRadius: 14.5,
+      defaultBehavior: 'Scouting Coastal Scrub',
+    });
   } else {
     // ==========================================================
     // PINEWOOD VALLEY — FULL ROAMING ECOSYSTEM (22 SPECIES)
@@ -2391,6 +2420,10 @@ export function createWildlife(scene, world) {
     spawnAnimal('fox', -195, -125, { speed: 2.45, spookRadius: 11.5, defaultBehavior: 'Hunting Far West Hollow' });
     spawnAnimal('fox', 85, 225, { speed: 2.45, spookRadius: 11.5, defaultBehavior: 'Stalking South Meadow' });
     spawnAnimal('lynx', 36, -185, { speed: 2.45, spookRadius: 15.5, defaultBehavior: 'Stalking Firewatch Pines' });
+    spawnAnimal('redstag', 186, 58, { speed: 2.1, spookRadius: 15.0, defaultBehavior: 'Bugling on Wildflower Ridge' });
+    spawnAnimal('redstag', -142, -168, { speed: 2.1, spookRadius: 15.0, defaultBehavior: 'Grazing Deep North Timberline' });
+    spawnAnimal('snowyowl', 38, -192, { stationary: true, spookRadius: 11.5, defaultBehavior: 'Perched Watching Clearing' });
+    spawnAnimal('snowyowl', -182, -56, { stationary: true, spookRadius: 11.5, defaultBehavior: 'Silent Watch in Mossy Canyon' });
     spawnAnimal('lynx', -210, -140, { speed: 2.45, spookRadius: 15.5, defaultBehavior: 'Prowling Back Northwoods' });
     spawnAnimal('lynx', 220, 115, { speed: 2.45, spookRadius: 15.5, defaultBehavior: 'Watching Far East Ridge' });
     spawnAnimal('wolf', -160, -45, { speed: 2.65, spookRadius: 16.0, defaultBehavior: 'Patrolling West Canyon' });
@@ -2858,7 +2891,7 @@ export function createWildlife(scene, world) {
   }
 
   function update(dt, elapsed, playerPos, isSneaking, stealthMult, carPos, carSpeed, timeId = 'sunny') {
-    const isPredator = (id) => id === 'fox' || id === 'arabianfox' || id === 'wolf' || id === 'leopard' || id === 'lynx' || id === 'caracal';
+    const isPredator = (id) => id === 'fox' || id === 'arabianfox' || id === 'wolf' || id === 'leopard' || id === 'lynx' || id === 'caracal' || id === 'jackal';
     const isPrey = (id) => id === 'rabbit' || id === 'plover' || id === 'raccoon';
     const colliders = world.colliders || [];
 

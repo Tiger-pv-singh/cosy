@@ -48,6 +48,9 @@ const pauseTimeEl = document.getElementById('pause-time');
 const btnPauseWeather = document.getElementById('btn-pause-weather');
 const btnPauseRadar = document.getElementById('btn-pause-radar');
 const btnPauseAudio = document.getElementById('btn-pause-audio');
+const btnPauseQuality = document.getElementById('btn-pause-quality');
+const btnPauseExport = document.getElementById('btn-pause-export');
+const btnPauseImport = document.getElementById('btn-pause-import');
 const btnPauseGuide = document.getElementById('btn-pause-guide');
 const btnPauseCoop = document.getElementById('btn-pause-coop');
 const btnStartCoop = document.getElementById('btn-start-coop');
@@ -104,6 +107,8 @@ const viewfinder = document.getElementById('viewfinder');
 const vfReticle = document.getElementById('vf-reticle');
 const vfTargetName = document.getElementById('vf-target-name');
 const vfLens = document.getElementById('vf-lens');
+const vfApertureEl = document.getElementById('vf-aperture');
+const vfLevelBar = document.querySelector('#vf-level .vf-level-bar');
 const vfTimeBadge = document.getElementById('vf-time-badge');
 const shutterFlash = document.getElementById('shutter-flash');
 
@@ -672,6 +677,8 @@ function loadSave() {
         vehicleColor: typeof parsed.vehicleColor === 'string' ? parsed.vehicleColor : '#3f5e45',
         records: parsed.records && typeof parsed.records === 'object' ? parsed.records : {},
         appearance: parsed.appearance && typeof parsed.appearance === 'object' ? { ...DEFAULT_APPEARANCE, ...parsed.appearance } : { ...DEFAULT_APPEARANCE },
+        discoveredLandmarks: Array.isArray(parsed.discoveredLandmarks) ? parsed.discoveredLandmarks.filter((k) => typeof k === 'string') : [],
+        graphicsQuality: typeof parsed.graphicsQuality === 'string' ? parsed.graphicsQuality : 'high',
         album: sanitizeAlbum(parsed.album),
       };
     }
@@ -691,6 +698,8 @@ function loadSave() {
     xp: 0,
     completedMissions: [],
     trailCamLog: [],
+    discoveredLandmarks: [],
+    graphicsQuality: 'high',
     album: {},
   };
 }
@@ -710,6 +719,61 @@ const playerAvatar = createAvatar(saveState.appearance);
 playerAvatar.setCameraRig(cachedGear);
 scene.add(playerAvatar.group);
 playerAvatar.group.visible = false;
+
+// Graphics Quality helper (High / Balanced / Low)
+const QUALITY_MODES = ['high', 'balanced', 'low'];
+function applyGraphicsQuality(mode) {
+  const m = QUALITY_MODES.includes(mode) ? mode : 'high';
+  saveState.graphicsQuality = m;
+  const maxDpr = m === 'high' ? 1.5 : m === 'balanced' ? 1.0 : 0.78;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+  renderer.shadowMap.enabled = m !== 'low';
+  renderer.shadowMap.needsUpdate = true;
+}
+applyGraphicsQuality(saveState.graphicsQuality || 'high');
+
+// Camera Aperture / DoF toggle (Z key) & AF lock-on audio beep
+const APERTURE_MODES = [
+  { label: 'f/1.8 Soft', soft: true },
+  { label: 'f/4 Balanced', soft: false },
+  { label: 'f/8 Sharp', soft: false },
+];
+let apertureIdx = 1;
+let lastAfLockedId = null;
+let afAudioCtx = null;
+function playAfBeep() {
+  if (audio.isMuted) return;
+  try {
+    if (!afAudioCtx) afAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = afAudioCtx.createOscillator();
+    const gain = afAudioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1480, afAudioCtx.currentTime);
+    osc.frequency.setValueAtTime(1760, afAudioCtx.currentTime + 0.045);
+    gain.gain.setValueAtTime(0.055, afAudioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, afAudioCtx.currentTime + 0.11);
+    osc.connect(gain);
+    gain.connect(afAudioCtx.destination);
+    osc.start();
+    osc.stop(afAudioCtx.currentTime + 0.12);
+  } catch { /* ignore */ }
+}
+
+// Pooled 4x4 Driving Dust Trail Particles
+const DUST_POOL_SIZE = 28;
+const carDustGeo = new THREE.SphereGeometry(0.28, 6, 5);
+const carDustPool = [];
+let carDustCursor = 0;
+let carDustTimer = 0;
+for (let i = 0; i < DUST_POOL_SIZE; i++) {
+  const m = new THREE.MeshBasicMaterial({ color: 0xc8b896, transparent: true, opacity: 0, depthWrite: false });
+  const mesh = new THREE.Mesh(carDustGeo, m);
+  mesh.visible = false;
+  scene.add(mesh);
+  carDustPool.push({ mesh, mat: m, age: 9, vy: 0.45 });
+}
+let onFirewatchDeck = false;
+let lastTowerGroundPos = null;
 
 // Lazy-initialized Live 3D Mirror Preview Renderer
 let mirrorRenderer = null;
@@ -872,6 +936,10 @@ function refreshPauseUI() {
   if (btnPauseWeather) btnPauseWeather.innerHTML = `${ico('cloudRain', 14)}Weather: ${WEATHER_MODES[weatherIndex].label.replace(/^[^\s]+\s/, '')}`;
   if (btnPauseRadar) btnPauseRadar.innerHTML = `${ico('map', 14)}Radar: ${showMinimap ? 'ON' : 'OFF'}`;
   if (btnPauseAudio) btnPauseAudio.innerHTML = `${ico(audio.isMuted ? 'mute' : 'volume', 14)}Sound: ${audio.isMuted ? 'MUTED' : 'ON'}`;
+  if (btnPauseQuality) {
+    const q = saveState.graphicsQuality || 'high';
+    btnPauseQuality.textContent = `Quality: ${q.charAt(0).toUpperCase() + q.slice(1)}`;
+  }
 }
 
 function lockCursor() {
@@ -1393,6 +1461,18 @@ function handleInteract() {
     openModal('rest');
   } else if (currentNearby.id === 'mirror') {
     openModal('mirror');
+  } else if (currentNearby.id === 'climb_tower') {
+    if (!onFirewatchDeck) {
+      lastTowerGroundPos = currentNearby.groundPos.clone();
+      player.playerPos.copy(currentNearby.deckPos);
+      onFirewatchDeck = true;
+      showTrailCamToast('🗼 North Firewatch Perch — Press E near rail to descend');
+    } else {
+      player.playerPos.copy(lastTowerGroundPos || currentNearby.groundPos);
+      onFirewatchDeck = false;
+      showTrailCamToast('Descended Firewatch Tower');
+    }
+    audio.playDoorThud();
   } else if (currentNearby.id === 'enter_car') {
     if (isAiming) toggleAim(false);
     player.setDriving(true);
@@ -1504,6 +1584,38 @@ btnPauseRadar?.addEventListener('click', () => {
 btnPauseAudio?.addEventListener('click', () => {
   audio.setMuted(!audio.isMuted);
   refreshPauseUI();
+});
+btnPauseQuality?.addEventListener('click', () => {
+  const curIdx = QUALITY_MODES.indexOf(saveState.graphicsQuality || 'high');
+  const nextMode = QUALITY_MODES[(curIdx + 1) % QUALITY_MODES.length];
+  applyGraphicsQuality(nextMode);
+  persistSave();
+  refreshPauseUI();
+  showTrailCamToast(`Graphics Quality: ${nextMode.toUpperCase()}`);
+});
+btnPauseExport?.addEventListener('click', () => {
+  try {
+    const code = btoa(unescape(encodeURIComponent(JSON.stringify(saveState))));
+    navigator.clipboard?.writeText(code).catch(() => {});
+    window.prompt('Copy your MeadowSnap Save Code:', code);
+    showTrailCamToast('Save code generated!');
+  } catch {
+    showTrailCamToast('Could not export save');
+  }
+});
+btnPauseImport?.addEventListener('click', () => {
+  const code = window.prompt('Paste your MeadowSnap Save Code:');
+  if (!code || !code.trim()) return;
+  try {
+    const parsed = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
+    if (parsed && typeof parsed === 'object') {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      showTrailCamToast('Save imported! Reloading...');
+      setTimeout(() => window.location.reload(), 650);
+    }
+  } catch {
+    showTrailCamToast('Invalid save code!');
+  }
 });
 btnPauseGuide?.addEventListener('click', () => {
   pauseOverlay.classList.add('hidden');
@@ -1636,7 +1748,18 @@ function openPhoneApp(appId) {
       img.src = entry.photo;
       const lbl = document.createElement('div');
       lbl.textContent = `${entry.variant ? `[${entry.variant}] ` : ''}${sp?.name || id}`;
-      card.append(img, lbl);
+      const dlBtn = document.createElement('button');
+      dlBtn.type = 'button';
+      dlBtn.className = 'phone-gal-dl';
+      dlBtn.textContent = 'Download PNG';
+      dlBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const a = document.createElement('a');
+        a.href = entry.photo;
+        a.download = `meadowsnap-${id}.png`;
+        a.click();
+      });
+      card.append(img, lbl, dlBtn);
       grid.appendChild(card);
     }
     phoneAppBody.appendChild(grid);
@@ -1695,20 +1818,42 @@ function openPhoneApp(appId) {
     wpCard.className = 'phone-card-item';
     wpCard.innerHTML = `<strong>Landmarks &amp; Waypoints</strong><br><small style="opacity:0.8">Pin a destination on your radar:</small>`;
     const lms = BIOME_LANDMARKS[getActiveBiomeId()] || [];
+    const discovered = saveState.discoveredLandmarks || [];
     for (const lm of lms) {
+      const lmKey = `${getActiveBiomeId()}:${lm.name}`;
+      const isDisc = discovered.includes(lmKey);
       const dist = Math.round(Math.hypot(lm.x - player.playerPos.x, lm.z - player.playerPos.z));
+      const row = document.createElement('div');
+      row.style.display = 'flex';
+      row.style.gap = '4px';
+      row.style.marginTop = '4px';
       const wBtn = document.createElement('button');
       wBtn.type = 'button';
       const isActive = activeWaypoint?.name === lm.name;
       wBtn.className = isActive ? 'btn-owned' : 'btn-secondary';
-      wBtn.style.marginTop = '4px';
-      wBtn.textContent = `${isActive ? '✓ ' : '📍 '}${lm.name} (${dist}m)`;
+      wBtn.style.flex = '1';
+      wBtn.textContent = `${isDisc ? '✓ ' : isActive ? '● ' : '📍 '}${lm.name} (${dist}m)`;
       wBtn.addEventListener('click', () => {
         activeWaypoint = isActive ? null : lm;
         showTrailCamToast(activeWaypoint ? `📍 Waypoint: ${lm.name}` : '📍 Waypoint cleared');
         openPhoneApp('compass');
       });
-      wpCard.appendChild(wBtn);
+      row.appendChild(wBtn);
+      if (isDisc && !player.isDriving) {
+        const ftBtn = document.createElement('button');
+        ftBtn.type = 'button';
+        ftBtn.className = 'btn-primary';
+        ftBtn.textContent = 'Go';
+        ftBtn.style.padding = '4px 8px';
+        ftBtn.addEventListener('click', () => {
+          player.playerPos.set(lm.x, getTerrainHeight(lm.x, lm.z), lm.z + 2.5);
+          onFirewatchDeck = false;
+          closeModalsAndResume();
+          showTrailCamToast(`Fast traveled to ${lm.name}`);
+        });
+        row.appendChild(ftBtn);
+      }
+      wpCard.appendChild(row);
     }
     phoneAppBody.appendChild(wpCard);
   } else if (appId === 'audio') {
@@ -1962,6 +2107,8 @@ btnResetSave.addEventListener('click', () => {
     xp: 0,
     completedMissions: [],
     trailCamLog: [],
+    discoveredLandmarks: [],
+    graphicsQuality: 'high',
     album: {},
   };
   car.setVehicle('ranger');
@@ -2171,6 +2318,12 @@ window.addEventListener('keydown', (e) => {
     showTrailCamToast('🚁 Drone returning to 4x4 roof...');
   } else if (e.code === 'KeyQ' && (isAiming || drone.piloting)) {
     cycleFilmFilter();
+  } else if (e.code === 'KeyZ' && isAiming && !drone.piloting) {
+    apertureIdx = (apertureIdx + 1) % APERTURE_MODES.length;
+    const ap = APERTURE_MODES[apertureIdx];
+    if (vfApertureEl) vfApertureEl.textContent = ap.label.split(' ')[0];
+    viewfinder?.classList.toggle('vf-soft-dof', ap.soft);
+    showTrailCamToast(`Aperture: ${ap.label}`);
   } else if (e.code === 'KeyP' && !player.isDriving && !drone.piloting) {
     tripodActive = !tripodActive;
     showTrailCamToast(tripodActive ? '📷 Tripod Deployed (0% Camera Sway)' : '📷 Tripod Packed');
@@ -2737,9 +2890,80 @@ function animate() {
         bestAnimal = { a, d: Math.round(d) };
       }
     }
-    binocTargetEl.textContent = bestAnimal
+    let binocTxt = bestAnimal
       ? `${bestAnimal.a.name} • ${bestAnimal.d}m • ${bestAnimal.a.behaviorLabel}`
       : 'Scanning...';
+    if (!bestAnimal) {
+      let nearestRare = null;
+      let rareDist = 9999;
+      for (const a of wildlife.animals) {
+        if (!a.group.visible) continue;
+        if (a.rarity !== 'Rare' && a.rarity !== 'Legendary') continue;
+        const d = Math.hypot(a.group.position.x - player.playerPos.x, a.group.position.z - player.playerPos.z);
+        if (d < rareDist) { rareDist = d; nearestRare = a; }
+      }
+      if (nearestRare) {
+        const dx = nearestRare.group.position.x - player.playerPos.x;
+        const dz = nearestRare.group.position.z - player.playerPos.z;
+        const deg = (Math.round((Math.atan2(dx, -dz) * 180) / Math.PI) + 360) % 360;
+        const card = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
+        binocTxt = `Tracking Ping: Rare ${nearestRare.name} • ${Math.round(rareDist)}m ${card}`;
+      }
+    }
+    binocTargetEl.textContent = binocTxt;
+  }
+
+  // Interactive Landmark Discovery (+60 XP, +$40)
+  if (hasStarted && !activeModal) {
+    const bId = getActiveBiomeId();
+    const lmsNow = BIOME_LANDMARKS[bId] || [];
+    for (const lm of lmsNow) {
+      const lmKey = `${bId}:${lm.name}`;
+      if ((saveState.discoveredLandmarks || []).includes(lmKey)) continue;
+      if (Math.hypot(player.playerPos.x - lm.x, player.playerPos.z - lm.z) < 18) {
+        if (!Array.isArray(saveState.discoveredLandmarks)) saveState.discoveredLandmarks = [];
+        saveState.discoveredLandmarks.push(lmKey);
+        saveState.xp = (saveState.xp || 0) + 60;
+        saveState.credits += 40;
+        persistSave();
+        updateHudStats();
+        showTrailCamToast(`Landmark Discovered: ${lm.name} (+60 XP, +$40)`);
+      }
+    }
+  }
+
+  // 4x4 Driving Dust Trail Update
+  for (let i = 0; i < DUST_POOL_SIZE; i++) {
+    const p = carDustPool[i];
+    if (!p.mesh.visible) continue;
+    p.age += dt;
+    if (p.age >= 0.9) {
+      p.mesh.visible = false;
+    } else {
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.scale.setScalar(1 + p.age * 2.1);
+      p.mat.opacity = 0.28 * (1 - p.age / 0.9);
+    }
+  }
+  if (player.isDriving && Math.abs(car.speed || 0) > 5.5) {
+    carDustTimer += dt;
+    if (carDustTimer >= 0.08) {
+      carDustTimer = 0;
+      const side = (carDustCursor % 2 === 0 ? -0.95 : 0.95);
+      const slot = carDustPool[carDustCursor];
+      carDustCursor = (carDustCursor + 1) % DUST_POOL_SIZE;
+      const cosY = Math.cos(car.yaw);
+      const sinY = Math.sin(car.yaw);
+      slot.mesh.position.set(
+        car.pos.x - sinY * 1.9 + cosY * side,
+        car.pos.y + 0.18,
+        car.pos.z - cosY * 1.9 - sinY * side
+      );
+      slot.mesh.scale.setScalar(0.8);
+      slot.age = 0;
+      slot.mesh.visible = true;
+      slot.mat.opacity = 0.28;
+    }
   }
 
   if (inHide) {
@@ -2755,6 +2979,13 @@ function animate() {
     const nextTarget = pState.targetAnimal
       ? `${pState.targetAnimal.animal.variant ? `✨ ${pState.targetAnimal.animal.variant} ` : ''}${pState.targetAnimal.animal.name} • ${pState.targetAnimal.animal.behaviorLabel} • ${Math.round(pState.targetAnimal.dist)}m`
       : '';
+    const curLockId = pState.targetAnimal ? pState.targetAnimal.animal.speciesId + ':' + pState.targetAnimal.animal.group.id : null;
+    if (curLockId && curLockId !== lastAfLockedId) playAfBeep();
+    lastAfLockedId = curLockId;
+    if (vfLevelBar) {
+      const tilt = THREE.MathUtils.clamp(camera.rotation.z * 28 + Math.sin(elapsed * 1.2) * (tripodActive ? 0 : 1.1), -6, 6);
+      vfLevelBar.style.transform = `rotate(${tilt.toFixed(2)}deg)`;
+    }
     vfReticle.classList.toggle('locked', !!pState.targetAnimal);
     if (nextTarget !== lastTargetText) {
       lastTargetText = nextTarget;

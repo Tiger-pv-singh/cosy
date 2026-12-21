@@ -2795,21 +2795,25 @@ export function createWorld(scene, biomeId = 'valley') {
     const addSignpost = (x, z, rotY) => {
       const sy = getTerrainHeight(x, z);
       const sg = new THREE.Group();
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.8, 8), darkWoodMat);
-      post.position.y = 0.9;
-      post.castShadow = true;
-      sg.add(post);
-      const board1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.06), floorMat);
-      board1.position.set(0.2, 1.55, 0);
-      sg.add(board1);
-      const board2 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.2, 0.06), floorMat);
-      board2.position.set(-0.18, 1.25, 0.04);
-      board2.rotation.y = 0.4;
-      sg.add(board2);
       sg.position.set(x, sy, z);
       sg.rotation.y = rotY;
       worldRoot.add(sg);
       colliders.push({ x, z, r: 0.25 });
+      const fallback = new THREE.Group();
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.8, 8), darkWoodMat);
+      post.position.y = 0.9;
+      post.castShadow = true;
+      fallback.add(post);
+      const board1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.06), floorMat);
+      board1.position.set(0.2, 1.55, 0);
+      fallback.add(board1);
+      sg.add(fallback);
+      worldPropLoader.load('./models/signpost.glb', (gltf) => {
+        fallback.visible = false;
+        const m = gltf.scene;
+        m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        sg.add(m);
+      }, undefined, () => {});
     };
     addSignpost(-25, 38, 0.6);
     addSignpost(20, -14, -0.4);
@@ -2984,6 +2988,14 @@ export function createWorld(scene, biomeId = 'valley') {
     }
     worldRoot.add(fwGroup);
     colliders.push({ x: fwX, z: fwZ, r: 2.2 });
+    interactables.push({
+      id: 'climb_tower',
+      label: 'Climb Firewatch Tower',
+      pos: new THREE.Vector3(fwX, fwY + 1.2, fwZ + 2.8),
+      radius: 3.4,
+      deckPos: new THREE.Vector3(fwX, fwY + 5.25, fwZ),
+      groundPos: new THREE.Vector3(fwX, fwY, fwZ + 3.2),
+    });
 
     // 2. East Wildflower Ridge Trailhead & Overlook (202, 52)
     const erX = 202;
@@ -3055,6 +3067,43 @@ export function createWorld(scene, biomeId = 'valley') {
         cairn.add(stone);
       }
       worldRoot.add(cairn);
+    }
+
+    // 6. Environmental Storytelling: Rare Wildlife Habitat Clues (resting beds, shed antlers/feathers, scratched logs)
+    const clueNestMat = new THREE.MeshStandardMaterial({ color: 0x6f5838, roughness: 0.92 });
+    const clueBoneMat = new THREE.MeshStandardMaterial({ color: 0xe3dac7, roughness: 0.65 });
+    const clueZones = [
+      [38, -182], [-162, -46], [190, 62], [-66, -230], [142, -200], [116, 108],
+    ];
+    for (let i = 0; i < clueZones.length; i++) {
+      const [cx, cz] = clueZones[i];
+      const cy = getTerrainHeight(cx, cz);
+      if (cy < WATER_LEVEL + 0.15) continue;
+      const clue = new THREE.Group();
+      clue.position.set(cx, cy + 0.02, cz);
+      clue.rotation.y = i * 1.15;
+      // Pressed dry-leaf resting bed ring
+      const bed = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.12, 6, 12), clueNestMat);
+      bed.rotation.x = Math.PI * 0.5;
+      bed.scale.set(1.25, 0.95, 0.45);
+      bed.receiveShadow = true;
+      clue.add(bed);
+      // Small scratched marker log or shed antler/feather prop
+      if (i % 2 === 0) {
+        const antler = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.036, 0.58, 6), clueBoneMat);
+        antler.position.set(0.28, 0.06, -0.15);
+        antler.rotation.z = 1.42;
+        antler.rotation.y = 0.4;
+        antler.castShadow = true;
+        clue.add(antler);
+      } else {
+        const scratchLog = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.4, 7), darkWoodMat);
+        scratchLog.rotation.z = Math.PI * 0.5;
+        scratchLog.position.set(0.1, 0.1, 0.5);
+        scratchLog.castShadow = true;
+        clue.add(scratchLog);
+      }
+      worldRoot.add(clue);
     }
 
     // Outdoor Crackling Campfire (stone ring + crossed logs + flickering flames + embers!)
@@ -3355,10 +3404,49 @@ export function createWorld(scene, biomeId = 'valley') {
     }
   }
 
+  // Overhead Drifting V-Formation Bird Flock (adds living sky depth)
+  const birdFlockGroup = new THREE.Group();
+  const flockBirds = [];
+  const flockBirdMat = new THREE.MeshBasicMaterial({ color: 0x263138, side: THREE.DoubleSide });
+  const flockWingGeo = new THREE.PlaneGeometry(0.75, 0.28);
+  for (let i = 0; i < 7; i++) {
+    const rank = Math.ceil(i / 2);
+    const side = i === 0 ? 0 : (i % 2 === 1 ? -1 : 1);
+    const bg = new THREE.Group();
+    const lw = new THREE.Mesh(flockWingGeo, flockBirdMat);
+    lw.position.x = -0.34;
+    lw.rotation.x = -Math.PI * 0.5;
+    const rw = new THREE.Mesh(flockWingGeo, flockBirdMat);
+    rw.position.x = 0.34;
+    rw.rotation.x = -Math.PI * 0.5;
+    bg.add(lw, rw);
+    bg.position.set(side * rank * 2.2, (rand() - 0.5) * 0.8, -rank * 1.9);
+    birdFlockGroup.add(bg);
+    flockBirds.push({ lw, rw, phase: i * 0.55 });
+  }
+  birdFlockGroup.position.set(-120, 48, -60);
+  worldRoot.add(birdFlockGroup);
+
   function update(dt, elapsed, focusPos) {
     grassUniforms.uTime.value = elapsed;
     water.position.y = WATER_LEVEL + Math.sin(elapsed * 1.4) * 0.02;
     if (valleyLakeWater) valleyLakeWater.position.y = water.position.y;
+    // Subtle passing cloud-shadow modulation on sunlight
+    const cloudMod = 0.9 + 0.1 * Math.sin(elapsed * 0.14) * Math.cos(elapsed * 0.073);
+    const baseSun = activeWeatherId === 'rain' ? activeTimePreset.sunIntensity * 0.72 : activeTimePreset.sunIntensity;
+    sunLight.intensity = baseSun * cloudMod;
+    // Advance overhead V-formation bird flock
+    birdFlockGroup.position.x += dt * 7.8;
+    birdFlockGroup.position.z += Math.sin(elapsed * 0.12) * dt * 1.2;
+    if (birdFlockGroup.position.x > 180) {
+      birdFlockGroup.position.x = -180;
+      birdFlockGroup.position.z = -90 + Math.sin(elapsed) * 70;
+    }
+    for (const fb of flockBirds) {
+      const fl = Math.sin(elapsed * 6.5 + fb.phase) * 0.52;
+      fb.lw.rotation.z = fl;
+      fb.rw.rotation.z = -fl;
+    }
     if (cabinLight) {
       cabinLight.intensity = baseCabinLightIntensity + Math.sin(elapsed * 7.5) * 0.16;
     }

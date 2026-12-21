@@ -46,10 +46,12 @@
       <div class="vf-reticle" id="vf-reticle">
         <span class="vf-target-name" id="vf-target-name"></span>
       </div>
+      <div class="vf-level" id="vf-level"><span class="vf-level-bar"></span></div>
     </div>
     <div class="vf-hud-top">
       <span class="vf-badge">PHOTO ●</span>
       <span class="vf-badge" id="vf-lens">35mm</span>
+      <span class="vf-badge" id="vf-aperture">f/4</span>
       <span class="vf-badge vf-filter-badge" id="vf-filter">🎨 Natural</span>
       <span class="vf-badge" id="vf-time-badge">Sunny Noon</span>
     </div>
@@ -57,6 +59,7 @@
       <span>Scroll / +/- : Zoom</span>
       <span>Left-Click (Hold) : Burst</span>
       <span>Q : Film Filter</span>
+      <span>Z : Aperture</span>
       <span>Right-Click / F : Lower Camera</span>
     </div>
   </div>
@@ -66,7 +69,7 @@
     <div class="hud-top-left">
       <div class="pill">
         <svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-        <span><strong id="species-count">0</strong> / 39</span>
+        <span><strong id="species-count">0</strong> / 47</span>
       </div>
       <div class="pill credits-pill">
         <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
@@ -329,7 +332,7 @@
         <div class="win-taskbar">
           <div class="taskbar-left">
             <span class="tb-stat">💵 <strong id="laptop-credits">$0</strong></span>
-            <span class="tb-stat">📷 <strong id="laptop-discovered">0 / 39</strong></span>
+            <span class="tb-stat">📷 <strong id="laptop-discovered">0 / 47</strong></span>
           </div>
           <div class="taskbar-center">
             <button class="tb-btn start-btn" id="btn-win-start" title="Start Menu">⊞</button>
@@ -426,7 +429,7 @@
       <div class="guide-header">
         <div>
           <h2>Pocket Field Guide</h2>
-          <p class="guide-sub">Browse all 39 species across Pinewood Valley, Khor Al Dahariz & Wadi Darbat</p>
+          <p class="guide-sub">Browse all 47 species across Pinewood Valley, Khor Al Dahariz & Wadi Darbat</p>
         </div>
         <button class="btn-primary" id="btn-close-pocket">Back to Field</button>
       </div>
@@ -443,7 +446,7 @@
         <span class="pause-sub" id="pause-hint">Cursor released — click Resume to lock cursor</span>
       </div>
       <div class="pause-stats-row">
-        <span class="pause-stat"><strong id="pause-species">0 / 39</strong> Species</span>
+        <span class="pause-stat"><strong id="pause-species">0 / 47</strong> Species</span>
         <span class="pause-stat"><strong id="pause-credits">$0</strong></span>
         <span class="pause-stat"><strong id="pause-biome">Pinewood Valley</strong></span>
         <span class="pause-stat"><strong id="pause-time">Sunny Noon</strong></span>
@@ -452,8 +455,11 @@
         <button type="button" class="btn-secondary" id="btn-pause-weather">Weather: Clear</button>
         <button type="button" class="btn-secondary" id="btn-pause-radar">Radar: ON</button>
         <button type="button" class="btn-secondary" id="btn-pause-audio">Sound: ON</button>
+        <button type="button" class="btn-secondary" id="btn-pause-quality">Quality: High</button>
         <button type="button" class="btn-secondary" id="btn-pause-guide">Field Guide</button>
         <button type="button" class="btn-secondary" id="btn-pause-coop">Online Co-op</button>
+        <button type="button" class="btn-secondary" id="btn-pause-export">Export Save</button>
+        <button type="button" class="btn-secondary" id="btn-pause-import">Import Save</button>
       </div>
       <div class="pause-keys-grid">
         <span><b>WASD</b> Move / Drive</span>
@@ -490,7 +496,7 @@
             <div class="phone-widget-row">
               <div class="phone-hero">
                 <div class="phone-hero-biome" id="phone-biome-name">Pinewood Valley</div>
-                <div class="phone-hero-sub" id="phone-stats-sub">0 / 39 Species • $0</div>
+                <div class="phone-hero-sub" id="phone-stats-sub">0 / 47 Species • $0</div>
                 <div class="phone-compass-chip" id="phone-compass-line">N • 4x4: 12m</div>
               </div>
             </div>
@@ -628,7 +634,7 @@
   <!-- Start Screen -->
   <div id="start-screen" class="modal">
     <div class="welcome-card">
-      <div class="welcome-badge">Cabin • 3 Vehicles • 39 Species • 4 Reserves</div>
+      <div class="welcome-badge">Cabin • 3 Vehicles • 47 Species • 4 Reserves</div>
       <h1>MeadowSnap</h1>
       <p class="welcome-desc">
         Start at your Pinewood Valley cabin or travel to Khor Al Dahariz, Wadi Darbat &amp; Redrock Ridge Loop.
