@@ -2334,7 +2334,7 @@ window.addEventListener('keydown', (e) => {
       const n = wildlife.attractNearby?.(player.playerPos, 28) || 0;
       showTrailCamToast(n > 0 ? `🎵 Whistle called ${n} curious ${n === 1 ? 'animal' : 'animals'}!` : '🎵 Whistle echoed across the reserve...');
     }
-  } else if (e.code === 'KeyM') {
+  } else if (e.code === 'KeyN') {
     showMinimap = !showMinimap;
     showTrailCamToast(showMinimap ? '🗺️ GPS Radar ON' : '🗺️ GPS Radar OFF');
   } else if (e.code === 'KeyT' && !player.isDriving && !drone.piloting) {
