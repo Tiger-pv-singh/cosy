@@ -227,12 +227,14 @@ const toastSubtitle = document.getElementById('toast-subtitle');
 const toastNew = document.getElementById('toast-new');
 
 // Scene Setup (preserveDrawingBuffer: false for fast GPU swap-chain)
+const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const initialDpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.25 : 1.5);
 const renderer = new THREE.WebGLRenderer({
-  antialias: true,
+  antialias: !isMobileDevice && (window.devicePixelRatio || 1) <= 1,
   powerPreference: 'high-performance',
 });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+renderer.setPixelRatio(initialDpr);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -720,12 +722,19 @@ playerAvatar.setCameraRig(cachedGear);
 scene.add(playerAvatar.group);
 playerAvatar.group.visible = false;
 
+const perfBadgeEl = document.getElementById('perf-badge');
+let showPerfOverlay = false;
+let perfFrames = 0;
+let perfLastSample = performance.now();
+const tmpBinocVec = new THREE.Vector3();
+const tmpTeleportVec = new THREE.Vector3();
+
 // Graphics Quality helper (High / Balanced / Low)
 const QUALITY_MODES = ['high', 'balanced', 'low'];
 function applyGraphicsQuality(mode) {
   const m = QUALITY_MODES.includes(mode) ? mode : 'high';
   saveState.graphicsQuality = m;
-  const maxDpr = m === 'high' ? 1.5 : m === 'balanced' ? 1.0 : 0.78;
+  const maxDpr = m === 'high' ? (isMobileDevice ? 1.25 : 1.5) : m === 'balanced' ? 1.0 : 0.78;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.shadowMap.enabled = m !== 'low';
   renderer.shadowMap.needsUpdate = true;
@@ -2242,6 +2251,12 @@ window.addEventListener(
 );
 
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'F3' || e.code === 'Backquote') {
+    e.preventDefault();
+    showPerfOverlay = !showPerfOverlay;
+    perfBadgeEl?.classList.toggle('hidden', !showPerfOverlay);
+    return;
+  }
   if (!hasStarted) return;
 
   if (e.code === 'Tab') {
@@ -2876,16 +2891,15 @@ function animate() {
     camera.updateMatrixWorld();
     let bestAnimal = null;
     let bestScreen = 0.22;
-    const tmpP = new THREE.Vector3();
     for (const a of wildlife.animals) {
       if (!a.group.visible) continue;
-      tmpP.copy(a.group.position);
-      tmpP.y += a.centerOffset;
-      const d = camera.position.distanceTo(tmpP);
+      tmpBinocVec.copy(a.group.position);
+      tmpBinocVec.y += a.centerOffset;
+      const d = camera.position.distanceTo(tmpBinocVec);
       if (d > 160) continue;
-      tmpP.project(camera);
-      const sd = Math.hypot(tmpP.x, tmpP.y);
-      if (tmpP.z >= -1 && tmpP.z <= 1 && sd < bestScreen) {
+      tmpBinocVec.project(camera);
+      const sd = Math.hypot(tmpBinocVec.x, tmpBinocVec.y);
+      if (tmpBinocVec.z >= -1 && tmpBinocVec.z <= 1 && sd < bestScreen) {
         bestScreen = sd;
         bestAnimal = { a, d: Math.round(d) };
       }
@@ -3086,10 +3100,12 @@ function animate() {
           applyFilmFilterVisuals();
           showTrailCamToast('🚁 Signal limit reached — drone returning to 4x4 roof!');
         } else if (player.isDriving) {
-          car.teleportTo(new THREE.Vector3(safeX, 0, safeZ), backYaw);
+          tmpTeleportVec.set(safeX, 0, safeZ);
+          car.teleportTo(tmpTeleportVec, backYaw);
           showTrailCamToast('⚠️ Returned inside reserve boundary.');
         } else {
-          player.teleportTo(new THREE.Vector3(safeX, 2.2, safeZ), backYaw);
+          tmpTeleportVec.set(safeX, 2.2, safeZ);
+          player.teleportTo(tmpTeleportVec, backYaw);
           showTrailCamToast('⚠️ Returned inside reserve boundary.');
         }
       }
@@ -3116,6 +3132,18 @@ function animate() {
   }
 
   renderer.render(scene, camera);
+
+  if (showPerfOverlay && perfBadgeEl) {
+    perfFrames++;
+    const now = performance.now();
+    if (now - perfLastSample >= 400) {
+      const fps = Math.round((perfFrames * 1000) / (now - perfLastSample));
+      const info = renderer.info.render;
+      perfBadgeEl.textContent = `${fps} FPS • ${info.calls} calls • ${Math.round(info.triangles / 1000)}k tris`;
+      perfFrames = 0;
+      perfLastSample = now;
+    }
+  }
 
   if (pendingPhotoCapture) {
     processPendingPhotoCapture();

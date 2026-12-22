@@ -1179,6 +1179,14 @@ export function createWorld(scene, biomeId = 'valley') {
     const postMat = new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.86 });
     const reflectorMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
 
+    // Instanced Redrock Circuit Road Dashes, Mileposts & Reflectors (3 draw calls total)
+    const dashGeo = new THREE.BoxGeometry(0.24, 0.03, 2.4);
+    const milePostGeo = new THREE.CylinderGeometry(0.08, 0.1, 1.15, 6);
+    const mileRefGeo = new THREE.BoxGeometry(0.14, 0.16, 0.14);
+    const dashMats = [];
+    const postMats = [];
+    const refMats = [];
+    const dDummy = new THREE.Object3D();
     for (let i = 0; i < CIRCUIT_ROAD_POINTS.length - 1; i++) {
       const a = CIRCUIT_ROAD_POINTS[i];
       const b = CIRCUIT_ROAD_POINTS[i + 1];
@@ -1191,22 +1199,40 @@ export function createWorld(scene, biomeId = 'valley') {
         const t = (s + 0.5) / steps;
         const px = a.x + dx * t;
         const pz = a.y + dz * t;
-        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 2.4), stripeMat);
-        dash.position.set(px, getTerrainHeight(px, pz) + 0.04, pz);
-        dash.rotation.y = yaw;
-        worldRoot.add(dash);
+        dDummy.position.set(px, getTerrainHeight(px, pz) + 0.04, pz);
+        dDummy.rotation.set(0, yaw, 0);
+        dDummy.scale.set(1, 1, 1);
+        dDummy.updateMatrix();
+        dashMats.push(dDummy.matrix.clone());
       }
       const nx = -dz / segLen;
       const nz = dx / segLen;
       const mx = (a.x + b.x) * 0.5 + nx * 6.2;
       const mz = (a.y + b.y) * 0.5 + nz * 6.2;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.15, 6), postMat);
-      post.position.set(mx, getTerrainHeight(mx, mz) + 0.55, mz);
-      post.castShadow = true;
-      worldRoot.add(post);
-      const ref = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.14), reflectorMat);
-      ref.position.set(mx, getTerrainHeight(mx, mz) + 1.0, mz);
-      worldRoot.add(ref);
+      const my = getTerrainHeight(mx, mz);
+      dDummy.position.set(mx, my + 0.55, mz);
+      dDummy.rotation.set(0, 0, 0);
+      dDummy.updateMatrix();
+      postMats.push(dDummy.matrix.clone());
+      dDummy.position.set(mx, my + 1.0, mz);
+      dDummy.updateMatrix();
+      refMats.push(dDummy.matrix.clone());
+    }
+    if (dashMats.length) {
+      const dashInst = new THREE.InstancedMesh(dashGeo, stripeMat, dashMats.length);
+      dashMats.forEach((m, idx) => dashInst.setMatrixAt(idx, m));
+      dashInst.instanceMatrix.needsUpdate = true;
+      worldRoot.add(dashInst);
+    }
+    if (postMats.length) {
+      const postInst = new THREE.InstancedMesh(milePostGeo, postMat, postMats.length);
+      postMats.forEach((m, idx) => postInst.setMatrixAt(idx, m));
+      postInst.instanceMatrix.needsUpdate = true;
+      worldRoot.add(postInst);
+      const refInst = new THREE.InstancedMesh(mileRefGeo, reflectorMat, refMats.length);
+      refMats.forEach((m, idx) => refInst.setMatrixAt(idx, m));
+      refInst.instanceMatrix.needsUpdate = true;
+      worldRoot.add(refInst);
     }
 
     const oasisBarkMat = new THREE.MeshStandardMaterial({ color: 0x7a5534, roughness: 0.9 });
@@ -1355,30 +1381,55 @@ export function createWorld(scene, biomeId = 'valley') {
 
     const canopyMat = new THREE.MeshStandardMaterial({ color: 0x357034, roughness: 0.88 });
     const canopyAltMat = new THREE.MeshStandardMaterial({ color: 0x4c8a3a, roughness: 0.86 });
+    const darbatTrunkGeo = new THREE.CylinderGeometry(0.18, 0.34, 1.0, 8);
+    const darbatCrownGeo = new THREE.SphereGeometry(1.0, 12, 9);
+    const dTrunkMats = [];
+    const dCrownAMats = [];
+    const dCrownBMats = [];
+    const dTreeDummy = new THREE.Object3D();
     for (let i = 0; i < 110; i++) {
       const side = rand() < 0.5 ? -1 : 1;
       const tx = side * (22 + rand() * 96);
       const tz = -70 + rand() * 175;
       const ty = getTerrainHeight(tx, tz);
       if (isDeepWater(tx, tz) || ty < WATER_LEVEL + 0.35 || getRoadDistance(tx, tz) < 5.0) continue;
-      const tGroup = new THREE.Group();
       const th = 3.2 + rand() * 2.8;
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, th, 8), darkWoodMat);
-      trunk.position.y = th * 0.5;
-      trunk.castShadow = true;
-      tGroup.add(trunk);
-      const crown = new THREE.Mesh(
-        new THREE.SphereGeometry(2.6 + rand() * 1.4, 12, 9),
-        i % 2 === 0 ? canopyMat : canopyAltMat
-      );
-      crown.scale.set(1.35, 0.62, 1.25);
-      crown.position.y = th + 0.5;
-      crown.castShadow = true;
-      tGroup.add(crown);
-      tGroup.position.set(tx, ty, tz);
-      worldRoot.add(tGroup);
+      const cr = 2.6 + rand() * 1.4;
+      dTreeDummy.position.set(tx, ty + th * 0.5, tz);
+      dTreeDummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      dTreeDummy.scale.set(1, th, 1);
+      dTreeDummy.updateMatrix();
+      dTrunkMats.push(dTreeDummy.matrix.clone());
+
+      dTreeDummy.position.set(tx, ty + th + 0.5, tz);
+      dTreeDummy.scale.set(cr * 1.35, cr * 0.62, cr * 1.25);
+      dTreeDummy.updateMatrix();
+      if (i % 2 === 0) dCrownAMats.push(dTreeDummy.matrix.clone());
+      else dCrownBMats.push(dTreeDummy.matrix.clone());
+
       colliders.push({ x: tx, z: tz, r: 0.55 });
       if (i % 5 === 0) perches.push(new THREE.Vector3(tx, ty + th + 1.5, tz));
+    }
+    if (dTrunkMats.length) {
+      const dtInst = new THREE.InstancedMesh(darbatTrunkGeo, darkWoodMat, dTrunkMats.length);
+      dTrunkMats.forEach((m, idx) => dtInst.setMatrixAt(idx, m));
+      dtInst.castShadow = true;
+      dtInst.instanceMatrix.needsUpdate = true;
+      worldRoot.add(dtInst);
+    }
+    if (dCrownAMats.length) {
+      const dcAInst = new THREE.InstancedMesh(darbatCrownGeo, canopyMat, dCrownAMats.length);
+      dCrownAMats.forEach((m, idx) => dcAInst.setMatrixAt(idx, m));
+      dcAInst.castShadow = true;
+      dcAInst.instanceMatrix.needsUpdate = true;
+      worldRoot.add(dcAInst);
+    }
+    if (dCrownBMats.length) {
+      const dcBInst = new THREE.InstancedMesh(darbatCrownGeo, canopyAltMat, dCrownBMats.length);
+      dCrownBMats.forEach((m, idx) => dcBInst.setMatrixAt(idx, m));
+      dcBInst.castShadow = true;
+      dcBInst.instanceMatrix.needsUpdate = true;
+      worldRoot.add(dcBInst);
     }
 
     const reedMat = new THREE.MeshStandardMaterial({ color: 0x5c9642, roughness: 0.8 });
@@ -2518,7 +2569,6 @@ export function createWorld(scene, biomeId = 'valley') {
     }
     if (boulderMatrices.length > 0) {
       const boulderInst = new THREE.InstancedMesh(boulderGeo, boulderInstMat, boulderMatrices.length);
-      boulderInst.castShadow = true;
       boulderInst.receiveShadow = true;
       for (let i = 0; i < boulderMatrices.length; i++) {
         boulderInst.setMatrixAt(i, boulderMatrices[i]);
@@ -2576,7 +2626,6 @@ export function createWorld(scene, biomeId = 'valley') {
       0.0
     );
     const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, 260);
-    bushInst.castShadow = true;
     bushInst.receiveShadow = true;
     const bushPalette = [0x3e7539, 0x4b8540, 0x356832, 0x568d45];
     let placedBushes = 0;
@@ -2953,7 +3002,6 @@ export function createWorld(scene, biomeId = 'valley') {
         darkWoodMat,
         postMatrices.length
       );
-      postInst.castShadow = true;
       postMatrices.forEach((m, idx) => postInst.setMatrixAt(idx, m));
       postInst.instanceMatrix.needsUpdate = true;
       worldRoot.add(postInst);
@@ -3247,40 +3295,66 @@ export function createWorld(scene, biomeId = 'valley') {
     const birchTrunkMat = new THREE.MeshStandardMaterial({ color: 0xe6e0d2, roughness: 0.85 });
     const autumnGoldMat = new THREE.MeshStandardMaterial({ color: 0xd98e32, roughness: 0.86 });
     const autumnRedMat = new THREE.MeshStandardMaterial({ color: 0xc25438, roughness: 0.86 });
+    const birchTrunkGeo = new THREE.CylinderGeometry(0.14, 0.22, 1.0, 7);
+    const birchCrownGeo = new THREE.DodecahedronGeometry(1.0, 1);
+    const bTrunkMats = [];
+    const bGoldMats = [];
+    const bRedMats = [];
+    const bDummy = new THREE.Object3D();
     for (let i = 0; i < 24; i++) {
       const bx = -62 + rand() * 58;
       const bz = -92 + rand() * 38;
       if (isDeepWater(bx, bz) || getRoadDistance(bx, bz) < 4.5) continue;
       const by = getTerrainHeight(bx, bz);
-      const bg = new THREE.Group();
       const bh = 4.2 + rand() * 2.4;
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, bh, 7), birchTrunkMat);
-      trunk.position.y = bh * 0.5;
-      trunk.castShadow = true;
-      bg.add(trunk);
-      const foliage = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(1.8 + rand() * 0.9, 1),
-        i % 2 === 0 ? autumnGoldMat : autumnRedMat
-      );
-      foliage.scale.set(1.15, 0.85, 1.15);
-      foliage.position.y = bh + 0.35;
-      foliage.castShadow = true;
-      bg.add(foliage);
-      bg.position.set(bx, by, bz);
-      worldRoot.add(bg);
+      const br = 1.8 + rand() * 0.9;
+      bDummy.position.set(bx, by + bh * 0.5, bz);
+      bDummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      bDummy.scale.set(1, bh, 1);
+      bDummy.updateMatrix();
+      bTrunkMats.push(bDummy.matrix.clone());
+
+      bDummy.position.set(bx, by + bh + 0.35, bz);
+      bDummy.scale.set(br * 1.15, br * 0.85, br * 1.15);
+      bDummy.updateMatrix();
+      if (i % 2 === 0) bGoldMats.push(bDummy.matrix.clone());
+      else bRedMats.push(bDummy.matrix.clone());
       colliders.push({ x: bx, z: bz, r: 0.4 });
+    }
+    if (bTrunkMats.length) {
+      const btInst = new THREE.InstancedMesh(birchTrunkGeo, birchTrunkMat, bTrunkMats.length);
+      bTrunkMats.forEach((m, idx) => btInst.setMatrixAt(idx, m));
+      btInst.castShadow = true;
+      btInst.instanceMatrix.needsUpdate = true;
+      worldRoot.add(btInst);
+    }
+    if (bGoldMats.length) {
+      const bgInst = new THREE.InstancedMesh(birchCrownGeo, autumnGoldMat, bGoldMats.length);
+      bGoldMats.forEach((m, idx) => bgInst.setMatrixAt(idx, m));
+      bgInst.castShadow = true;
+      bgInst.instanceMatrix.needsUpdate = true;
+      worldRoot.add(bgInst);
+    }
+    if (bRedMats.length) {
+      const brInst = new THREE.InstancedMesh(birchCrownGeo, autumnRedMat, bRedMats.length);
+      bRedMats.forEach((m, idx) => brInst.setMatrixAt(idx, m));
+      brInst.castShadow = true;
+      brInst.instanceMatrix.needsUpdate = true;
+      worldRoot.add(brInst);
     }
   }
 
-  // Ambient Butterflies (both biomes)
+  // Ambient Butterflies (shared geometries & 3 materials)
   const butterflies = [];
   const bfColors = [0xf5c542, 0xf28599, 0x8bd3f7];
+  const bfWingGeo = new THREE.PlaneGeometry(0.14, 0.1);
+  const bfMats = bfColors.map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
   for (let i = 0; i < 20; i++) {
     const bf = new THREE.Group();
-    const wingMat = new THREE.MeshBasicMaterial({ color: bfColors[i % bfColors.length], side: THREE.DoubleSide });
-    const lw = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.1), wingMat);
+    const wingMat = bfMats[i % bfMats.length];
+    const lw = new THREE.Mesh(bfWingGeo, wingMat);
     lw.position.x = -0.07;
-    const rw = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.1), wingMat);
+    const rw = new THREE.Mesh(bfWingGeo, wingMat);
     rw.position.x = 0.07;
     bf.add(lw, rw);
 
@@ -3534,11 +3608,16 @@ export function createWorld(scene, biomeId = 'valley') {
 
   function dispose() {
     scene.remove(worldRoot);
+    const dispMat = (m) => {
+      if (!m) return;
+      ['map', 'normalMap', 'roughnessMap', 'emissiveMap', 'alphaMap'].forEach((k) => m[k]?.dispose?.());
+      m.dispose?.();
+    };
     worldRoot.traverse((obj) => {
       if (obj.geometry) obj.geometry.dispose();
       if (obj.material) {
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
+        if (Array.isArray(obj.material)) obj.material.forEach(dispMat);
+        else dispMat(obj.material);
       }
     });
   }

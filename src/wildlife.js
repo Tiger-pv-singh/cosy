@@ -2890,6 +2890,9 @@ export function createWildlife(scene, world) {
     return false;
   }
 
+  const tmpDir = new THREE.Vector3();
+  const tmpTarget = new THREE.Vector3();
+
   function update(dt, elapsed, playerPos, isSneaking, stealthMult, carPos, carSpeed, timeId = 'sunny') {
     const isPredator = (id) => id === 'fox' || id === 'arabianfox' || id === 'wolf' || id === 'leopard' || id === 'lynx' || id === 'caracal' || id === 'jackal';
     const isPrey = (id) => id === 'rabbit' || id === 'plover' || id === 'raccoon';
@@ -3273,7 +3276,11 @@ export function createWildlife(scene, world) {
           a.wanderHeading = Math.atan2(tmpAway.x, tmpAway.z) + (Math.random() - 0.5) * 0.5;
           const fx = THREE.MathUtils.clamp(a.group.position.x + tmpAway.x * 26, xMin, xMax);
           const fz = THREE.MathUtils.clamp(a.group.position.z + tmpAway.z * 26, zMin, zMax);
-          a.targetPos = isWetLand(fx, fz) ? pickRoamLandTarget(a.group.position, 20, 48) : new THREE.Vector3(fx, getTerrainHeight(fx, fz), fz);
+          if (isWetLand(fx, fz)) {
+            a.targetPos.copy(pickRoamLandTarget(a.group.position, 20, 48));
+          } else {
+            a.targetPos.set(fx, getTerrainHeight(fx, fz), fz);
+          }
         }
         continue;
       }
@@ -3566,11 +3573,16 @@ export function createWildlife(scene, world) {
 
   function dispose() {
     scene.remove(wildlifeRoot);
+    const dispMat = (m) => {
+      if (!m) return;
+      ['map', 'normalMap', 'roughnessMap', 'emissiveMap', 'alphaMap'].forEach((k) => m[k]?.dispose?.());
+      m.dispose?.();
+    };
     wildlifeRoot.traverse((obj) => {
       if (obj.geometry) obj.geometry.dispose();
       if (obj.material) {
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
+        if (Array.isArray(obj.material)) obj.material.forEach(dispMat);
+        else dispMat(obj.material);
       }
     });
   }
@@ -3582,13 +3594,13 @@ export function createWildlife(scene, world) {
       if (a.state === 'flee' || a.state === 'fly_away') continue;
       const d = a.group.position.distanceTo(pos);
       if (d > radius || d < 4) continue;
-      const dir = new THREE.Vector3().subVectors(pos, a.group.position).setY(0).normalize();
-      const target = a.group.position.clone().addScaledVector(dir, Math.min(8, d - 3.5));
-      if (!a.aquatic && isDeepWater(target.x, target.z)) continue;
-      a.targetPos.set(target.x, a.aquatic ? WATER_LEVEL - 0.04 : getTerrainHeight(target.x, target.z), target.z);
+      tmpDir.subVectors(pos, a.group.position).setY(0).normalize();
+      tmpTarget.copy(a.group.position).addScaledVector(tmpDir, Math.min(8, d - 3.5));
+      if (!a.aquatic && isDeepWater(tmpTarget.x, tmpTarget.z)) continue;
+      a.targetPos.set(tmpTarget.x, a.aquatic ? WATER_LEVEL - 0.04 : getTerrainHeight(tmpTarget.x, tmpTarget.z), tmpTarget.z);
       a.state = a.wader ? 'wade_step' : 'move';
       a.timer = 4.5;
-      a.wanderHeading = Math.atan2(dir.x, dir.z);
+      a.wanderHeading = Math.atan2(tmpDir.x, tmpDir.z);
       lured += 1;
     }
     return lured;
