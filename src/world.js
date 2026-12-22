@@ -96,7 +96,8 @@ export const VALLEY_ROAD_POINTS = [
 
 // Grand Open-World Main Road Loop (connects Cabin Trailhead, North Lookout, East Ridge, South Outpost & West Canyon)
 export const MAIN_ROAD_POINTS = [
-  new THREE.Vector2(-35, 46),
+  new THREE.Vector2(-30, 45),
+  new THREE.Vector2(-30, 68),
   new THREE.Vector2(-85, 85),
   new THREE.Vector2(-185, 30),
   new THREE.Vector2(-195, -55),
@@ -2514,23 +2515,36 @@ export function createWorld(scene, biomeId = 'valley') {
       }
     }
 
+    // Spatial 4-Quadrant InstancedMesh helper so Three.js frustum-culls props outside camera view
+    const addQuadInst = (geo, mat, matrices, colors = null, castShadow = false, receiveShadow = false) => {
+      const qMats = [[], [], [], []];
+      const qCols = [[], [], [], []];
+      for (let i = 0; i < matrices.length; i++) {
+        const m = matrices[i];
+        const q = (m.elements[12] >= 0 ? 1 : 0) + (m.elements[14] >= 0 ? 2 : 0);
+        qMats[q].push(m);
+        if (colors) qCols[q].push(colors[i]);
+      }
+      for (let q = 0; q < 4; q++) {
+        if (!qMats[q].length) continue;
+        const inst = new THREE.InstancedMesh(geo, mat, qMats[q].length);
+        inst.castShadow = castShadow;
+        inst.receiveShadow = receiveShadow;
+        for (let i = 0; i < qMats[q].length; i++) {
+          inst.setMatrixAt(i, qMats[q][i]);
+          if (colors) inst.setColorAt(i, qCols[q][i]);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        inst.computeBoundingSphere();
+        worldRoot.add(inst);
+      }
+    };
+
     for (const bucket of treeBuckets) {
       if (bucket.matrices.length === 0) continue;
-      const trunkInst = new THREE.InstancedMesh(bucket.trunkGeo, bucket.trunkMat, bucket.matrices.length);
-      const canopyInst = new THREE.InstancedMesh(bucket.canopyGeo, bucket.canopyMat, bucket.matrices.length);
-      trunkInst.castShadow = true;
-      trunkInst.receiveShadow = false;
-      canopyInst.castShadow = true;
-      canopyInst.receiveShadow = false;
-      for (let i = 0; i < bucket.matrices.length; i++) {
-        trunkInst.setMatrixAt(i, bucket.matrices[i]);
-        canopyInst.setMatrixAt(i, bucket.matrices[i]);
-        canopyInst.setColorAt(i, bucket.colors[i]);
-      }
-      trunkInst.instanceMatrix.needsUpdate = true;
-      canopyInst.instanceMatrix.needsUpdate = true;
-      if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true;
-      worldRoot.add(trunkInst, canopyInst);
+      addQuadInst(bucket.trunkGeo, bucket.trunkMat, bucket.matrices, null, true, false);
+      addQuadInst(bucket.canopyGeo, bucket.canopyMat, bucket.matrices, bucket.colors, true, false);
     }
 
     // Instanced Partially Buried Displaced Boulders
@@ -2591,7 +2605,7 @@ export function createWorld(scene, biomeId = 'valley') {
     for (let i = 0; i < 12; i++) {
       const lx = (rand() - 0.5) * 140;
       const lz = (rand() - 0.5) * 140;
-      if (getRoadDistance(lx, lz) < 6 || isDeepWater(lx, lz)) continue;
+      if (getRoadDistance(lx, lz) < 7.8 || isDeepWater(lx, lz)) continue;
       if (Math.hypot(lx - -39, lz - 46) < 16) continue;
       const ly = getTerrainHeight(lx, lz);
       const log = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 3.2, 12), trunkMat);
@@ -2625,11 +2639,10 @@ export function createWorld(scene, biomeId = 'valley') {
       0.04,
       0.0
     );
-    const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, 260);
-    bushInst.receiveShadow = true;
+    const bushMats = [];
+    const bushCols = [];
     const bushPalette = [0x3e7539, 0x4b8540, 0x356832, 0x568d45];
-    let placedBushes = 0;
-    for (let i = 0; i < 650 && placedBushes < 260; i++) {
+    for (let i = 0; i < 650 && bushMats.length < 260; i++) {
       const x = (rand() - 0.5) * 600;
       const z = (rand() - 0.5) * 600;
       if (getRoadDistance(x, z) < 5.8 || isDeepWater(x, z)) continue;
@@ -2641,14 +2654,10 @@ export function createWorld(scene, biomeId = 'valley') {
       tDummy.rotation.set(0, rand() * Math.PI * 2, 0);
       tDummy.scale.set(s, s * (0.85 + rand() * 0.25), s);
       tDummy.updateMatrix();
-      bushInst.setMatrixAt(placedBushes, tDummy.matrix);
-      bushInst.setColorAt(placedBushes, tmpColor.setHex(bushPalette[Math.floor(rand() * bushPalette.length)]));
-      placedBushes++;
+      bushMats.push(tDummy.matrix.clone());
+      bushCols.push(tmpColor.setHex(bushPalette[Math.floor(rand() * bushPalette.length)]).clone());
     }
-    bushInst.count = placedBushes;
-    bushInst.instanceMatrix.needsUpdate = true;
-    if (bushInst.instanceColor) bushInst.instanceColor.needsUpdate = true;
-    worldRoot.add(bushInst);
+    addQuadInst(bushGeo, bushMat, bushMats, bushCols, false, true);
 
     // Instanced Wildflower Clusters
     const flowerGeo = mergeSimpleGeos([
@@ -2713,11 +2722,11 @@ export function createWorld(scene, biomeId = 'valley') {
            #include <dithering_fragment>`
         );
     };
-    const grassMesh = new THREE.InstancedMesh(tuftGeo, bladeMat, grassCount);
+    const grassMats = [];
+    const grassCols = [];
     const grassPalette = [0x5e9443, 0x6ca249, 0x4f843a, 0x7aa64e, 0x899f47, 0x487a35];
     const dummy = new THREE.Object3D();
-    let placedGrass = 0;
-    for (let i = 0; i < 11000 && placedGrass < grassCount; i++) {
+    for (let i = 0; i < 11000 && grassMats.length < grassCount; i++) {
       const gx = (rand() - 0.5) * 560;
       const gz = (rand() - 0.5) * 560;
       if (getRoadDistance(gx, gz) < 5.2 || isDeepWater(gx, gz)) continue;
@@ -2728,23 +2737,19 @@ export function createWorld(scene, biomeId = 'valley') {
       dummy.rotation.set((rand() - 0.5) * 0.16, rand() * Math.PI * 2, (rand() - 0.5) * 0.16);
       dummy.scale.set(0.75 + rand() * 0.65, 0.68 + rand() * 0.92, 0.75 + rand() * 0.65);
       dummy.updateMatrix();
-      grassMesh.setMatrixAt(placedGrass, dummy.matrix);
-      grassMesh.setColorAt(placedGrass, tmpColor.setHex(grassPalette[Math.floor(rand() * grassPalette.length)]));
-      placedGrass++;
+      grassMats.push(dummy.matrix.clone());
+      grassCols.push(tmpColor.setHex(grassPalette[Math.floor(rand() * grassPalette.length)]).clone());
     }
-    grassMesh.count = placedGrass;
-    grassMesh.instanceMatrix.needsUpdate = true;
-    if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
-    worldRoot.add(grassMesh);
+    addQuadInst(tuftGeo, bladeMat, grassMats, grassCols, false, false);
 
-    // Instanced Forest-Floor Leaf Litter & Pine Needles (breaks up uniform green floor)
+    // Instanced Forest-Floor Leaf Litter & Pine Needles (4-quadrant frustum-culled)
     const litterGeo = new THREE.IcosahedronGeometry(0.24, 0);
     litterGeo.scale(1.3, 0.08, 0.95);
     const litterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 });
-    const litterInst = new THREE.InstancedMesh(litterGeo, litterMat, 760);
+    const litterMats = [];
+    const litterCols = [];
     const litterPalette = [0x6f5534, 0x876438, 0x5c4b2f, 0x9b723b, 0x4f5c30];
-    let placedLitter = 0;
-    for (let i = 0; i < 1800 && placedLitter < 760; i++) {
+    for (let i = 0; i < 1800 && litterMats.length < 760; i++) {
       const lx = (rand() - 0.5) * 520;
       const lz = (rand() - 0.5) * 520;
       if (getRoadDistance(lx, lz) < 4.5 || isDeepWater(lx, lz)) continue;
@@ -2754,14 +2759,10 @@ export function createWorld(scene, biomeId = 'valley') {
       dummy.rotation.set(0, rand() * Math.PI * 2, 0);
       dummy.scale.set(0.8 + rand() * 1.1, 1.0, 0.8 + rand() * 1.1);
       dummy.updateMatrix();
-      litterInst.setMatrixAt(placedLitter, dummy.matrix);
-      litterInst.setColorAt(placedLitter, tmpColor.setHex(litterPalette[Math.floor(rand() * litterPalette.length)]));
-      placedLitter++;
+      litterMats.push(dummy.matrix.clone());
+      litterCols.push(tmpColor.setHex(litterPalette[Math.floor(rand() * litterPalette.length)]).clone());
     }
-    litterInst.count = placedLitter;
-    litterInst.instanceMatrix.needsUpdate = true;
-    if (litterInst.instanceColor) litterInst.instanceColor.needsUpdate = true;
-    worldRoot.add(litterInst);
+    addQuadInst(litterGeo, litterMat, litterMats, litterCols, false, false);
 
     // Instanced Forest Ferns
     const fernFronds = [];

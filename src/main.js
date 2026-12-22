@@ -2781,7 +2781,8 @@ function animate() {
     effectiveStealth,
     car.carGroup.position,
     carSpeed,
-    TIME_PRESETS[timeIndex].id
+    TIME_PRESETS[timeIndex].id,
+    camera
   );
   trailCams.update(dt, elapsed, wildlife.animals, TIME_PRESETS[timeIndex], (cap) => {
     saveState.credits += cap.payout;

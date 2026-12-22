@@ -2892,8 +2892,15 @@ export function createWildlife(scene, world) {
 
   const tmpDir = new THREE.Vector3();
   const tmpTarget = new THREE.Vector3();
+  const frustum = new THREE.Frustum();
+  const projScreenMat = new THREE.Matrix4();
+  const tmpCullSphere = new THREE.Sphere(new THREE.Vector3(), 3.2);
 
-  function update(dt, elapsed, playerPos, isSneaking, stealthMult, carPos, carSpeed, timeId = 'sunny') {
+  function update(dt, elapsed, playerPos, isSneaking, stealthMult, carPos, carSpeed, timeId = 'sunny', activeCamera = null) {
+    if (activeCamera) {
+      projScreenMat.multiplyMatrices(activeCamera.projectionMatrix, activeCamera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(projScreenMat);
+    }
     const isPredator = (id) => id === 'fox' || id === 'arabianfox' || id === 'wolf' || id === 'leopard' || id === 'lynx' || id === 'caracal' || id === 'jackal';
     const isPrey = (id) => id === 'rabbit' || id === 'plover' || id === 'raccoon';
     const colliders = world.colliders || [];
@@ -2973,6 +2980,20 @@ export function createWildlife(scene, world) {
       const isActive = !a.activeTimes || a.activeTimes.includes(timeId);
       a.group.visible = isActive;
       if (!isActive) continue;
+
+      if (activeCamera) {
+        const dxC = a.group.position.x - activeCamera.position.x;
+        const dzC = a.group.position.z - activeCamera.position.z;
+        const d2C = dxC * dxC + dzC * dzC;
+        if (d2C <= 576) {
+          a.group.visible = true;
+        } else if (d2C > 34225) {
+          a.group.visible = false;
+        } else {
+          tmpCullSphere.center.set(a.group.position.x, a.group.position.y + 1.0, a.group.position.z);
+          a.group.visible = frustum.intersectsSphere(tmpCullSphere);
+        }
+      }
 
       // 1. Soaring Raptors & Coastal Seabirds (drifting thermals + dynamic dive-fishing!)
       if (a.soaring && a.baseSoarCenter) {
