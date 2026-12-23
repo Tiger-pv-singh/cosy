@@ -3162,28 +3162,11 @@ export function createWorld(scene, biomeId = 'valley') {
       worldRoot.add(clue);
     }
 
-    // Outdoor Crackling Campfire (stone ring + crossed logs + flickering flames + embers!)
+    // Outdoor Crackling Campfire (Polyfork Stone-Ring Campfire + flickering flames + embers)
     const fireX = -29;
     const fireZ = 39;
     const fireY = getTerrainHeight(fireX, fireZ);
-    const fireGroup = new THREE.Group();
-    fireGroup.position.set(fireX, fireY, fireZ);
-    for (let s = 0; s < 10; s++) {
-      const ang = (s / 10) * Math.PI * 2;
-      const stone = makeSmoothRock(0.24 + rand() * 0.08);
-      stone.scale.set(1.1, 0.65, 0.9);
-      stone.position.set(Math.cos(ang) * 0.92, 0.08, Math.sin(ang) * 0.92);
-      stone.castShadow = true;
-      stone.receiveShadow = true;
-      fireGroup.add(stone);
-    }
-    for (let l = 0; l < 3; l++) {
-      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.15, 7), darkWoodMat);
-      log.position.set(0, 0.18, 0);
-      log.rotation.z = Math.PI * 0.36;
-      log.rotation.y = (l / 3) * Math.PI * 2;
-      fireGroup.add(log);
-    }
+    const fireGroup = placePolyforkProp('pf_campfire.glb', fireX, fireZ, 0.3, 1.05, false);
     const flameOuter = new THREE.Mesh(
       new THREE.ConeGeometry(0.32, 0.85, 8),
       new THREE.MeshBasicMaterial({ color: 0xff7b22, transparent: true, opacity: 0.88 })

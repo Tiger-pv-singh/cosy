@@ -1868,7 +1868,7 @@ export function createWildlife(scene, world) {
       built = buildOsprey(!!extra.soaring);
     } else if (speciesId === 'kingfisher') built = buildSongbird(0x3a6e9c, 0xf2ede4, true);
     else if (speciesId === 'cardinal') built = buildSongbird(0xd93030, 0xc42929, true);
-    else if (speciesId === 'bluebird') built = buildSongbird(0x2f6ec4, 0xc96b38, false);
+    else if (speciesId === 'bluebird') built = buildGlbAnimal('songbird.glb', 0.36, 0.28, 3.0);
     else if (speciesId === 'owl') built = buildOwl();
     else if (speciesId === 'hawk') built = buildHawk(!!extra.soaring);
     else if (speciesId === 'eagle') built = buildEagle(!!extra.soaring);
