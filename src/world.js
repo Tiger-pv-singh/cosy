@@ -3008,41 +3008,38 @@ export function createWorld(scene, biomeId = 'valley') {
       worldRoot.add(postInst);
     }
 
-    // 1. North Firewatch Lookout Tower (28, -208)
+    const placePolyforkProp = (glbName, x, z, rotY = 0, colR = 0, cast = true) => {
+      const y = getTerrainHeight(x, z);
+      const grp = new THREE.Group();
+      grp.position.set(x, y, z);
+      grp.rotation.y = rotY;
+      worldRoot.add(grp);
+      if (colR > 0) colliders.push({ x, z, r: colR });
+      worldPropLoader.load(`./models/${glbName}`, (gltf) => {
+        const m = gltf.scene;
+        m.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = cast;
+            o.receiveShadow = true;
+            if (o.material?.color) o.material.color.multiplyScalar(1.18);
+          }
+        });
+        grp.add(m);
+      }, undefined, () => {});
+      return grp;
+    };
+
+    // 1. North Firewatch Lookout Tower (28, -208) — Polyfork Splay-Leg Lookout Tower
     const fwX = 28;
     const fwZ = -208;
     const fwY = getTerrainHeight(fwX, fwZ);
-    const fwGroup = new THREE.Group();
-    fwGroup.position.set(fwX, fwY, fwZ);
-    for (const [lx, lz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) {
-      const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 5.2, 8), darkWoodMat);
-      stilt.position.set(lx, 2.6, lz);
-      stilt.castShadow = true;
-      fwGroup.add(stilt);
-    }
-    const fwDeck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 4.2), floorMat);
-    fwDeck.position.y = 5.1;
-    fwDeck.castShadow = true;
-    fwDeck.receiveShadow = true;
-    fwGroup.add(fwDeck);
-    const fwRoof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.4, 4), darkWoodMat);
-    fwRoof.rotation.y = Math.PI * 0.25;
-    fwRoof.position.y = 7.7;
-    fwRoof.castShadow = true;
-    fwGroup.add(fwRoof);
-    for (const [lx, lz] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.0, 6), darkWoodMat);
-      post.position.set(lx, 6.1, lz);
-      fwGroup.add(post);
-    }
-    worldRoot.add(fwGroup);
-    colliders.push({ x: fwX, z: fwZ, r: 2.2 });
+    placePolyforkProp('pf_tower.glb', fwX, fwZ, 0.25, 2.2, true);
     interactables.push({
       id: 'climb_tower',
       label: 'Climb Firewatch Tower',
       pos: new THREE.Vector3(fwX, fwY + 1.2, fwZ + 2.8),
       radius: 3.4,
-      deckPos: new THREE.Vector3(fwX, fwY + 5.25, fwZ),
+      deckPos: new THREE.Vector3(fwX, fwY + 6.45, fwZ),
       groundPos: new THREE.Vector3(fwX, fwY, fwZ + 3.2),
     });
 
@@ -3067,8 +3064,9 @@ export function createWorld(scene, biomeId = 'valley') {
       m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       erLantern.add(m);
     }, undefined, () => {});
+    placePolyforkProp('pf_ridge_tent.glb', 206, 47, -0.7, 1.45, true);
 
-    // 3. South Ranger Outpost (-42, 218)
+    // 3. South Ranger Outpost (-42, 218) + Polyfork Ranger Camp Tents
     const soX = -42;
     const soZ = 218;
     const soY = getTerrainHeight(soX, soZ);
@@ -3086,6 +3084,15 @@ export function createWorld(scene, biomeId = 'valley') {
     soGroup.add(soRoof);
     worldRoot.add(soGroup);
     colliders.push({ x: soX, z: soZ, r: 2.8 });
+    placePolyforkProp('pf_dome_tent.glb', -48, 213, 0.55, 1.5, true);
+    placePolyforkProp('pf_ridge_tent.glb', -36, 223, -0.45, 1.45, true);
+
+    // Cabin Campfire Clearing & Trailhead Polyfork Props
+    placePolyforkProp('pf_dome_tent.glb', -33, 35, 0.65, 1.5, true);
+    placePolyforkProp('pf_sleeping_bag.glb', -32.2, 36.6, 0.65, 0, false);
+    placePolyforkProp('pf_camp_stove.glb', -30.5, 38.2, 0.2, 0, false);
+    placePolyforkProp('pf_trailhead.glb', -26.5, 41.5, 0.4, 0.4, false);
+    placePolyforkProp('pf_trailhead.glb', 22, -200, 0.2, 0.4, false);
 
     // 4. West Mossy Canyon Arch (-204, -58 & -186, -52)
     for (const [ax, az, s] of [[-204, -58, 3.2], [-186, -52, 2.9]]) {
