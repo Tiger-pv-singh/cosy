@@ -456,8 +456,7 @@ html, body {
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(24, 20, 15, 0.62);
-  backdrop-filter: blur(6px);
+  background: rgba(24, 20, 15, 0.78);
   display: flex;
   align-items: center;
   justify-content: center;

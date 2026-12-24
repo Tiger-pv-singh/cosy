@@ -241,10 +241,10 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
-// Offscreen Thumbnail Canvas (lightweight 256x144 prevents readback stalls & localStorage overflow)
+// Offscreen Thumbnail Canvas (160x90 prevents GPU readback stalls & localStorage bloat)
 const thumbCanvas = document.createElement('canvas');
-thumbCanvas.width = 256;
-thumbCanvas.height = 144;
+thumbCanvas.width = 160;
+thumbCanvas.height = 90;
 const thumbCtx = thumbCanvas.getContext('2d');
 
 const scene = new THREE.Scene();
@@ -885,13 +885,19 @@ mirGlassesBtn?.addEventListener('click', () => {
   buildMirrorUI();
 });
 
-function persistSave() {
+let saveTimer = null;
+function flushSaveNow() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saveState));
   } catch {
     // ignore
   }
 }
+function persistSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSaveNow, 350);
+}
+window.addEventListener('pagehide', flushSaveNow);
 
 let hasStarted = false;
 let renderedOnce = false;
@@ -1330,10 +1336,9 @@ function showToast({ photo, title, stars, subtitle, isNew }) {
   toastSubtitle.textContent = subtitle;
   toastNew.classList.toggle('hidden', !isNew);
 
-  // Restart pop-in animation cleanly
+  // Restart pop-in animation without forced synchronous layout reflow
   photoToast.classList.add('hidden');
-  void photoToast.offsetWidth;
-  photoToast.classList.remove('hidden');
+  requestAnimationFrame(() => photoToast.classList.remove('hidden'));
 
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
@@ -1350,13 +1355,10 @@ function processPendingPhotoCapture() {
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => shutterFlash.classList.remove('flash'), 75);
 
-  const activeFilter = FILM_FILTERS[filmFilterIndex];
   let photoDataUrl = '';
   try {
-    thumbCtx.filter = activeFilter.css !== 'none' ? activeFilter.css : 'none';
     thumbCtx.drawImage(renderer.domElement, 0, 0, thumbCanvas.width, thumbCanvas.height);
-    thumbCtx.filter = 'none';
-    photoDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.72);
+    photoDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.68);
   } catch {
     photoDataUrl = '';
   }
@@ -1369,7 +1371,7 @@ function processPendingPhotoCapture() {
       photo: photoDataUrl,
       title: 'Scenic Snapshot',
       stars: 0,
-      subtitle: `${preset.label} • ${activeFilter.label} • No wildlife in frame`,
+      subtitle: `${preset.label} • ${FILM_FILTERS[filmFilterIndex].label} • No wildlife in frame`,
       isNew: false,
     });
     return;
@@ -1423,7 +1425,7 @@ function processPendingPhotoCapture() {
       lens: cachedGear.lens.shortName,
       dist: shotDist,
     };
-    world.updateGalleryFrames?.(saveState.album);
+    setTimeout(() => world.updateGalleryFrames?.(saveState.album), 150);
   }
 
   const completed = evaluateMissions(saveState, result, preset.id);
@@ -2710,6 +2712,8 @@ applyFilmFilterVisuals();
 world.updateGalleryFrames?.(saveState.album);
 setTimeOfDay(1);
 setWeather(0);
+// Pre-compile all outdoor/foliage/water shaders during boot so stepping out of the cabin never hitches
+try { renderer.compile(scene, camera); } catch { /* ignore */ }
 setLoadStep(100, 'Welcome to Pinewood Valley!');
 if (loadingScreen) {
   setTimeout(() => {
