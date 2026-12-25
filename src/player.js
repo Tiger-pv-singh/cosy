@@ -217,7 +217,13 @@ export function createPlayer(camera, world, wildlife, car) {
         playerPos.x <= -40.3 &&
         playerPos.z >= 42.3 &&
         playerPos.z <= 49.7;
-      if (!insideCabin) return null;
+      if (!insideCabin) {
+        // Still allow outdoor world interactables like Firewatch Tower
+        for (const item of worldRef.interactables) {
+          if (item.id === 'climb_tower' && playerPos.distanceTo(item.pos) < item.radius) return item;
+        }
+        return null;
+      }
     }
 
     camera.getWorldDirection(tmpCamFwd);
@@ -242,7 +248,7 @@ export function createPlayer(camera, world, wildlife, car) {
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   }
 
-  function update(dt, elapsed, gear) {
+  function update(dt, elapsed, gear, skipFov = false) {
     if (sitState === 'sitting_down' || sitState === 'seated' || sitState === 'standing_up') {
       if (sitState === 'sitting_down') {
         sitProgress = Math.min(1, sitProgress + dt / 0.85);
@@ -450,8 +456,10 @@ export function createPlayer(camera, world, wildlife, car) {
       camera.rotation.set(pitch + swayPitch, yaw + swayYaw, 0);
     }
 
-    const targetFov = isAiming ? getAimFov(fMm) : isSprinting && isMoving ? 74 : baseFov;
-    setFovSmooth(targetFov, dt, 10);
+    if (!skipFov) {
+      const targetFov = isAiming ? getAimFov(fMm) : isSprinting && isMoving ? 74 : baseFov;
+      setFovSmooth(targetFov, dt, 10);
+    }
     camera.updateMatrixWorld();
 
     playerState.isDriving = false;

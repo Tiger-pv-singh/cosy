@@ -5,6 +5,7 @@ import {
   DAHARIZ_ROAD_POINTS,
   DARBAT_ROAD_POINTS,
   getActiveBiomeId,
+  getTerrainHeight,
   MAIN_ROAD_POINTS,
   POND_CENTER,
   POND_RADIUS,
@@ -321,18 +322,11 @@ const FILM_FILTERS = [
 ];
 let filmFilterIndex = 0;
 
-let lastAppliedFilter = '';
 function applyFilmFilterVisuals() {
   const f = FILM_FILTERS[filmFilterIndex];
   const label = `🎨 ${f.label}`;
   if (vfFilterEl) vfFilterEl.textContent = label;
   if (droneFilterEl) droneFilterEl.textContent = label;
-  const activeLensView = (isAiming || drone.piloting) && !activeModal;
-  const nextCss = activeLensView && f.css !== 'none' ? f.css : '';
-  if (nextCss !== lastAppliedFilter) {
-    lastAppliedFilter = nextCss;
-    renderer.domElement.style.filter = nextCss;
-  }
 }
 
 function cycleFilmFilter() {
@@ -768,19 +762,6 @@ function playAfBeep() {
   } catch { /* ignore */ }
 }
 
-// Pooled 4x4 Driving Dust Trail Particles
-const DUST_POOL_SIZE = 28;
-const carDustGeo = new THREE.SphereGeometry(0.28, 6, 5);
-const carDustPool = [];
-let carDustCursor = 0;
-let carDustTimer = 0;
-for (let i = 0; i < DUST_POOL_SIZE; i++) {
-  const m = new THREE.MeshBasicMaterial({ color: 0xc8b896, transparent: true, opacity: 0, depthWrite: false });
-  const mesh = new THREE.Mesh(carDustGeo, m);
-  mesh.visible = false;
-  scene.add(mesh);
-  carDustPool.push({ mesh, mat: m, age: 9, vy: 0.45 });
-}
 let onFirewatchDeck = false;
 let lastTowerGroundPos = null;
 
@@ -1857,7 +1838,7 @@ function openPhoneApp(appId) {
         ftBtn.textContent = 'Go';
         ftBtn.style.padding = '4px 8px';
         ftBtn.addEventListener('click', () => {
-          player.playerPos.set(lm.x, getTerrainHeight(lm.x, lm.z), lm.z + 2.5);
+          player.playerPos.set(lm.x, getTerrainHeight(lm.x, lm.z) + 1.72, lm.z + 2.5);
           onFirewatchDeck = false;
           closeModalsAndResume();
           showTrailCamToast(`Fast traveled to ${lm.name}`);
@@ -2765,7 +2746,7 @@ function animate() {
         focalMm: 24,
         targetAnimal: null,
       }
-    : player.update(dt, elapsed, gearForPlayer);
+    : player.update(dt, elapsed, gearForPlayer, isBinoculars);
   if (drone.piloting) {
     car.update(dt, { throttle: 0, steer: 0, handbrake: true, isOccupied: false }, cachedGear.turboTires);
   }
@@ -2891,8 +2872,11 @@ function animate() {
   }
 
   if (isBinoculars && !drone.piloting && !activeModal) {
-    camera.fov = THREE.MathUtils.lerp(camera.fov, 16, Math.min(1, dt * 10));
-    camera.updateProjectionMatrix();
+    if (Math.abs(camera.fov - 16) > 0.05) {
+      camera.fov = THREE.MathUtils.lerp(camera.fov, 16, Math.min(1, dt * 10));
+      if (Math.abs(camera.fov - 16) <= 0.05) camera.fov = 16;
+      camera.updateProjectionMatrix();
+    }
     camera.updateMatrixWorld();
     let bestAnimal = null;
     let bestScreen = 0.22;
@@ -2948,40 +2932,6 @@ function animate() {
         updateHudStats();
         showTrailCamToast(`Landmark Discovered: ${lm.name} (+60 XP, +$40)`);
       }
-    }
-  }
-
-  // 4x4 Driving Dust Trail Update
-  for (let i = 0; i < DUST_POOL_SIZE; i++) {
-    const p = carDustPool[i];
-    if (!p.mesh.visible) continue;
-    p.age += dt;
-    if (p.age >= 0.9) {
-      p.mesh.visible = false;
-    } else {
-      p.mesh.position.y += p.vy * dt;
-      p.mesh.scale.setScalar(1 + p.age * 2.1);
-      p.mat.opacity = 0.28 * (1 - p.age / 0.9);
-    }
-  }
-  if (player.isDriving && Math.abs(car.speed || 0) > 5.5) {
-    carDustTimer += dt;
-    if (carDustTimer >= 0.08) {
-      carDustTimer = 0;
-      const side = (carDustCursor % 2 === 0 ? -0.95 : 0.95);
-      const slot = carDustPool[carDustCursor];
-      carDustCursor = (carDustCursor + 1) % DUST_POOL_SIZE;
-      const cosY = Math.cos(car.yaw);
-      const sinY = Math.sin(car.yaw);
-      slot.mesh.position.set(
-        car.pos.x - sinY * 1.9 + cosY * side,
-        car.pos.y + 0.18,
-        car.pos.z - cosY * 1.9 - sinY * side
-      );
-      slot.mesh.scale.setScalar(0.8);
-      slot.age = 0;
-      slot.mesh.visible = true;
-      slot.mat.opacity = 0.28;
     }
   }
 

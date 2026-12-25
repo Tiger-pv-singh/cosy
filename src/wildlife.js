@@ -66,8 +66,15 @@ export const SPECIES_CATALOG = [
   { id: 'pelican', biome: 'darbat', name: 'Dalmatian Pelican', rarity: 'Rare', basePay: 90, description: 'Giant pale waterbird with a warm amber throat pouch resting along the Wadi Darbat lagoon.' },
 ];
 
+const MAT_CACHE = new Map();
 function mat(color, roughness = 0.78) {
-  return new THREE.MeshStandardMaterial({ color, roughness });
+  const key = `${color}_${roughness}`;
+  let m = MAT_CACHE.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color, roughness });
+    MAT_CACHE.set(key, m);
+  }
+  return m;
 }
 
 const EYE_MAT = new THREE.MeshStandardMaterial({ color: 0x11100e, roughness: 0.06, metalness: 0.15 });
@@ -2078,7 +2085,8 @@ export function createWildlife(scene, world) {
 
     const perchesDarbat = world.perches && world.perches.length > 0 ? world.perches : [new THREE.Vector3(-6, 2.5, 18.1), new THREE.Vector3(6, 2.5, 18.1)];
     for (let i = 0; i < 2; i++) {
-      const p = perchesDarbat[(i * 3) % perchesDarbat.length];
+      const pObj = perchesDarbat[(i * 3) % perchesDarbat.length];
+      const p = pObj.pos || pObj;
       spawnAnimal('omanikingfisher', p.x, p.z, {
         fixedPos: p.clone(),
         stationary: true,
@@ -2422,7 +2430,7 @@ export function createWildlife(scene, world) {
     spawnAnimal('lynx', 36, -185, { speed: 2.45, spookRadius: 15.5, defaultBehavior: 'Stalking Firewatch Pines' });
     spawnAnimal('redstag', 186, 58, { speed: 2.1, spookRadius: 15.0, defaultBehavior: 'Bugling on Wildflower Ridge' });
     spawnAnimal('redstag', -142, -168, { speed: 2.1, spookRadius: 15.0, defaultBehavior: 'Grazing Deep North Timberline' });
-    spawnAnimal('snowyowl', 38, -192, { stationary: true, spookRadius: 11.5, defaultBehavior: 'Perched Watching Clearing' });
+    spawnAnimal('snowyowl', 38, -192, { stationary: true, perchedBird: true, spookRadius: 11.5, defaultBehavior: 'Perched Watching Clearing' });
     spawnAnimal('snowyowl', -182, -56, { stationary: true, spookRadius: 11.5, defaultBehavior: 'Silent Watch in Mossy Canyon' });
     spawnAnimal('lynx', -210, -140, { speed: 2.45, spookRadius: 15.5, defaultBehavior: 'Prowling Back Northwoods' });
     spawnAnimal('lynx', 220, 115, { speed: 2.45, spookRadius: 15.5, defaultBehavior: 'Watching Far East Ridge' });
@@ -2985,9 +2993,10 @@ export function createWildlife(scene, world) {
         const dxC = a.group.position.x - activeCamera.position.x;
         const dzC = a.group.position.z - activeCamera.position.z;
         const d2C = dxC * dxC + dzC * dzC;
+        const maxCullD2 = a.height < 0.7 && !a.soaring ? 12100 : 28900;
         if (d2C <= 576) {
           a.group.visible = true;
-        } else if (d2C > 34225) {
+        } else if (d2C > maxCullD2) {
           a.group.visible = false;
         } else {
           tmpCullSphere.center.set(a.group.position.x, a.group.position.y + 1.0, a.group.position.z);

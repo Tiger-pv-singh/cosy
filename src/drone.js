@@ -280,8 +280,7 @@ export function createDrone(scene, car) {
       tiltRoll = THREE.MathUtils.lerp(tiltRoll, -inputRight * 0.28, Math.min(1, dt * 6));
     } else if (mode === 'rth') {
       // Autonomous Return-to-Car Roof trajectory: climb clear -> fly above roof -> descend smoothly
-      const hoverTarget = dockWorldPos.clone();
-      tmpToDock.subVectors(hoverTarget, pos);
+      tmpToDock.subVectors(dockWorldPos, pos);
       const horizDist = Math.hypot(tmpToDock.x, tmpToDock.z);
       const targetY = horizDist > 3.0 ? Math.max(dockWorldPos.y + 10.0, pos.y) : dockWorldPos.y;
       tmpToDock.y = targetY - pos.y;
@@ -391,6 +390,9 @@ export function createDrone(scene, car) {
     },
     get battery() {
       return battery;
+    },
+    get yaw() {
+      return yaw;
     },
     deploy,
     recallToRoof,

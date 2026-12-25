@@ -523,6 +523,9 @@ export function getWalkableHeight(x, z) {
   if (x >= 21.5 && x <= 26.8 && z >= -23.5 && z <= -19.2) {
     return Math.max(ground, WATER_LEVEL + 0.36);
   }
+  if (Math.abs(x - 28) <= 2.3 && Math.abs(z + 208) <= 2.3) {
+    return ground + 6.45;
+  }
   return ground;
 }
 
@@ -1374,7 +1377,7 @@ export function createWorld(scene, biomeId = 'valley') {
       const railPost = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.05, 0.16), darkWoodMat);
       railPost.position.set(sx, deckY + 0.52, 18.1);
       worldRoot.add(railPost);
-      perches.push(new THREE.Vector3(sx, deckY + 1.12, 18.1));
+      perches.push({ pos: new THREE.Vector3(sx, deckY + 1.12, 18.1), type: 'rail' });
     }
     const railBar = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.12, 0.18), darkWoodMat);
     railBar.position.set(0, deckY + 1.0, 18.1);
@@ -1409,7 +1412,7 @@ export function createWorld(scene, biomeId = 'valley') {
       else dCrownBMats.push(dTreeDummy.matrix.clone());
 
       colliders.push({ x: tx, z: tz, r: 0.55 });
-      if (i % 5 === 0) perches.push(new THREE.Vector3(tx, ty + th + 1.5, tz));
+      if (i % 5 === 0) perches.push({ pos: new THREE.Vector3(tx, ty + th + 1.5, tz), type: 'tree' });
     }
     if (dTrunkMats.length) {
       const dtInst = new THREE.InstancedMesh(darbatTrunkGeo, darkWoodMat, dTrunkMats.length);
@@ -1670,6 +1673,18 @@ export function createWorld(scene, biomeId = 'valley') {
         shoreSpots.push(new THREE.Vector3(sx, sy, sz));
       }
     }
+
+    // 8. Polyfork Coastal Ranger Shade Hut at Dahariz Shore
+    const bhY = getTerrainHeight(38, 12);
+    const bhGrp = new THREE.Group();
+    bhGrp.position.set(38, bhY, 12);
+    bhGrp.rotation.y = -0.6;
+    worldRoot.add(bhGrp);
+    colliders.push({ x: 38, z: 12, r: 2.2 });
+    worldPropLoader.load('./models/pf_beach_hut.glb', (gltf) => {
+      gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      bhGrp.add(gltf.scene);
+    }, undefined, () => {});
   } else {
     // ==========================================================
     // BIOME 1: PINEWOOD VALLEY (CABIN, CREEK, BRIDGE, MIRROR POND)
@@ -2582,15 +2597,7 @@ export function createWorld(scene, biomeId = 'valley') {
       }
     }
     if (boulderMatrices.length > 0) {
-      const boulderInst = new THREE.InstancedMesh(boulderGeo, boulderInstMat, boulderMatrices.length);
-      boulderInst.receiveShadow = true;
-      for (let i = 0; i < boulderMatrices.length; i++) {
-        boulderInst.setMatrixAt(i, boulderMatrices[i]);
-        boulderInst.setColorAt(i, boulderColors[i]);
-      }
-      boulderInst.instanceMatrix.needsUpdate = true;
-      if (boulderInst.instanceColor) boulderInst.instanceColor.needsUpdate = true;
-      worldRoot.add(boulderInst);
+      addQuadInst(boulderGeo, boulderInstMat, boulderMatrices, boulderColors, false, true);
     }
 
     hawkRockPos = new THREE.Vector3(-36, getTerrainHeight(-36, -44) + 2.08, -44);
@@ -2666,10 +2673,10 @@ export function createWorld(scene, biomeId = 'valley') {
       (() => { const g = new THREE.IcosahedronGeometry(0.055, 0); g.scale(1.0, 0.55, 1.0); g.translate(0.09, 0.22, 0.05); return g; })(),
     ]);
     const flowerInstMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 });
-    const flowerInst = new THREE.InstancedMesh(flowerGeo, flowerInstMat, 480);
+    const flowerMats = [];
+    const flowerCols = [];
     const flowerColors = [0xf7d046, 0xf27d9d, 0xfff7e6, 0x9b8bf4];
-    let placedFlowers = 0;
-    for (let i = 0; i < 980 && placedFlowers < 480; i++) {
+    for (let i = 0; i < 980 && flowerMats.length < 480; i++) {
       const x = (rand() - 0.5) * 520;
       const z = (rand() - 0.5) * 520;
       if (getRoadDistance(x, z) < 5.2 || isDeepWater(x, z)) continue;
@@ -2680,14 +2687,10 @@ export function createWorld(scene, biomeId = 'valley') {
       const s = 0.8 + rand() * 0.55;
       tDummy.scale.setScalar(s);
       tDummy.updateMatrix();
-      flowerInst.setMatrixAt(placedFlowers, tDummy.matrix);
-      flowerInst.setColorAt(placedFlowers, tmpColor.setHex(flowerColors[Math.floor(rand() * flowerColors.length)]));
-      placedFlowers++;
+      flowerMats.push(tDummy.matrix.clone());
+      flowerCols.push(tmpColor.setHex(flowerColors[Math.floor(rand() * flowerColors.length)]).clone());
     }
-    flowerInst.count = placedFlowers;
-    flowerInst.instanceMatrix.needsUpdate = true;
-    if (flowerInst.instanceColor) flowerInst.instanceColor.needsUpdate = true;
-    worldRoot.add(flowerInst);
+    addQuadInst(flowerGeo, flowerInstMat, flowerMats, flowerCols, false, false);
 
     // Instanced Multi-Blade Swaying Meadow Grass Tufts
     const grassCount = 2000;
@@ -2785,10 +2788,10 @@ export function createWorld(scene, biomeId = 'valley') {
       0.05,
       0.0
     );
-    const fernInst = new THREE.InstancedMesh(fernGeo, fernMat, 420);
+    const fernMats = [];
+    const fernCols = [];
     const fernPalette = [0x457d3b, 0x528d40, 0x3b6e35, 0x629647];
-    let placedFerns = 0;
-    for (let i = 0; i < 1400 && placedFerns < 420; i++) {
+    for (let i = 0; i < 1400 && fernMats.length < 420; i++) {
       const fx = (rand() - 0.5) * 540;
       const fz = (rand() - 0.5) * 540;
       if (getRoadDistance(fx, fz) < 5.2 || isDeepWater(fx, fz)) continue;
@@ -2799,25 +2802,20 @@ export function createWorld(scene, biomeId = 'valley') {
       dummy.rotation.set((rand() - 0.5) * 0.12, rand() * Math.PI * 2, (rand() - 0.5) * 0.12);
       dummy.scale.set(0.75 + rand() * 0.75, 0.7 + rand() * 0.65, 0.75 + rand() * 0.75);
       dummy.updateMatrix();
-      fernInst.setMatrixAt(placedFerns, dummy.matrix);
-      fernInst.setColorAt(placedFerns, tmpColor.setHex(fernPalette[Math.floor(rand() * fernPalette.length)]));
-      placedFerns++;
+      fernMats.push(dummy.matrix.clone());
+      fernCols.push(tmpColor.setHex(fernPalette[Math.floor(rand() * fernPalette.length)]).clone());
     }
-    fernInst.count = placedFerns;
-    fernInst.instanceMatrix.needsUpdate = true;
-    if (fernInst.instanceColor) fernInst.instanceColor.needsUpdate = true;
-    worldRoot.add(fernInst);
+    addQuadInst(fernGeo, fernMat, fernMats, fernCols, false, false);
 
-    // Instanced Water-Edge Reeds & Cattails (Mirror Pond & Creek Edges)
+    // Instanced Water-Edge Reeds & Cattails (Mirror Pond & Creek Edges, 4-quadrant culled)
     const valleyReedGeo = mergeSimpleGeos([
       (() => { const g = new THREE.CylinderGeometry(0.014, 0.025, 1.45, 5); g.translate(0, 0.725, 0); return g; })(),
       (() => { const g = new THREE.CylinderGeometry(0.032, 0.032, 0.24, 6); g.translate(0, 1.24, 0); return g; })(),
       (() => { const g = new THREE.ConeGeometry(0.025, 1.25, 4); g.rotateZ(0.12); g.translate(0.08, 0.62, 0.04); return g; })(),
     ]);
     const valleyReedMat = addCanopyWindShader(new THREE.MeshStandardMaterial({ color: 0x558c40, roughness: 0.8 }), 0.08, 0.0);
-    const valleyReedInst = new THREE.InstancedMesh(valleyReedGeo, valleyReedMat, 220);
-    let placedReeds = 0;
-    for (let i = 0; i < 1600 && placedReeds < 220; i++) {
+    const reedMats = [];
+    for (let i = 0; i < 1600 && reedMats.length < 220; i++) {
       let rx;
       let rz;
       if (i < 1100) {
@@ -2833,14 +2831,12 @@ export function createWorld(scene, biomeId = 'valley') {
       const ry = getTerrainHeight(rx, rz);
       if (ry < WATER_LEVEL - 0.22 || ry > WATER_LEVEL + 0.45) continue;
       dummy.position.set(rx, ry - 0.05, rz);
-      dummy.rotation.y = rand() * Math.PI * 2;
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
       dummy.scale.set(0.85 + rand() * 0.4, 0.8 + rand() * 0.55, 0.85 + rand() * 0.4);
       dummy.updateMatrix();
-      valleyReedInst.setMatrixAt(placedReeds++, dummy.matrix);
+      reedMats.push(dummy.matrix.clone());
     }
-    valleyReedInst.count = placedReeds;
-    valleyReedInst.instanceMatrix.needsUpdate = true;
-    worldRoot.add(valleyReedInst);
+    addQuadInst(valleyReedGeo, valleyReedMat, reedMats, null, false, false);
 
     const addSignpost = (x, z, rotY) => {
       const sy = getTerrainHeight(x, z);
@@ -3066,26 +3062,14 @@ export function createWorld(scene, biomeId = 'valley') {
     }, undefined, () => {});
     placePolyforkProp('pf_ridge_tent.glb', 206, 47, -0.7, 1.45, true);
 
-    // 3. South Ranger Outpost (-42, 218) + Polyfork Ranger Camp Tents
-    const soX = -42;
-    const soZ = 218;
-    const soY = getTerrainHeight(soX, soZ);
-    const soGroup = new THREE.Group();
-    soGroup.position.set(soX, soY, soZ);
-    const soBody = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.8, 3.8), floorMat);
-    soBody.position.y = 1.4;
-    soBody.castShadow = true;
-    soBody.receiveShadow = true;
-    soGroup.add(soBody);
-    const soRoof = new THREE.Mesh(new THREE.ConeGeometry(4.1, 1.5, 4), darkWoodMat);
-    soRoof.rotation.y = Math.PI * 0.25;
-    soRoof.position.y = 3.5;
-    soRoof.castShadow = true;
-    soGroup.add(soRoof);
-    worldRoot.add(soGroup);
-    colliders.push({ x: soX, z: soZ, r: 2.8 });
+    // 3. South Ranger Outpost (-42, 218) — Polyfork A-Frame Cabin & Tents
+    placePolyforkProp('pf_outpost_cabin.glb', -42, 218, 0.2, 2.8, true);
     placePolyforkProp('pf_dome_tent.glb', -48, 213, 0.55, 1.5, true);
     placePolyforkProp('pf_ridge_tent.glb', -36, 223, -0.45, 1.45, true);
+
+    // Mirror Pond & Backwoods Lake Shoreline Wooden Canoes
+    placePolyforkProp('pf_canoe.glb', 26.5, -13.5, 0.8, 1.1, false);
+    placePolyforkProp('pf_canoe.glb', 98.5, 84.5, -0.5, 1.1, false);
 
     // Cabin Campfire Clearing & Trailhead Polyfork Props
     placePolyforkProp('pf_dome_tent.glb', -33, 35, 0.65, 1.5, true);
@@ -3184,8 +3168,6 @@ export function createWorld(scene, biomeId = 'valley') {
     emberLight.position.set(0, 0.95, 0);
     fireGroup.add(emberLight);
     nightLights.push(emberLight);
-    worldRoot.add(fireGroup);
-    colliders.push({ x: fireX, z: fireZ, r: 1.05 });
 
     // Store campfire animation refs
     worldRoot.userData.campfire = { flameOuter, flameInner, emberLight };
@@ -3556,12 +3538,10 @@ export function createWorld(scene, biomeId = 'valley') {
       stars.position.set(focusPos.x, 0, focusPos.z);
       sunDisc.position.copy(currentSunDir).normalize().multiplyScalar(540).add(sky.mesh.position);
       sunHalo.position.copy(sunDisc.position);
-      sunLight.target.position.set(focusPos.x, 0, focusPos.z);
-      sunLight.position.set(
-        focusPos.x + currentSunDir.x,
-        currentSunDir.y,
-        focusPos.z + currentSunDir.z
-      );
+      const sx = Math.round(focusPos.x * 2) * 0.5;
+      const sz = Math.round(focusPos.z * 2) * 0.5;
+      sunLight.target.position.set(sx, 0, sz);
+      sunLight.position.set(sx + currentSunDir.x, currentSunDir.y, sz + currentSunDir.z);
 
       if (rainPoints.visible) {
         rainPoints.position.set(focusPos.x, Math.max(0, focusPos.y - 4), focusPos.z);
