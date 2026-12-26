@@ -240,8 +240,8 @@ export function createPlayer(camera, world, wildlife, car, boat = null) {
   const tmpPlayerCols = [];
   const EXIT_CAR_ITEM = { id: 'exit_car', label: 'Exit Ranger 4x4' };
   const ENTER_CAR_ITEM = { id: 'enter_car', label: 'Drive Ranger 4x4' };
-  const EXIT_BOAT_ITEM = { id: 'exit_boat', label: 'Exit Field Boat' };
-  const ENTER_BOAT_ITEM = { id: 'enter_boat', label: 'Board Field Boat' };
+  const EXIT_BOAT_ITEM = { id: 'exit_boat', label: 'Exit Canoe' };
+  const ENTER_BOAT_ITEM = { id: 'enter_boat', label: 'Paddle River Canoe' };
 
   function getNearbyInteractable() {
     if (sitState !== 'standing') return null;
@@ -445,12 +445,13 @@ export function createPlayer(camera, world, wildlife, car, boat = null) {
         : (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) -
           (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
       const brake = keys.has('Space') || isAiming;
-      const bState = boat.update(dt, elapsed, { throttle, steer, brake, isOccupied: true });
+      const sprint = !isAiming && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+      const bState = boat.update(dt, elapsed, { throttle, steer, brake, sprint, isOccupied: true });
       const bp = boat.boatGroup.position;
-      playerPos.set(bp.x, bp.y + 1.35, bp.z);
+      playerPos.set(bp.x, bp.y + 1.05, bp.z);
 
       if (isAiming) {
-        tmpLocalPt.set(0, 1.52, 0.35);
+        tmpLocalPt.set(0, 1.28, 0.25);
         boat.boatGroup.localToWorld(tmpLocalPt);
         camera.position.copy(tmpLocalPt);
         camera.rotation.order = 'YXZ';
@@ -458,17 +459,17 @@ export function createPlayer(camera, world, wildlife, car, boat = null) {
         const fMm = getFocalLengthMm(gear);
         setFovSmooth(getAimFov(fMm), dt, 10);
       } else if (carFirstPerson) {
-        tmpLocalPt.set(0, 1.62, 0.15);
+        tmpLocalPt.set(0, 1.32, 0.05);
         boat.boatGroup.localToWorld(tmpLocalPt);
         camera.position.copy(tmpLocalPt);
-        tmpTargetLook.set(0, 1.25, 14);
+        tmpTargetLook.set(0, 1.05, 14);
         boat.boatGroup.localToWorld(tmpTargetLook);
         camera.lookAt(tmpTargetLook);
         setFovSmooth(72 + Math.min(bState.rawSpeed * 0.45, 8), dt, 6);
       } else {
         const fwdX = Math.sin(bState.heading);
         const fwdZ = Math.cos(bState.heading);
-        tmpTargetCam.set(bp.x - fwdX * 6.8, bp.y + 3.2, bp.z - fwdZ * 6.8);
+        tmpTargetCam.set(bp.x - fwdX * 5.2, bp.y + 2.4, bp.z - fwdZ * 5.2);
         const groundAtCam = getWalkableHeight(tmpTargetCam.x, tmpTargetCam.z) + 1.0;
         tmpTargetCam.y = Math.max(tmpTargetCam.y, groundAtCam);
         chaseCamPos.lerp(tmpTargetCam, Math.min(1, dt * 6.5));

@@ -2380,9 +2380,14 @@ window.addEventListener('keydown', (e) => {
       audio.playDoorThud();
       showTrailCamToast(`📡 Trail Cam #${res.cam.id} deployed (${res.count}/${cachedGear.tcMaxCams})`);
     }
-  } else if (e.code === 'KeyL' && player.isDriving && !drone.piloting) {
-    car.setHeadlights(!car.headlightsOn);
-    lightsStateEl.textContent = car.headlightsOn ? 'ON' : 'OFF';
+  } else if (e.code === 'KeyL' && (player.isDriving || player.isBoating) && !drone.piloting) {
+    if (player.isDriving) {
+      car.setHeadlights(!car.headlightsOn);
+      lightsStateEl.textContent = car.headlightsOn ? 'ON' : 'OFF';
+    } else if (player.isBoating) {
+      boat.setLantern(!boat.lanternOn);
+      lightsStateEl.textContent = boat.lanternOn ? 'ON' : 'OFF';
+    }
   } else if (e.code === 'KeyV' && !drone.piloting) {
     if (player.isDriving || player.isBoating) {
       player.toggleCarCam();
@@ -2866,13 +2871,18 @@ function animate() {
       lightsStateEl.textContent = nextLights;
     }
   } else if (pState.isBoating) {
-    nextStance = drone.piloting ? 'Piloting Drone' : pState.isAiming ? 'Shooting from Boat' : 'Boating';
+    nextStance = drone.piloting ? 'Piloting Drone' : pState.isAiming ? 'Shooting from Canoe' : 'Paddling Canoe';
     drivingHud.classList.toggle('hidden', pState.isAiming || drone.piloting);
     controlsHint.classList.add('hidden');
     walkDot.classList.add('hidden');
     if (pState.boatState && pState.boatState.speedKmh !== lastSpeed) {
       lastSpeed = pState.boatState.speedKmh;
       carSpeedEl.textContent = String(lastSpeed);
+    }
+    const nextLights = pState.boatState?.lanternOn ? 'ON' : 'OFF';
+    if (nextLights !== lastLights) {
+      lastLights = nextLights;
+      lightsStateEl.textContent = nextLights;
     }
   } else {
     drivingHud.classList.add('hidden');
@@ -3036,7 +3046,7 @@ function animate() {
   } else if (pState.isBoating) {
     if (playerAvatar.group.parent !== boat.boatGroup) boat.boatGroup.add(playerAvatar.group);
     playerAvatar.group.scale.setScalar(0.86);
-    playerAvatar.group.position.set(0, 0.44, -0.95);
+    playerAvatar.group.position.set(0, 0.28, -0.35);
     playerAvatar.group.rotation.set(0, 0, 0);
     playerAvatar.group.visible = !pState.isAiming;
     playerAvatar.animate(dt, elapsed, { seated: true });

@@ -1,129 +1,115 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getTerrainHeight, getWalkableHeight, WATER_LEVEL } from './world.js';
-
-const boatLoader = new GLTFLoader();
 
 export function createBoat(scene, world) {
   let worldRef = world;
   const boatGroup = new THREE.Group();
-  const hullPivot = new THREE.Group();
-  boatGroup.add(hullPivot);
 
-  // Field Skiff Hull & Trim
-  const hullMat = new THREE.MeshStandardMaterial({ color: 0x2d5a4c, roughness: 0.48, metalness: 0.12 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x8f623d, roughness: 0.72 });
-  const deckMat = new THREE.MeshStandardMaterial({ color: 0xc2aa82, roughness: 0.8 });
-  const metalMat = new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.42, metalness: 0.65 });
+  // Sleek 3.85m Cedar-Strip Expedition Canoe (proper 1:1 human scale)
+  const cedarMat = new THREE.MeshStandardMaterial({ color: 0x8f4e27, roughness: 0.56, metalness: 0.05 });
+  const innerWoodMat = new THREE.MeshStandardMaterial({ color: 0xc28e5c, roughness: 0.72 });
+  const walnutMat = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.65 });
+  const seatMat = new THREE.MeshStandardMaterial({ color: 0xd1b88a, roughness: 0.85 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a64a, roughness: 0.35, metalness: 0.75 });
 
-  // Main hull body
-  const hullBase = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.56, 3.6), hullMat);
-  hullBase.position.set(0, 0.22, 0);
-  hullBase.castShadow = true;
-  hullBase.receiveShadow = true;
-  boatGroup.add(hullBase);
+  // Tapered canoe hull using deformed cylinder (open-look streamlined profile)
+  const hullGeo = new THREE.CylinderGeometry(0.46, 0.34, 3.65, 16, 10, false);
+  hullGeo.rotateX(Math.PI * 0.5);
+  const hp = hullGeo.attributes.position;
+  for (let i = 0; i < hp.count; i++) {
+    const x = hp.getX(i);
+    const y = hp.getY(i);
+    const z = hp.getZ(i);
+    const zNorm = Math.min(1, Math.abs(z) / 1.825);
+    const taper = Math.max(0.08, Math.cos(zNorm * Math.PI * 0.48));
+    const rocker = zNorm * zNorm * 0.14;
+    const flatTop = y > 0.12 ? 0.12 : y * 0.72;
+    hp.setXYZ(i, x * taper * 1.02, flatTop + rocker, z);
+  }
+  hullGeo.computeVertexNormals();
+  const hull = new THREE.Mesh(hullGeo, cedarMat);
+  hull.position.set(0, 0.22, 0);
+  hull.castShadow = true;
+  hull.receiveShadow = true;
+  boatGroup.add(hull);
 
-  // Tapered bow
-  const bow = new THREE.Mesh(new THREE.ConeGeometry(0.92, 1.45, 4), hullMat);
-  bow.rotation.x = Math.PI * 0.5;
-  bow.rotation.z = Math.PI * 0.25;
-  bow.scale.set(1.32, 1.0, 0.55);
-  bow.position.set(0, 0.26, 2.45);
-  bow.castShadow = true;
-  boatGroup.add(bow);
+  // Dark inner floor & gunwale rails
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 2.3), innerWoodMat);
+  floor.position.set(0, 0.08, 0);
+  floor.receiveShadow = true;
+  boatGroup.add(floor);
 
-  // Inner deck & gunwales
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.08, 3.35), deckMat);
-  deck.position.set(0, 0.12, 0.05);
-  deck.receiveShadow = true;
-  boatGroup.add(deck);
-
-  for (const sx of [-0.84, 0.84]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 3.65), trimMat);
-    rail.position.set(sx, 0.52, 0);
+  for (const sx of [-1, 1]) {
+    const railPts = [
+      new THREE.Vector3(0, 0.40, 1.82),
+      new THREE.Vector3(sx * 0.34, 0.35, 1.0),
+      new THREE.Vector3(sx * 0.45, 0.34, 0.0),
+      new THREE.Vector3(sx * 0.34, 0.35, -1.0),
+      new THREE.Vector3(0, 0.40, -1.82),
+    ];
+    const railGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 20, 0.032, 6, false);
+    const rail = new THREE.Mesh(railGeo, walnutMat);
     rail.castShadow = true;
     boatGroup.add(rail);
   }
-  for (const bz of [-0.65, 0.85]) {
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.1, 0.48), trimMat);
-    bench.position.set(0, 0.34, bz);
-    bench.castShadow = true;
-    boatGroup.add(bench);
+
+  // Thwarts & woven cane seat
+  for (const tz of [-0.95, 0.65]) {
+    const thwart = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.04, 0.09), walnutMat);
+    thwart.position.set(0, 0.32, tz);
+    boatGroup.add(thwart);
+  }
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.05, 0.38), seatMat);
+  seat.position.set(0, 0.24, -0.35);
+  seat.castShadow = true;
+  boatGroup.add(seat);
+
+  // Brass bow & stern deck caps
+  for (const sz of [1.72, -1.72]) {
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 4), brassMat);
+    cap.rotation.x = sz > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+    cap.rotation.z = Math.PI * 0.25;
+    cap.scale.set(1.0, 1.0, 0.45);
+    cap.position.set(0, 0.39, sz);
+    boatGroup.add(cap);
   }
 
-  // Outboard Motor & Spinning Prop
-  const motorHead = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.52), metalMat);
-  motorHead.position.set(0, 0.68, -1.92);
-  motorHead.castShadow = true;
-  boatGroup.add(motorHead);
+  // Bow Exploration Lantern (toggleable with L key)
+  let lanternOn = false;
+  const lanternBulbMat = new THREE.MeshStandardMaterial({
+    color: 0xffe4a8,
+    emissive: 0xffb84d,
+    emissiveIntensity: 0.25,
+  });
+  const lanternPost = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.26, 6), walnutMat);
+  lanternPost.position.set(0, 0.49, 1.56);
+  const lanternBulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), lanternBulbMat);
+  lanternBulb.position.set(0, 0.63, 1.56);
+  const bowSpot = new THREE.SpotLight(0xffe0a6, 0, 34, Math.PI / 4.2, 0.55, 1.4);
+  bowSpot.position.set(0, 0.65, 1.6);
+  const bowTarget = new THREE.Object3D();
+  bowTarget.position.set(0, 0.0, 12.0);
+  boatGroup.add(lanternPost, lanternBulb, bowSpot, bowTarget);
+  bowSpot.target = bowTarget;
 
-  const motorShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.72, 8), metalMat);
-  motorShaft.position.set(0, 0.22, -1.98);
-  boatGroup.add(motorShaft);
-
-  const propGroup = new THREE.Group();
-  propGroup.position.set(0, -0.1, -2.06);
-  const propBlade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 0.03), metalMat);
-  const propBlade2 = propBlade.clone();
-  propBlade2.rotation.z = Math.PI * 0.5;
-  propGroup.add(propBlade, propBlade2);
-  boatGroup.add(propGroup);
-
-  // Bow nav light
-  const bowLight = new THREE.Mesh(
-    new THREE.SphereGeometry(0.08, 8, 8),
-    new THREE.MeshStandardMaterial({ color: 0xffe6a3, emissive: 0xffc65c, emissiveIntensity: 1.5 })
-  );
-  bowLight.position.set(0, 0.56, 2.75);
-  hullPivot.add(bowLight);
-
-  // Move procedural fallback parts into hullPivot
-  for (const ch of [hullBase, bow, deck, motorHead, motorShaft, bowLight]) {
-    hullPivot.add(ch);
+  // Animated Double-Bladed Expedition Paddle
+  const paddleGroup = new THREE.Group();
+  paddleGroup.position.set(0.52, 0.46, 0.05);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.95, 6), walnutMat);
+  shaft.rotation.z = Math.PI * 0.5;
+  paddleGroup.add(shaft);
+  for (const sx of [-1.02, 1.02]) {
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.02, 0.13), cedarMat);
+    blade.position.set(sx, 0, 0);
+    paddleGroup.add(blade);
   }
-  const childrenToMove = [];
-  for (const c of boatGroup.children) {
-    if (c !== hullPivot && c !== propGroup) childrenToMove.push(c);
-  }
-  for (const c of childrenToMove) hullPivot.add(c);
-
-  // Load Polyfork Motor Cruiser GLB for high-quality boat visuals
-  boatLoader.load(
-    './models/boat.glb',
-    (gltf) => {
-      const model = gltf.scene;
-      const box = new THREE.Box3().setFromObject(model);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
-      const targetLen = 5.4;
-      const scale = size.z > 0.1 ? targetLen / size.z : 0.6;
-      model.scale.setScalar(scale);
-      model.position.set(-center.x * scale, -box.min.y * scale - 0.18, -center.z * scale);
-      model.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-        }
-      });
-      while (hullPivot.children.length > 0) {
-        const old = hullPivot.children[0];
-        hullPivot.remove(old);
-        old.geometry?.dispose?.();
-      }
-      hullPivot.add(model);
-      propGroup.position.set(0, -0.08, -2.55);
-    },
-    undefined,
-    () => {}
-  );
+  boatGroup.add(paddleGroup);
 
   scene.add(boatGroup);
 
   // Realistic Splash Droplets & Wake Rings Pool
   const splashPool = [];
-  const splashGeo = new THREE.IcosahedronGeometry(0.11, 0);
+  const splashGeo = new THREE.IcosahedronGeometry(0.085, 0);
   const splashMat = new THREE.MeshStandardMaterial({
     color: 0xe6f7fc,
     roughness: 0.25,
@@ -138,7 +124,7 @@ export function createBoat(scene, world) {
   }
 
   const wakePool = [];
-  const wakeGeo = new THREE.RingGeometry(0.28, 0.44, 18);
+  const wakeGeo = new THREE.RingGeometry(0.18, 0.30, 16);
   wakeGeo.rotateX(-Math.PI / 2);
   for (let i = 0; i < 16; i++) {
     const wm = new THREE.MeshBasicMaterial({
@@ -151,23 +137,23 @@ export function createBoat(scene, world) {
     const ring = new THREE.Mesh(wakeGeo, wm);
     ring.visible = false;
     scene.add(ring);
-    wakePool.push({ mesh: ring, mat: wm, life: 0, maxLife: 1.1 });
+    wakePool.push({ mesh: ring, mat: wm, life: 0, maxLife: 1.05 });
   }
 
-  function spawnSplash(x, y, z, count = 4, speed = 2.6) {
+  function spawnSplash(x, y, z, count = 4, speed = 2.2) {
     let spawned = 0;
     for (let i = 0; i < splashPool.length && spawned < count; i++) {
       const s = splashPool[i];
       if (s.life <= 0) {
-        s.life = 0.35 + Math.random() * 0.3;
+        s.life = 0.32 + Math.random() * 0.28;
         s.maxLife = s.life;
-        s.mesh.position.set(x + (Math.random() - 0.5) * 0.5, y + 0.08, z + (Math.random() - 0.5) * 0.5);
-        s.mesh.scale.setScalar(0.65 + Math.random() * 0.8);
+        s.mesh.position.set(x + (Math.random() - 0.5) * 0.35, y + 0.06, z + (Math.random() - 0.5) * 0.35);
+        s.mesh.scale.setScalar(0.65 + Math.random() * 0.75);
         s.mesh.visible = true;
         const ang = Math.random() * Math.PI * 2;
-        const spd = (0.4 + Math.random() * 0.85) * speed;
+        const spd = (0.35 + Math.random() * 0.8) * speed;
         s.vx = Math.cos(ang) * spd;
-        s.vy = 1.4 + Math.random() * speed * 0.9;
+        s.vy = 1.2 + Math.random() * speed * 0.85;
         s.vz = Math.sin(ang) * spd;
         spawned++;
       }
@@ -178,36 +164,42 @@ export function createBoat(scene, world) {
     for (let i = 0; i < wakePool.length; i++) {
       const w = wakePool[i];
       if (w.life <= 0) {
-        w.life = 0.95 + Math.random() * 0.35;
+        w.life = 0.9 + Math.random() * 0.35;
         w.maxLife = w.life;
-        w.mesh.position.set(x, WATER_LEVEL + 0.035, z);
+        w.mesh.position.set(x, WATER_LEVEL + 0.03, z);
         w.mesh.scale.setScalar(0.75);
-        w.mat.opacity = 0.52;
+        w.mat.opacity = 0.48;
         w.mesh.visible = true;
         break;
       }
     }
   }
 
+  function setLantern(on) {
+    lanternOn = !!on;
+    bowSpot.intensity = lanternOn ? 4.2 : 0;
+    lanternBulbMat.emissiveIntensity = lanternOn ? 2.2 : 0.25;
+  }
+
   function getDefaultSpawnForBiome(biomeId) {
     if (biomeId === 'darbat') return { x: 0, z: 2, heading: 0 };
     if (biomeId === 'dahariz') return { x: -10, z: 4, heading: 0 };
     if (biomeId === 'circuit') return { x: 14, z: -6, heading: 0 };
-    return { x: 21.8, z: -21.3, heading: Math.PI * 0.5 };
+    return { x: 20.6, z: -21.3, heading: Math.PI * 0.5 };
   }
 
   let heading = Math.PI * 0.5;
   let forwardSpeed = 0;
   let wakeTimer = 0;
   let splashTimer = 0;
-  let bobPhase = 0;
-  const boatState = { heading, speedKmh: 0, rawSpeed: 0 };
+  let paddlePhase = 0;
+  const boatState = { heading, speedKmh: 0, rawSpeed: 0, lanternOn: false };
 
   function teleportToBiome(biomeId) {
     const sp = getDefaultSpawnForBiome(biomeId);
     heading = sp.heading;
     forwardSpeed = 0;
-    boatGroup.position.set(sp.x, WATER_LEVEL + 0.02, sp.z);
+    boatGroup.position.set(sp.x, WATER_LEVEL + 0.01, sp.z);
     boatGroup.rotation.set(0, heading, 0);
   }
 
@@ -215,24 +207,22 @@ export function createBoat(scene, world) {
 
   function isWaterNavigable(nx, nz) {
     if (getTerrainHeight(nx, nz) >= WATER_LEVEL - 0.14) return false;
-    // Prevent boat from clipping through the wooden creek bridge
     if (worldRef.biomeId === 'valley' && nx >= -19.2 && nx <= -8.8 && nz >= 2.5 && nz <= 29.5) {
       return false;
     }
     if (worldRef.wallBoxes) {
       for (let i = 0; i < worldRef.wallBoxes.length; i++) {
         const b = worldRef.wallBoxes[i];
-        if (nx > b.minX - 1.2 && nx < b.maxX + 1.2 && nz > b.minZ - 1.2 && nz < b.maxZ + 1.2) return false;
+        if (nx > b.minX - 0.95 && nx < b.maxX + 0.95 && nz > b.minZ - 0.95 && nz < b.maxZ + 0.95) return false;
       }
     }
     return true;
   }
 
   function findSafeExitSpot(px, pz) {
-    // Prefer nearby dry land or dock within 10m
     let best = null;
     let bestD2 = 1e9;
-    for (let r = 2.0; r <= 10.5; r += 1.5) {
+    for (let r = 1.6; r <= 10.5; r += 1.4) {
       for (let a = 0; a < 16; a++) {
         const ang = (a / 16) * Math.PI * 2;
         const tx = px + Math.cos(ang) * r;
@@ -252,31 +242,30 @@ export function createBoat(scene, world) {
   }
 
   function update(dt, elapsed, input) {
-    bobPhase = elapsed;
-    const { throttle = 0, steer = 0, brake = false, isOccupied = false } = input || {};
+    const { throttle = 0, steer = 0, brake = false, sprint = false, isOccupied = false } = input || {};
 
     if (isOccupied) {
-      const accel = throttle > 0 ? 11.5 : throttle < 0 ? -7.5 : 0;
+      const sprintMult = sprint ? 1.42 : 1.0;
+      const accel = (throttle > 0 ? 10.5 : throttle < 0 ? -6.8 : 0) * sprintMult;
       if (brake) {
         forwardSpeed *= Math.max(0, 1 - dt * 5.2);
       } else {
         forwardSpeed += accel * dt;
       }
-      forwardSpeed *= Math.exp(-1.35 * dt);
-      forwardSpeed = THREE.MathUtils.clamp(forwardSpeed, -5.5, 13.0);
+      forwardSpeed *= Math.exp(-1.45 * dt);
+      forwardSpeed = THREE.MathUtils.clamp(forwardSpeed, -4.8, 10.8 * sprintMult);
 
-      const steerFactor = Math.min(1, Math.abs(forwardSpeed) * 0.35 + 0.35);
+      const steerFactor = Math.min(1, Math.abs(forwardSpeed) * 0.35 + 0.42);
       const steerDir = forwardSpeed >= -0.3 ? 1 : -1;
-      heading += steer * steerDir * 1.85 * steerFactor * dt;
+      heading += steer * steerDir * 2.1 * steerFactor * dt;
 
       const fwdX = Math.sin(heading);
       const fwdZ = Math.cos(heading);
       const nx = boatGroup.position.x + fwdX * forwardSpeed * dt;
       const nz = boatGroup.position.z + fwdZ * forwardSpeed * dt;
 
-      // Test bow and stern points so boat glides along banks instead of beaching
-      const bowX = nx + fwdX * 1.5;
-      const bowZ = nz + fwdZ * 1.5;
+      const bowX = nx + fwdX * 1.35;
+      const bowZ = nz + fwdZ * 1.35;
       if (isWaterNavigable(nx, nz) && isWaterNavigable(bowX, bowZ)) {
         boatGroup.position.x = nx;
         boatGroup.position.z = nz;
@@ -290,47 +279,56 @@ export function createBoat(scene, world) {
         forwardSpeed *= -0.25;
       }
 
-      propGroup.rotation.z += dt * (4 + Math.abs(forwardSpeed) * 3.8);
-      if (Math.abs(forwardSpeed) > 1.2) {
+      // Animate double-bladed paddle strokes
+      const activeStroke = Math.abs(throttle) > 0 || Math.abs(steer) > 0;
+      if (activeStroke) {
+        paddlePhase += dt * (sprint ? 7.5 : 5.0);
+        paddleGroup.position.set(0.0, 0.56, 0.05);
+        paddleGroup.rotation.set(
+          Math.sin(paddlePhase) * 0.42,
+          Math.cos(paddlePhase) * 0.38,
+          Math.sin(paddlePhase) * 0.36
+        );
+      } else {
+        paddleGroup.position.lerp(new THREE.Vector3(0.36, 0.40, 0.05), Math.min(1, dt * 6));
+        paddleGroup.rotation.x = THREE.MathUtils.lerp(paddleGroup.rotation.x, 0, Math.min(1, dt * 6));
+        paddleGroup.rotation.y = THREE.MathUtils.lerp(paddleGroup.rotation.y, Math.PI * 0.5, Math.min(1, dt * 6));
+        paddleGroup.rotation.z = THREE.MathUtils.lerp(paddleGroup.rotation.z, 0.08, Math.min(1, dt * 6));
+      }
+
+      if (Math.abs(forwardSpeed) > 1.0) {
         wakeTimer -= dt;
         if (wakeTimer <= 0) {
-          wakeTimer = THREE.MathUtils.clamp(0.28 - Math.abs(forwardSpeed) * 0.014, 0.08, 0.25);
-          spawnWake(boatGroup.position.x - fwdX * 2.1, boatGroup.position.z - fwdZ * 2.1);
+          wakeTimer = THREE.MathUtils.clamp(0.28 - Math.abs(forwardSpeed) * 0.015, 0.08, 0.25);
+          spawnWake(boatGroup.position.x - fwdX * 1.65, boatGroup.position.z - fwdZ * 1.65);
         }
         splashTimer -= dt;
         if (splashTimer <= 0) {
-          splashTimer = 0.07;
+          splashTimer = 0.08;
           spawnSplash(
-            boatGroup.position.x + fwdX * 2.2,
+            boatGroup.position.x + fwdX * 1.65,
             WATER_LEVEL,
-            boatGroup.position.z + fwdZ * 2.2,
-            Math.abs(forwardSpeed) > 6 ? 3 : 1,
-            1.4 + Math.abs(forwardSpeed) * 0.2
-          );
-          spawnSplash(
-            boatGroup.position.x - fwdX * 2.1,
-            WATER_LEVEL,
-            boatGroup.position.z - fwdZ * 2.1,
-            2,
-            1.8 + Math.abs(forwardSpeed) * 0.18
+            boatGroup.position.z + fwdZ * 1.65,
+            sprint ? 3 : 2,
+            1.3 + Math.abs(forwardSpeed) * 0.18
           );
         }
       }
     } else {
       forwardSpeed *= Math.exp(-2.8 * dt);
+      paddleGroup.position.set(0.36, 0.40, 0.05);
+      paddleGroup.rotation.set(0, Math.PI * 0.5, 0.08);
     }
 
-    // Wave bobbing, planing pitch, and turn roll
-    const waveY = Math.sin(bobPhase * 2.1) * 0.042 + Math.cos(bobPhase * 1.45) * 0.022;
-    boatGroup.position.y = WATER_LEVEL + 0.02 + waveY;
-    const targetPitch = -Math.min(0.14, Math.max(-0.08, forwardSpeed * 0.011)) + Math.cos(bobPhase * 1.9) * 0.022;
-    const targetRoll = (isOccupied ? steer * Math.min(1, Math.abs(forwardSpeed) * 0.15) * 0.14 : 0) + Math.sin(bobPhase * 1.6) * 0.028;
+    const waveY = Math.sin(elapsed * 2.1) * 0.036 + Math.cos(elapsed * 1.45) * 0.018;
+    boatGroup.position.y = WATER_LEVEL + 0.01 + waveY;
+    const targetPitch = -Math.min(0.11, Math.max(-0.07, forwardSpeed * 0.009)) + Math.cos(elapsed * 1.9) * 0.02;
+    const targetRoll = (isOccupied ? steer * Math.min(1, Math.abs(forwardSpeed) * 0.15) * 0.12 : 0) + Math.sin(elapsed * 1.6) * 0.024;
     boatGroup.rotation.order = 'YXZ';
     boatGroup.rotation.y = heading;
     boatGroup.rotation.x = THREE.MathUtils.lerp(boatGroup.rotation.x, targetPitch, Math.min(1, dt * 6));
     boatGroup.rotation.z = THREE.MathUtils.lerp(boatGroup.rotation.z, targetRoll, Math.min(1, dt * 6));
 
-    // Update splash droplets
     for (let i = 0; i < splashPool.length; i++) {
       const s = splashPool[i];
       if (s.life > 0) {
@@ -340,7 +338,7 @@ export function createBoat(scene, world) {
         s.mesh.position.y += s.vy * dt;
         s.mesh.position.z += s.vz * dt;
         const t = Math.max(0, s.life / s.maxLife);
-        s.mesh.scale.setScalar(t * 1.15);
+        s.mesh.scale.setScalar(t * 1.05);
         if (s.life <= 0 || s.mesh.position.y < WATER_LEVEL - 0.1) {
           s.life = 0;
           s.mesh.visible = false;
@@ -348,14 +346,13 @@ export function createBoat(scene, world) {
       }
     }
 
-    // Update expanding wake rings
     for (let i = 0; i < wakePool.length; i++) {
       const w = wakePool[i];
       if (w.life > 0) {
         w.life -= dt;
         const p = 1 - Math.max(0, w.life / w.maxLife);
-        w.mesh.scale.setScalar(0.8 + p * 3.8);
-        w.mat.opacity = (1 - p) * 0.45;
+        w.mesh.scale.setScalar(0.8 + p * 3.4);
+        w.mat.opacity = (1 - p) * 0.42;
         if (w.life <= 0) {
           w.life = 0;
           w.mesh.visible = false;
@@ -366,11 +363,16 @@ export function createBoat(scene, world) {
     boatState.heading = heading;
     boatState.rawSpeed = forwardSpeed;
     boatState.speedKmh = Math.round(Math.abs(forwardSpeed) * 3.6);
+    boatState.lanternOn = lanternOn;
     return boatState;
   }
 
   return {
     boatGroup,
+    get lanternOn() {
+      return lanternOn;
+    },
+    setLantern,
     setWorld(nextWorld) {
       worldRef = nextWorld;
       teleportToBiome(nextWorld.biomeId);
