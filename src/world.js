@@ -1490,8 +1490,14 @@ export function createWorld(scene, biomeId = 'valley') {
         const t = (s + 0.5) / steps;
         const px = a.x + dx * t;
         const pz = a.y + dz * t;
-        dDummy.position.set(px, getTerrainHeight(px, pz) + 0.04, pz);
-        dDummy.rotation.set(0, yaw, 0);
+        const sinY = Math.sin(yaw);
+        const cosY = Math.cos(yaw);
+        const y0 = getTerrainHeight(px - sinY, pz - cosY);
+        const y1 = getTerrainHeight(px + sinY, pz + cosY);
+        const pitch = -Math.atan2(y1 - y0, 2.0);
+        dDummy.position.set(px, getTerrainHeight(px, pz) + 0.09, pz);
+        dDummy.rotation.order = 'YXZ';
+        dDummy.rotation.set(pitch, yaw, 0);
         dDummy.scale.set(1, 1, 1);
         dDummy.updateMatrix();
         dashMats.push(dDummy.matrix.clone());
@@ -2605,7 +2611,7 @@ export function createWorld(scene, biomeId = 'valley') {
         shader.uniforms.uSunDir = grassUniforms.uSunDir;
         shader.uniforms.uSunColor = grassUniforms.uSunColor;
         shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uSunDir;\nvarying float vFolAo;\nvarying vec3 vViewSunDir;')
+          .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uSunDir;\nvarying float vFolAo;\nvarying vec3 vViewSunDir;\nvarying float vFolFade;')
           .replace(
             '#include <begin_vertex>',
             `#include <begin_vertex>
@@ -2613,15 +2619,16 @@ export function createWorld(scene, biomeId = 'valley') {
              float hf = clamp((position.y - ${heightBase.toFixed(2)}) / 4.5, 0.0, 1.0);
              vFolAo = mix(0.62, 1.08, clamp((position.y - ${(heightBase * 0.6).toFixed(2)}) / 3.2, 0.0, 1.0));
              vec4 ip = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-             ${cullMaxDist > 0 ? `float dCam = length(cameraPosition - ip.xyz); transformed *= smoothstep(${cullMaxDist.toFixed(1)}, ${(cullMaxDist - 22).toFixed(1)}, dCam);` : ''}
+             ${cullMaxDist > 0 ? `float dCam = length(cameraPosition - ip.xyz); vFolFade = smoothstep(${(cullMaxDist + 16).toFixed(1)}, ${(cullMaxDist - 8).toFixed(1)}, dCam);` : 'vFolFade = 1.0;'}
              transformed.x += sin(uTime * 1.15 + ip.x * 0.14 + ip.z * 0.11 + position.y * 0.3) * ${amp.toFixed(3)} * hf;
              transformed.z += cos(uTime * 0.95 + ip.z * 0.16 - ip.x * 0.09) * ${(amp * 0.65).toFixed(3)} * hf;`
           );
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform vec3 uSunColor;\nvarying float vFolAo;\nvarying vec3 vViewSunDir;')
+          .replace('#include <common>', '#include <common>\nuniform vec3 uSunColor;\nvarying float vFolAo;\nvarying vec3 vViewSunDir;\nvarying float vFolFade;')
           .replace(
             '#include <dithering_fragment>',
-            `gl_FragColor.rgb *= vFolAo;
+            `if (vFolFade < 0.05) discard;
+             gl_FragColor.rgb *= vFolAo;
              float sss = pow(clamp(dot(normalize(vViewPosition), -vViewSunDir), 0.0, 1.0), 2.5);
              gl_FragColor.rgb += diffuseColor.rgb * uSunColor * (sss * 0.36 + 0.03);
              #include <dithering_fragment>`
@@ -3002,7 +3009,7 @@ export function createWorld(scene, biomeId = 'valley') {
       shader.uniforms.uSunDir = grassUniforms.uSunDir;
       shader.uniforms.uSunColor = grassUniforms.uSunColor;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uSunDir;\nvarying float vGrassAo;\nvarying vec3 vViewSunDir;')
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uSunDir;\nvarying float vGrassAo;\nvarying vec3 vViewSunDir;\nvarying float vGrassFade;')
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
@@ -3011,14 +3018,15 @@ export function createWorld(scene, biomeId = 'valley') {
            vGrassAo = mix(0.54, 1.12, hFactor);
            vec4 instPos = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
            float dGrass = length(cameraPosition - instPos.xyz);
-           transformed *= smoothstep(68.0, 46.0, dGrass);
+           vGrassFade = smoothstep(105.0, 78.0, dGrass);
            transformed.x += sin(uTime * 1.8 + instPos.x * 0.35 + instPos.z * 0.25) * 0.095 * hFactor;`
         );
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uSunColor;\nvarying float vGrassAo;\nvarying vec3 vViewSunDir;')
+        .replace('#include <common>', '#include <common>\nuniform vec3 uSunColor;\nvarying float vGrassAo;\nvarying vec3 vViewSunDir;\nvarying float vGrassFade;')
         .replace(
           '#include <dithering_fragment>',
-          `gl_FragColor.rgb *= vGrassAo;
+          `if (vGrassFade < 0.05) discard;
+           gl_FragColor.rgb *= vGrassAo;
            float gSss = pow(clamp(dot(normalize(vViewPosition), -vViewSunDir), 0.0, 1.0), 2.5);
            gl_FragColor.rgb += diffuseColor.rgb * uSunColor * (gSss * 0.34 + 0.03);
            #include <dithering_fragment>`
@@ -3031,7 +3039,7 @@ export function createWorld(scene, biomeId = 'valley') {
     for (let i = 0; i < 11000 && grassMats.length < grassCount; i++) {
       const gx = (rand() - 0.5) * 560;
       const gz = (rand() - 0.5) * 560;
-      if (getRoadDistance(gx, gz) < 5.2 || isDeepWater(gx, gz)) continue;
+      if (getRoadDistance(gx, gz) < 6.4 || isDeepWater(gx, gz)) continue;
       if (Math.hypot(gx - -39, gz - 46) < 12) continue;
       const gy = getTerrainHeight(gx, gz);
       if (gy < WATER_LEVEL + 0.24) continue;
@@ -3172,7 +3180,7 @@ export function createWorld(scene, biomeId = 'valley') {
         const a = pts2D[i];
         const b = pts2D[i + 1];
         const len = Math.hypot(b.x - a.x, b.y - a.y);
-        const segs = Math.max(4, Math.ceil(len / 4));
+        const segs = Math.max(6, Math.ceil(len / 2.5));
         for (let s = 0; s < segs; s++) {
           const t = s / segs;
           samplePts.push(new THREE.Vector2(THREE.MathUtils.lerp(a.x, b.x, t), THREE.MathUtils.lerp(a.y, b.y, t)));
@@ -3198,8 +3206,8 @@ export function createWorld(scene, biomeId = 'valley') {
         const lz = cur.y + nz * halfW;
         const rx = cur.x - nx * halfW;
         const rz = cur.y - nz * halfW;
-        const ly = getTerrainHeight(lx, lz) + yOffset;
-        const ry = getTerrainHeight(rx, rz) + yOffset;
+        const ly = Math.max(getTerrainHeight(lx, lz), getTerrainHeight(cur.x, cur.y) - 0.03) + yOffset;
+        const ry = Math.max(getTerrainHeight(rx, rz), getTerrainHeight(cur.x, cur.y) - 0.03) + yOffset;
         positions.push(lx, ly, lz, rx, ry, rz);
         uvs.push(0, i * 0.25, 1, i * 0.25);
 
@@ -3227,29 +3235,29 @@ export function createWorld(scene, biomeId = 'valley') {
       map: groundDetailTex,
       roughness: 0.94,
       polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
     });
     const asphaltRibbonMat = new THREE.MeshStandardMaterial({
       color: 0x3a3e45,
       map: groundDetailTex,
       roughness: 0.85,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
+      polygonOffsetFactor: -6,
+      polygonOffsetUnits: -6,
     });
     const dirtTrailMat = new THREE.MeshStandardMaterial({
       color: 0x9b7a52,
       map: groundDetailTex,
       roughness: 0.92,
       polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
     });
 
-    buildRoadRibbon(MAIN_ROAD_POINTS, 9.2, 0.035, shoulderRibbonMat);
-    buildRoadRibbon(MAIN_ROAD_POINTS, 6.4, 0.065, asphaltRibbonMat);
-    buildRoadRibbon(VALLEY_ROAD_POINTS, 4.6, 0.045, dirtTrailMat, (x, z) => Math.hypot(x - -14, z - 16) < 4.5);
+    buildRoadRibbon(MAIN_ROAD_POINTS, 9.2, 0.14, shoulderRibbonMat);
+    buildRoadRibbon(MAIN_ROAD_POINTS, 6.4, 0.20, asphaltRibbonMat);
+    buildRoadRibbon(VALLEY_ROAD_POINTS, 4.6, 0.17, dirtTrailMat, (x, z) => Math.hypot(x - -14, z - 16) < 4.5);
 
     // Main Road Centerline Dashes & Mileposts (InstancedMesh)
     const dashMatrices = [];
@@ -3259,14 +3267,20 @@ export function createWorld(scene, biomeId = 'valley') {
       const b = MAIN_ROAD_POINTS[i + 1];
       const segLen = Math.hypot(b.x - a.x, b.y - a.y);
       const yaw = Math.atan2(b.x - a.x, b.y - a.y);
+      const sinY = Math.sin(yaw);
+      const cosY = Math.cos(yaw);
       const steps = Math.max(2, Math.floor(segLen / 9));
       for (let s = 1; s < steps; s++) {
         const t = s / steps;
         const px = THREE.MathUtils.lerp(a.x, b.x, t);
         const pz = THREE.MathUtils.lerp(a.y, b.y, t);
         const py = getTerrainHeight(px, pz);
-        tDummy.position.set(px, py + 0.085, pz);
-        tDummy.rotation.set(0, yaw, 0);
+        const y0 = getTerrainHeight(px - sinY, pz - cosY);
+        const y1 = getTerrainHeight(px + sinY, pz + cosY);
+        const pitch = -Math.atan2(y1 - y0, 2.0);
+        tDummy.position.set(px, py + 0.23, pz);
+        tDummy.rotation.order = 'YXZ';
+        tDummy.rotation.set(pitch, yaw, 0);
         tDummy.scale.set(1, 1, 1);
         tDummy.updateMatrix();
         dashMatrices.push(tDummy.matrix.clone());
@@ -3286,12 +3300,19 @@ export function createWorld(scene, biomeId = 'valley') {
     }
     if (dashMatrices.length > 0) {
       const dashInst = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(0.18, 0.025, 2.4),
-        new THREE.MeshStandardMaterial({ color: 0xe6c35c, roughness: 0.7 }),
+        new THREE.BoxGeometry(0.18, 0.03, 2.4),
+        new THREE.MeshStandardMaterial({
+          color: 0xe6c35c,
+          roughness: 0.7,
+          polygonOffset: true,
+          polygonOffsetFactor: -8,
+          polygonOffsetUnits: -8,
+        }),
         dashMatrices.length
       );
       dashMatrices.forEach((m, idx) => dashInst.setMatrixAt(idx, m));
       dashInst.instanceMatrix.needsUpdate = true;
+      dashInst.computeBoundingSphere();
       worldRoot.add(dashInst);
     }
     if (postMatrices.length > 0) {

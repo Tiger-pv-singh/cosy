@@ -2649,6 +2649,37 @@ export function createWildlife(scene, world) {
         defaultBehavior: 'Hunting at Dusk',
       });
     }
+
+    // Extra Valley Wildlife Density Pack (ensures all species populate across near & outer zones)
+    const extraValleySpawns = [
+      ['deer', -48, -22, { speed: 2.2, spookRadius: 13, defaultBehavior: 'Grazing West Meadow' }],
+      ['deer', 54, -26, { speed: 2.2, spookRadius: 13, defaultBehavior: 'Browsing East Pines' }],
+      ['deer', -92, 62, { speed: 2.2, spookRadius: 13, defaultBehavior: 'Grazing South Grove' }],
+      ['fox', -52, 18, { speed: 2.45, spookRadius: 11, defaultBehavior: 'Trotting Along Creek' }],
+      ['fox', 44, 38, { speed: 2.45, spookRadius: 11, defaultBehavior: 'Stalking Tall Grass' }],
+      ['rabbit', -18, 34, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Hopping Near Path' }],
+      ['rabbit', 36, -14, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Nibbling Wildflowers' }],
+      ['rabbit', 72, 42, { speed: 2.7, spookRadius: 7.5, defaultBehavior: 'Foraging Meadow' }],
+      ['raccoon', 26, -34, { speed: 1.9, spookRadius: 7.5, defaultBehavior: 'Checking Creek Bank' }],
+      ['raccoon', -68, -14, { speed: 1.9, spookRadius: 7.5, defaultBehavior: 'Foraging Pines' }],
+      ['badger', -46, -68, { speed: 1.65, spookRadius: 9, defaultBehavior: 'Digging Under Roots' }],
+      ['badger', 68, -48, { speed: 1.65, spookRadius: 9, defaultBehavior: 'Sniffing Burrows' }],
+      ['redstag', 64, 72, { speed: 2.1, spookRadius: 15, defaultBehavior: 'Striding Through Pines' }],
+      ['redstag', -98, -76, { speed: 2.1, spookRadius: 15, defaultBehavior: 'Grazing North Clearing' }],
+      ['lynx', -78, -94, { speed: 2.45, spookRadius: 15, defaultBehavior: 'Prowling Pine Ridge' }],
+      ['lynx', 96, -88, { speed: 2.45, spookRadius: 15, defaultBehavior: 'Stalking East Hollow' }],
+      ['wolf', -82, 92, { speed: 2.65, spookRadius: 16, defaultBehavior: 'Trotting South Timberline' }],
+      ['wolf', 88, 125, { speed: 2.65, spookRadius: 16, defaultBehavior: 'Patrolling Lake Trail' }],
+      ['bear', -112, -24, { speed: 1.8, spookRadius: 15, defaultBehavior: 'Foraging West Woods' }],
+      ['bear', 118, -32, { speed: 1.8, spookRadius: 15, defaultBehavior: 'Wandering East Pines' }],
+      ['moose', 42, 112, { speed: 1.85, spookRadius: 14.5, defaultBehavior: 'Wading South Creek' }],
+      ['moose', -64, 118, { speed: 1.85, spookRadius: 14.5, defaultBehavior: 'Browsing Willow Bank' }],
+      ['otter', 8, -18, { speed: 1.75, spookRadius: 9.5, defaultBehavior: 'Playing by Pond' }],
+      ['snowyowl', -62, 68, { stationary: true, spookRadius: 11.5, defaultBehavior: 'Watching Clearing' }],
+    ];
+    for (const [spId, sx, sz, opts] of extraValleySpawns) {
+      spawnAnimal(spId, sx, sz, opts);
+    }
   }
 
   // Pick truly varied, biome-wide waypoints instead of looping around spawn
