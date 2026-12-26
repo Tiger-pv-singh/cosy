@@ -1994,6 +1994,7 @@ export function createWildlife(scene, world) {
       strikeTimer: 8 + Math.random() * 12,
       phase: Math.random() * Math.PI * 2,
       variant: variantLabel,
+      height: built.height ?? built.centerOffset * 1.8,
     });
   }
 
@@ -2903,6 +2904,7 @@ export function createWildlife(scene, world) {
   const frustum = new THREE.Frustum();
   const projScreenMat = new THREE.Matrix4();
   const tmpCullSphere = new THREE.Sphere(new THREE.Vector3(), 3.2);
+  const tmpAnimalCols = [];
 
   function update(dt, elapsed, playerPos, isSneaking, stealthMult, carPos, carSpeed, timeId = 'sunny', activeCamera = null) {
     if (activeCamera) {
@@ -2942,8 +2944,9 @@ export function createWildlife(scene, world) {
         else a.group.position.z = 50.75;
         if (typeof a.wanderHeading === 'number') a.wanderHeading += Math.PI * 0.6;
       }
-      for (let i = 0; i < colliders.length; i++) {
-        const c = colliders[i];
+      const colList = world.queryColliders ? world.queryColliders(px, pz, radius + 2.5, tmpAnimalCols) : colliders;
+      for (let i = 0; i < colList.length; i++) {
+        const c = colList[i];
         const minDist = (c.r || 0.5) + radius;
         const dx = a.group.position.x - c.x;
         const dz = a.group.position.z - c.z;
@@ -3002,6 +3005,7 @@ export function createWildlife(scene, world) {
           tmpCullSphere.center.set(a.group.position.x, a.group.position.y + 1.0, a.group.position.z);
           a.group.visible = frustum.intersectsSphere(tmpCullSphere);
         }
+        if (!a.group.visible && d2C > 4900) continue;
       }
 
       // 1. Soaring Raptors & Coastal Seabirds (drifting thermals + dynamic dive-fishing!)
@@ -3557,13 +3561,15 @@ export function createWildlife(scene, world) {
             if (a.aquatic) {
               a.group.rotation.z = THREE.MathUtils.clamp(-diff * 0.25, -0.15, 0.15);
             } else {
-              // Subtle terrain slope pitch alignment on hills for grounded locomotion
-              const aheadH = getTerrainHeight(a.group.position.x + dirX * 0.9, a.group.position.z + dirZ * 0.9);
-              const behindH = getTerrainHeight(a.group.position.x - dirX * 0.9, a.group.position.z - dirZ * 0.9);
-              const slopePitch = THREE.MathUtils.clamp(-Math.atan2(aheadH - behindH, 1.8), -0.28, 0.28);
-              a.group.rotation.x = THREE.MathUtils.lerp(a.group.rotation.x, slopePitch, Math.min(1, dt * 6));
-              if (a.speciesId === 'raccoon' || a.speciesId === 'badger') {
-                a.group.rotation.z = Math.sin(elapsed * 10 + a.phase) * 0.06;
+              // Subtle terrain slope pitch alignment on hills (only when visible)
+              if (a.group.visible) {
+                const aheadH = getTerrainHeight(a.group.position.x + dirX * 0.9, a.group.position.z + dirZ * 0.9);
+                const behindH = getTerrainHeight(a.group.position.x - dirX * 0.9, a.group.position.z - dirZ * 0.9);
+                const slopePitch = THREE.MathUtils.clamp(-Math.atan2(aheadH - behindH, 1.8), -0.28, 0.28);
+                a.group.rotation.x = THREE.MathUtils.lerp(a.group.rotation.x, slopePitch, Math.min(1, dt * 6));
+                if (a.speciesId === 'raccoon' || a.speciesId === 'badger') {
+                  a.group.rotation.z = Math.sin(elapsed * 10 + a.phase) * 0.06;
+                }
               }
             }
             a.behaviorLabel =
@@ -3615,6 +3621,7 @@ export function createWildlife(scene, world) {
         else dispMat(obj.material);
       }
     });
+    MAT_CACHE.clear();
   }
 
   function attractNearby(pos, radius = 28) {

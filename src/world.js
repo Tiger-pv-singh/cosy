@@ -952,10 +952,10 @@ export function createWorld(scene, biomeId = 'valley') {
   const sunLight = new THREE.DirectionalLight(0xfff7e4, 1.9);
   sunLight.position.set(52, 82, 42);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(1024, 1024);
+  sunLight.shadow.mapSize.set(768, 768);
   sunLight.shadow.camera.near = 5;
-  sunLight.shadow.camera.far = 220;
-  const d = 64;
+  sunLight.shadow.camera.far = 200;
+  const d = 42;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
@@ -1198,6 +1198,18 @@ export function createWorld(scene, biomeId = 'valley') {
       depths[i] = WATER_LEVEL - getTerrainHeight(p.getX(i) + offX, p.getZ(i) + offZ);
     }
     geo.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
+    const idx = geo.getIndex();
+    if (idx) {
+      const kept = [];
+      const arr = idx.array;
+      for (let i = 0; i < arr.length; i += 3) {
+        const a = arr[i], b = arr[i + 1], c = arr[i + 2];
+        if (depths[a] >= -0.16 || depths[b] >= -0.16 || depths[c] >= -0.16) {
+          kept.push(a, b, c);
+        }
+      }
+      geo.setIndex(kept);
+    }
   };
   const waterOffX = biomeId === 'valley' ? -12 : 0;
   const waterOffZ = biomeId === 'valley' ? 14 : 0;
@@ -1287,20 +1299,30 @@ export function createWorld(scene, biomeId = 'valley') {
   water.position.set(waterOffX, WATER_LEVEL, waterOffZ);
   worldRoot.add(water);
 
-  // Planar Reflection surface just beneath the animated translucent water plane
+  // Planar Reflection surface (30Hz throttled, distance-gated, layer-0 only)
   const reflectors = [];
+  let reflFrame = 0;
+  let activeQualityMode = 'high';
+  const throttleReflector = (refl) => {
+    const orig = refl.onBeforeRender;
+    refl.onBeforeRender = function (renderer, scene, camera, geometry, material, group) {
+      if ((reflFrame & 1) !== 0) return;
+      orig.call(this, renderer, scene, camera, geometry, material, group);
+    };
+  };
   const mainReflectorGeo =
     biomeId === 'valley'
       ? new THREE.PlaneGeometry(180, 150)
       : new THREE.PlaneGeometry(size * 0.95, size * 0.95);
   const mainReflector = new Reflector(mainReflectorGeo, {
     clipBias: 0.004,
-    textureWidth: 512,
-    textureHeight: 512,
+    textureWidth: 384,
+    textureHeight: 384,
     color: 0x8bb6c2,
   });
   mainReflector.rotation.x = -Math.PI / 2;
   mainReflector.position.set(waterOffX, WATER_LEVEL - 0.025, waterOffZ);
+  throttleReflector(mainReflector);
   worldRoot.add(mainReflector);
   reflectors.push(mainReflector);
 
@@ -1316,12 +1338,13 @@ export function createWorld(scene, biomeId = 'valley') {
 
     valleyLakeReflector = new Reflector(new THREE.PlaneGeometry(66, 66), {
       clipBias: 0.004,
-      textureWidth: 384,
-      textureHeight: 384,
+      textureWidth: 256,
+      textureHeight: 256,
       color: 0x8bb6c2,
     });
     valleyLakeReflector.rotation.x = -Math.PI / 2;
     valleyLakeReflector.position.set(110, WATER_LEVEL - 0.025, 92);
+    throttleReflector(valleyLakeReflector);
     worldRoot.add(valleyLakeReflector);
     reflectors.push(valleyLakeReflector);
   }
@@ -1392,7 +1415,20 @@ export function createWorld(scene, biomeId = 'valley') {
     opacity: 0.48,
     depthWrite: false,
   });
+  dustMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = grassUniforms.uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         float dp = float(gl_VertexID);
+         transformed.x += sin(uTime * 0.4 + dp) * 0.55;
+         transformed.y += cos(uTime * 0.55 + dp * 1.7) * 0.35;`
+      );
+  };
   const dustPoints = new THREE.Points(dustGeo, dustMat);
+  dustPoints.layers.set(1);
   worldRoot.add(dustPoints);
   let cabinLight = null;
   let laptopLidPivot = null;
@@ -2563,29 +2599,30 @@ export function createWorld(scene, biomeId = 'valley') {
     }
 
     // Wind sway + Crevice AO + Subsurface Scattering (SSS) material hook for instanced foliage
-    function addCanopyWindShader(mat, amp = 0.08, heightBase = 2.2) {
+    function addCanopyWindShader(mat, amp = 0.08, heightBase = 2.2, cullMaxDist = 0) {
       mat.onBeforeCompile = (shader) => {
         shader.uniforms.uTime = grassUniforms.uTime;
         shader.uniforms.uSunDir = grassUniforms.uSunDir;
         shader.uniforms.uSunColor = grassUniforms.uSunColor;
         shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying float vFolAo;')
+          .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uSunDir;\nvarying float vFolAo;\nvarying vec3 vViewSunDir;')
           .replace(
             '#include <begin_vertex>',
             `#include <begin_vertex>
+             vViewSunDir = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
              float hf = clamp((position.y - ${heightBase.toFixed(2)}) / 4.5, 0.0, 1.0);
              vFolAo = mix(0.62, 1.08, clamp((position.y - ${(heightBase * 0.6).toFixed(2)}) / 3.2, 0.0, 1.0));
              vec4 ip = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+             ${cullMaxDist > 0 ? `float dCam = length(cameraPosition - ip.xyz); transformed *= smoothstep(${cullMaxDist.toFixed(1)}, ${(cullMaxDist - 22).toFixed(1)}, dCam);` : ''}
              transformed.x += sin(uTime * 1.15 + ip.x * 0.14 + ip.z * 0.11 + position.y * 0.3) * ${amp.toFixed(3)} * hf;
              transformed.z += cos(uTime * 0.95 + ip.z * 0.16 - ip.x * 0.09) * ${(amp * 0.65).toFixed(3)} * hf;`
           );
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform vec3 uSunDir;\nuniform vec3 uSunColor;\nvarying float vFolAo;')
+          .replace('#include <common>', '#include <common>\nuniform vec3 uSunColor;\nvarying float vFolAo;\nvarying vec3 vViewSunDir;')
           .replace(
             '#include <dithering_fragment>',
             `gl_FragColor.rgb *= vFolAo;
-             vec3 sssSun = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
-             float sss = pow(clamp(dot(normalize(vViewPosition), -sssSun), 0.0, 1.0), 2.5);
+             float sss = pow(clamp(dot(normalize(vViewPosition), -vViewSunDir), 0.0, 1.0), 2.5);
              gl_FragColor.rgb += diffuseColor.rgb * uSunColor * (sss * 0.36 + 0.03);
              #include <dithering_fragment>`
           );
@@ -2803,6 +2840,7 @@ export function createWorld(scene, biomeId = 'valley') {
         inst.instanceMatrix.needsUpdate = true;
         if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
         inst.computeBoundingSphere();
+        if (!castShadow && !receiveShadow) inst.layers.set(1);
         worldRoot.add(inst);
       }
     };
@@ -2964,22 +3002,24 @@ export function createWorld(scene, biomeId = 'valley') {
       shader.uniforms.uSunDir = grassUniforms.uSunDir;
       shader.uniforms.uSunColor = grassUniforms.uSunColor;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying float vGrassAo;')
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uSunDir;\nvarying float vGrassAo;\nvarying vec3 vViewSunDir;')
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
+           vViewSunDir = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
            float hFactor = clamp(position.y / 0.45, 0.0, 1.0);
            vGrassAo = mix(0.54, 1.12, hFactor);
            vec4 instPos = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+           float dGrass = length(cameraPosition - instPos.xyz);
+           transformed *= smoothstep(68.0, 46.0, dGrass);
            transformed.x += sin(uTime * 1.8 + instPos.x * 0.35 + instPos.z * 0.25) * 0.095 * hFactor;`
         );
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uSunDir;\nuniform vec3 uSunColor;\nvarying float vGrassAo;')
+        .replace('#include <common>', '#include <common>\nuniform vec3 uSunColor;\nvarying float vGrassAo;\nvarying vec3 vViewSunDir;')
         .replace(
           '#include <dithering_fragment>',
           `gl_FragColor.rgb *= vGrassAo;
-           vec3 gSun = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
-           float gSss = pow(clamp(dot(normalize(vViewPosition), -gSun), 0.0, 1.0), 2.5);
+           float gSss = pow(clamp(dot(normalize(vViewPosition), -vViewSunDir), 0.0, 1.0), 2.5);
            gl_FragColor.rgb += diffuseColor.rgb * uSunColor * (gSss * 0.34 + 0.03);
            #include <dithering_fragment>`
         );
@@ -3046,7 +3086,8 @@ export function createWorld(scene, biomeId = 'valley') {
         roughness: 0.72,
       }),
       0.05,
-      0.0
+      0.0,
+      92.0
     );
     const fernMats = [];
     const fernCols = [];
@@ -3640,7 +3681,18 @@ export function createWorld(scene, biomeId = 'valley') {
     opacity: 0.58,
     depthWrite: false,
   });
+  rainMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = grassUniforms.uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         transformed.y = mod(transformed.y - uTime * 24.0 + 2.0, 24.0) - 2.0;`
+      );
+  };
   const rainPoints = new THREE.Points(rainGeo, rainMat);
+  rainPoints.layers.set(1);
   rainPoints.visible = false;
   worldRoot.add(rainPoints);
 
@@ -3739,12 +3791,14 @@ export function createWorld(scene, biomeId = 'valley') {
   worldRoot.add(birdFlockGroup);
 
   function setGraphicsQuality(mode) {
-    const showRefl = mode !== 'low';
+    activeQualityMode = mode || 'high';
+    const showRefl = activeQualityMode === 'high';
     for (const r of reflectors) r.visible = showRefl;
     waterMat.opacity = showRefl ? (biomeId === 'darbat' ? 0.76 : 0.72) : (biomeId === 'darbat' ? 0.9 : 0.88);
   }
 
   function update(dt, elapsed, focusPos) {
+    reflFrame++;
     grassUniforms.uTime.value = elapsed;
     waterNormalTex.offset.x = elapsed * 0.026;
     waterNormalTex.offset.y = elapsed * 0.018;
@@ -3752,6 +3806,14 @@ export function createWorld(scene, biomeId = 'valley') {
     mainReflector.position.y = water.position.y - 0.025;
     if (valleyLakeWater) valleyLakeWater.position.y = water.position.y;
     if (valleyLakeReflector) valleyLakeReflector.position.y = water.position.y - 0.025;
+    if (activeQualityMode === 'high' && focusPos) {
+      const dMain = Math.hypot(focusPos.x - waterOffX, focusPos.z - waterOffZ);
+      mainReflector.visible = dMain < 130 && focusPos.y < 36;
+      if (valleyLakeReflector) {
+        const dLake = Math.hypot(focusPos.x - 110, focusPos.z - 92);
+        valleyLakeReflector.visible = !mainReflector.visible && dLake < 95 && focusPos.y < 36;
+      }
+    }
     // Subtle passing cloud-shadow modulation on sunlight
     const cloudMod = 0.9 + 0.1 * Math.sin(elapsed * 0.14) * Math.cos(elapsed * 0.073);
     const baseSun = activeWeatherId === 'rain' ? activeTimePreset.sunIntensity * 0.72 : activeTimePreset.sunIntensity;
@@ -3802,12 +3864,6 @@ export function createWorld(scene, biomeId = 'valley') {
         THREE.MathUtils.clamp(grassUniforms.uSunDir.value.x * 0.38, -0.45, 0.45)
       );
       dustPoints.position.set(focusPos.x, 0, focusPos.z);
-      const dArr = dustGeo.attributes.position.array;
-      for (let i = 0; i < dustCount; i++) {
-        dArr[i * 3] += Math.sin(elapsed * 0.4 + i) * dt * 0.14;
-        dArr[i * 3 + 1] += Math.cos(elapsed * 0.55 + i * 1.7) * dt * 0.08;
-      }
-      dustGeo.attributes.position.needsUpdate = true;
       sky.mesh.position.set(focusPos.x, 0, focusPos.z);
       stars.position.set(focusPos.x, 0, focusPos.z);
       sunDisc.position.copy(currentSunDir).normalize().multiplyScalar(540).add(sky.mesh.position);
@@ -3819,12 +3875,6 @@ export function createWorld(scene, biomeId = 'valley') {
 
       if (rainPoints.visible) {
         rainPoints.position.set(focusPos.x, Math.max(0, focusPos.y - 4), focusPos.z);
-        const rArr = rainGeo.attributes.position.array;
-        for (let i = 0; i < rainCount; i++) {
-          rArr[i * 3 + 1] -= dt * 24;
-          if (rArr[i * 3 + 1] < -2) rArr[i * 3 + 1] = 22;
-        }
-        rainGeo.attributes.position.needsUpdate = true;
       }
       if (activeWeatherId === 'rain') {
         for (const r of rippleRings) {
@@ -3851,11 +3901,49 @@ export function createWorld(scene, biomeId = 'valley') {
     }
   }
 
+  // Spatial hash grid for O(1) collider lookups
+  const COLLIDER_CELL = 12;
+  const colliderGrid = new Map();
+  let gridBuiltCount = 0;
+  function rebuildColliderGrid() {
+    colliderGrid.clear();
+    for (let i = 0; i < colliders.length; i++) {
+      const c = colliders[i];
+      const cx = Math.floor(c.x / COLLIDER_CELL);
+      const cz = Math.floor(c.z / COLLIDER_CELL);
+      const key = `${cx},${cz}`;
+      let bucket = colliderGrid.get(key);
+      if (!bucket) {
+        bucket = [];
+        colliderGrid.set(key, bucket);
+      }
+      bucket.push(c);
+    }
+    gridBuiltCount = colliders.length;
+  }
+  function queryColliders(x, z, radius, out = []) {
+    if (gridBuiltCount !== colliders.length) rebuildColliderGrid();
+    out.length = 0;
+    const minCx = Math.floor((x - radius) / COLLIDER_CELL);
+    const maxCx = Math.floor((x + radius) / COLLIDER_CELL);
+    const minCz = Math.floor((z - radius) / COLLIDER_CELL);
+    const maxCz = Math.floor((z + radius) / COLLIDER_CELL);
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cz = minCz; cz <= maxCz; cz++) {
+        const bucket = colliderGrid.get(`${cx},${cz}`);
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) out.push(bucket[i]);
+      }
+    }
+    return out;
+  }
+
   function dispose() {
+    for (const r of reflectors) r.dispose?.();
     scene.remove(worldRoot);
     const dispMat = (m) => {
       if (!m) return;
-      ['map', 'normalMap', 'roughnessMap', 'emissiveMap', 'alphaMap'].forEach((k) => m[k]?.dispose?.());
+      ['map', 'normalMap', 'bumpMap', 'roughnessMap', 'emissiveMap', 'alphaMap'].forEach((k) => m[k]?.dispose?.());
       m.dispose?.();
     };
     worldRoot.traverse((obj) => {
@@ -3897,6 +3985,7 @@ export function createWorld(scene, biomeId = 'valley') {
   return {
     biomeId,
     colliders,
+    queryColliders,
     wallBoxes,
     perches,
     interactables,

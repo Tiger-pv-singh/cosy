@@ -233,7 +233,7 @@ const toastNew = document.getElementById('toast-new');
 
 // Scene Setup (preserveDrawingBuffer: false for fast GPU swap-chain)
 const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-const initialDpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.25 : 1.5);
+const initialDpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.0 : 1.25);
 const renderer = new THREE.WebGLRenderer({
   antialias: !isMobileDevice && (window.devicePixelRatio || 1) <= 1,
   powerPreference: 'high-performance',
@@ -254,12 +254,13 @@ const thumbCtx = thumbCanvas.getContext('2d');
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 950);
+camera.layers.enable(1);
 
 const composer = new EffectComposer(renderer);
 composer.setPixelRatio(initialDpr);
 const renderPass = new RenderPass(scene, camera);
 const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth * 0.5)), Math.max(1, Math.floor(window.innerHeight * 0.5))),
   0.34,
   0.52,
   0.88
@@ -746,11 +747,11 @@ const QUALITY_MODES = ['high', 'balanced', 'low'];
 function applyGraphicsQuality(mode) {
   const m = QUALITY_MODES.includes(mode) ? mode : 'high';
   saveState.graphicsQuality = m;
-  const maxDpr = m === 'high' ? (isMobileDevice ? 1.25 : 1.5) : m === 'balanced' ? 1.0 : 0.78;
+  const maxDpr = m === 'high' ? (isMobileDevice ? 1.0 : 1.25) : m === 'balanced' ? 1.0 : 0.78;
   const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   renderer.setPixelRatio(dpr);
   composer.setPixelRatio(dpr);
-  bloomPass.strength = m === 'high' ? 0.34 : m === 'balanced' ? 0.22 : 0.0;
+  bloomPass.strength = m === 'high' ? 0.34 : 0.0;
   renderer.shadowMap.enabled = m !== 'low';
   renderer.shadowMap.needsUpdate = true;
   world?.setGraphicsQuality?.(m);
@@ -1093,6 +1094,7 @@ function switchBiome(biomeId) {
 
   car.setWorld(world);
   car.teleportTo(biome.carPos, biome.carHeading);
+  try { renderer.compile(scene, camera); } catch { /* ignore */ }
   drone.snapToDock();
   trailCams.clearAll();
   camoHide.clear();
@@ -2394,7 +2396,7 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
-  bloomPass.setSize(window.innerWidth, window.innerHeight);
+  bloomPass.setSize(Math.max(1, Math.floor(window.innerWidth * 0.5)), Math.max(1, Math.floor(window.innerHeight * 0.5)));
   syncMobileClass();
   renderedOnce = false;
 });
@@ -2973,7 +2975,7 @@ function animate() {
     const nextTarget = pState.targetAnimal
       ? `${pState.targetAnimal.animal.variant ? `✨ ${pState.targetAnimal.animal.variant} ` : ''}${pState.targetAnimal.animal.name} • ${pState.targetAnimal.animal.behaviorLabel} • ${Math.round(pState.targetAnimal.dist)}m`
       : '';
-    const curLockId = pState.targetAnimal ? pState.targetAnimal.animal.speciesId + ':' + pState.targetAnimal.animal.group.id : null;
+    const curLockId = pState.targetAnimal ? pState.targetAnimal.animal.group : null;
     if (curLockId && curLockId !== lastAfLockedId) playAfBeep();
     lastAfLockedId = curLockId;
     if (vfLevelBar) {
@@ -3111,7 +3113,7 @@ function animate() {
     }
   }
 
-  if (saveState.graphicsQuality !== 'low') {
+  if (saveState.graphicsQuality === 'high') {
     composer.render();
   } else {
     renderer.render(scene, camera);

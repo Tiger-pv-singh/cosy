@@ -426,12 +426,16 @@ export function createCar(scene, world) {
     }
   }
 
+  const tmpCarCols = [];
+
   function isCarBlocked(nx, nz) {
     if (Math.hypot(nx, nz) > WORLD_RADIUS - 12 || isDeepWater(nx, nz)) return true;
     // Keep SUV off the narrow pedestrian Pond Dock
     if (worldRef.biomeId === 'valley' && nx >= 20.5 && nx <= 28.0 && nz >= -24.5 && nz <= -18.5) return true;
 
-    for (const c of worldRef.colliders) {
+    const cols = worldRef.queryColliders ? worldRef.queryColliders(nx, nz, 3.0, tmpCarCols) : worldRef.colliders;
+    for (let i = 0; i < cols.length; i++) {
+      const c = cols[i];
       const dx = nx - c.x;
       const dz = nz - c.z;
       const r = c.r + 1.35;
@@ -464,7 +468,10 @@ export function createCar(scene, world) {
     const { throttle, steer, handbrake, isOccupied } = input;
 
     // Sleep fast-path when parked and suspension + dust have settled
-    const hasDust = dustPool.some((d) => d.life > 0);
+    let hasDust = false;
+    for (let i = 0; i < dustPool.length; i++) {
+      if (dustPool[i].life > 0) { hasDust = true; break; }
+    }
     if (
       !isOccupied &&
       Math.abs(vx) < 0.02 &&

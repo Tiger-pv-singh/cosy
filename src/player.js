@@ -183,7 +183,9 @@ export function createPlayer(camera, world, wildlife, car) {
     if (Math.hypot(nx, nz) > WORLD_RADIUS - 10) return true;
     if (isDeepWater(nx, nz)) return true;
 
-    for (const c of worldRef.colliders) {
+    const cols = worldRef.queryColliders ? worldRef.queryColliders(nx, nz, 2.5, tmpPlayerCols) : worldRef.colliders;
+    for (let i = 0; i < cols.length; i++) {
+      const c = cols[i];
       const dx = nx - c.x;
       const dz = nz - c.z;
       const r = c.r + 0.42;
@@ -201,13 +203,17 @@ export function createPlayer(camera, world, wildlife, car) {
     return false;
   }
 
+  const tmpPlayerCols = [];
+  const EXIT_CAR_ITEM = { id: 'exit_car', label: 'Exit Ranger 4x4' };
+  const ENTER_CAR_ITEM = { id: 'enter_car', label: 'Drive Ranger 4x4' };
+
   function getNearbyInteractable() {
     if (sitState !== 'standing') return null;
     if (isDriving) {
-      return { id: 'exit_car', label: 'Exit Ranger 4x4' };
+      return EXIT_CAR_ITEM;
     }
     if (playerPos.distanceTo(car.carGroup.position) < 4.2) {
-      return { id: 'enter_car', label: 'Drive Ranger 4x4' };
+      return ENTER_CAR_ITEM;
     }
 
     // Cabin interior bounds check so bed/laptop cannot be triggered through outside walls

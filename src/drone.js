@@ -232,15 +232,7 @@ export function createDrone(scene, car) {
         r.group.rotation.y += dt * rotorRpm * 45 * r.dir;
         r.disc.visible = rotorRpm > 0.35;
       }
-      return {
-        mode,
-        piloting: false,
-        battery: Math.round(battery),
-        altitude: 0,
-        speedKmh: 0,
-        distToCar: 0,
-        zoom,
-      };
+      return setDroneState(mode, false, Math.round(battery), 0, 0, 0, zoom);
     }
 
     // Active flight rotor spin-up & battery drain
@@ -288,15 +280,7 @@ export function createDrone(scene, car) {
       const dist3d = tmpToDock.length();
       if (horizDist < 0.7 && Math.abs(pos.y - dockWorldPos.y) < 0.55) {
         snapToDock();
-        return {
-          mode: 'docked',
-          piloting: false,
-          battery: Math.round(battery),
-          altitude: 0,
-          speedKmh: 0,
-          distToCar: 0,
-          zoom: 1,
-        };
+        return setDroneState('docked', false, Math.round(battery), 0, 0, 0, 1);
       }
 
       const desiredSpeed = horizDist > 3.5 ? 14.0 : Math.min(6.0, dist3d * 2.2);
@@ -368,15 +352,27 @@ export function createDrone(scene, car) {
       camera.updateMatrixWorld();
     }
 
-    return {
+    return setDroneState(
       mode,
       piloting,
-      battery: Math.round(battery),
-      altitude: Math.max(0, Math.round(pos.y - Math.max(getWalkableHeight(pos.x, pos.z), WATER_LEVEL))),
-      speedKmh: Math.round(vel.length() * 3.6),
-      distToCar: Math.round(pos.distanceTo(dockWorldPos)),
-      zoom,
-    };
+      Math.round(battery),
+      Math.max(0, Math.round(pos.y - Math.max(getWalkableHeight(pos.x, pos.z), WATER_LEVEL))),
+      Math.round(vel.length() * 3.6),
+      Math.round(pos.distanceTo(dockWorldPos)),
+      zoom
+    );
+  }
+
+  const droneStateOut = { mode: 'docked', piloting: false, battery: 100, altitude: 0, speedKmh: 0, distToCar: 0, zoom: 1 };
+  function setDroneState(m, p, b, alt, spd, dist, z) {
+    droneStateOut.mode = m;
+    droneStateOut.piloting = p;
+    droneStateOut.battery = b;
+    droneStateOut.altitude = alt;
+    droneStateOut.speedKmh = spd;
+    droneStateOut.distToCar = dist;
+    droneStateOut.zoom = z;
+    return droneStateOut;
   }
 
   return {
