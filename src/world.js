@@ -3466,8 +3466,14 @@ export function createWorld(scene, biomeId = 'valley') {
     fireGroup.add(emberLight);
     nightLights.push(emberLight);
 
-    // Store campfire animation refs
+    // Store campfire animation refs & rest interactable
     worldRoot.userData.campfire = { flameOuter, flameInner, emberLight };
+    interactables.push({
+      id: 'campfire_rest',
+      label: 'Warm Up & Rest at Campfire (Time)',
+      pos: new THREE.Vector3(fireX, fireY + 0.6, fireZ),
+      radius: 3.4,
+    });
 
     // Cabin Wall Photo Frame Gallery (4 slots updated dynamically with your best 3★ photos!)
     const galleryFrames = [];
@@ -3821,10 +3827,11 @@ export function createWorld(scene, biomeId = 'valley') {
     waterNormalTex.offset.y = elapsed * 0.018;
     water.position.y = WATER_LEVEL + Math.sin(elapsed * 1.4) * 0.02;
     if (valleyLakeWater) valleyLakeWater.position.y = water.position.y;
-    // Subtle passing cloud-shadow modulation on sunlight
-    const cloudMod = 0.9 + 0.1 * Math.sin(elapsed * 0.14) * Math.cos(elapsed * 0.073);
+    // Subtle passing cloud-shadow modulation on sunlight & ambient sky bounce
+    const cloudMod = 0.88 + 0.12 * Math.sin(elapsed * 0.14) * Math.cos(elapsed * 0.073);
     const baseSun = activeWeatherId === 'rain' ? activeTimePreset.sunIntensity * 0.72 : activeTimePreset.sunIntensity;
     sunLight.intensity = baseSun * cloudMod;
+    hemiLight.intensity = activeTimePreset.hemiIntensity * (0.94 + 0.06 * cloudMod);
     // Advance overhead V-formation bird flock
     birdFlockGroup.position.x += dt * 7.8;
     birdFlockGroup.position.z += Math.sin(elapsed * 0.12) * dt * 1.2;

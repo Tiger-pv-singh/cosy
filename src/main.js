@@ -1477,7 +1477,8 @@ function handleInteract() {
     player.startSitAtLaptop(() => {
       openModal('laptop');
     });
-  } else if (currentNearby.id === 'bed') {
+  } else if (currentNearby.id === 'bed' || currentNearby.id === 'campfire_rest') {
+    if (currentNearby.id === 'campfire_rest') player.restoreStamina();
     openModal('rest');
   } else if (currentNearby.id === 'mirror') {
     openModal('mirror');
@@ -2364,9 +2365,18 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyK' && !player.isDriving && !drone.piloting) {
     if (whistleCooldown <= 0) {
       whistleCooldown = 6.0;
-      audio.playWhistle?.();
-      const n = wildlife.attractNearby?.(player.playerPos, 28) || 0;
-      showTrailCamToast(n > 0 ? `🎵 Whistle called ${n} curious ${n === 1 ? 'animal' : 'animals'}!` : '🎵 Whistle echoed across the reserve...');
+      if (player.isBoating) {
+        const h = boat.boatGroup.rotation.y;
+        const lx = boat.boatGroup.position.x + Math.sin(h) * 4.2;
+        const lz = boat.boatGroup.position.z + Math.cos(h) * 4.2;
+        boat.spawnSplash(lx, -0.45, lz, 7, 2.4);
+        const n = wildlife.attractWaterWildlife?.(new THREE.Vector3(lx, -0.45, lz), 48) || 0;
+        showTrailCamToast(n > 0 ? `🎣 Toss Water Lure: ${n} water ${n === 1 ? 'animal' : 'animals'} approaching!` : '🎣 Water lure splashed into the pond...');
+      } else {
+        audio.playWhistle?.();
+        const n = wildlife.attractNearby?.(player.playerPos, 28) || 0;
+        showTrailCamToast(n > 0 ? `🎵 Whistle called ${n} curious ${n === 1 ? 'animal' : 'animals'}!` : '🎵 Whistle echoed across the reserve...');
+      }
     }
   } else if (e.code === 'KeyN') {
     showMinimap = !showMinimap;

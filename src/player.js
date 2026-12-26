@@ -266,9 +266,9 @@ export function createPlayer(camera, world, wildlife, car, boat = null) {
         playerPos.z >= 42.3 &&
         playerPos.z <= 49.7;
       if (!insideCabin) {
-        // Still allow outdoor world interactables like Firewatch Tower
+        // Still allow outdoor world interactables like Firewatch Tower & Campfire
         for (const item of worldRef.interactables) {
-          if (item.id === 'climb_tower' && playerPos.distanceTo(item.pos) < item.radius) return item;
+          if ((item.id === 'climb_tower' || item.id === 'campfire_rest') && playerPos.distanceTo(item.pos) < item.radius) return item;
         }
         return null;
       }

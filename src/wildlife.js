@@ -3390,7 +3390,11 @@ export function createWildlife(scene, world) {
           } else {
             a.headGroup.rotation.y = THREE.MathUtils.lerp(a.headGroup.rotation.y, 0, Math.min(1, dt * 3));
             a.headGroup.rotation.x = 0.48 + Math.sin(elapsed * 1.8 + a.phase) * 0.08;
-            a.behaviorLabel = 'Grazing Meadow';
+            const nearWaterBank = getTerrainHeight(a.group.position.x, a.group.position.z) < WATER_LEVEL + 0.85;
+            a.behaviorLabel =
+              (timeId === 'morning' || timeId === 'golden') && nearWaterBank
+                ? 'Drinking at Creek Bank'
+                : 'Grazing Meadow';
           }
         } else if (a.speciesId === 'fox' || a.speciesId === 'arabianfox' || a.speciesId === 'wolf') {
           if (distPlayer < playerSpook + 9) {
@@ -3413,6 +3417,15 @@ export function createWildlife(scene, world) {
           a.behaviorLabel = 'Foraging in Pines';
         } else if (a.speciesId === 'raccoon' || a.speciesId === 'badger') {
           a.headGroup.rotation.y = Math.sin(elapsed * 2.5 + a.phase) * 0.4;
+        } else if (a.speciesId === 'heron' || a.speciesId === 'greyheron' || a.speciesId === 'egret' || a.speciesId === 'kingfisher' || a.speciesId === 'omanikingfisher') {
+          const strikeWave = Math.sin(elapsed * 1.35 + a.phase);
+          if (strikeWave > 0.86) {
+            if (a.headGroup) a.headGroup.rotation.x = 0.68;
+            a.behaviorLabel = 'Striking at Trout!';
+          } else {
+            if (a.headGroup) a.headGroup.rotation.x = THREE.MathUtils.lerp(a.headGroup.rotation.x, 0.08, Math.min(1, dt * 5));
+            a.behaviorLabel = a.defaultBehavior;
+          }
           a.behaviorLabel = a.speciesId === 'badger' ? 'Digging Near Rocks' : 'Foraging by Trail';
         } else if (a.speciesId === 'rabbit') {
           a.headGroup.rotation.y = Math.sin(elapsed * 3 + a.phase) * 0.3;
@@ -3674,5 +3687,25 @@ export function createWildlife(scene, world) {
     return lured;
   }
 
-  return { animals, attractNearby, update, dispose };
+  function attractWaterWildlife(pos, radius = 45) {
+    let lured = 0;
+    for (const a of animals) {
+      if (!a.group.visible || a.soaring) continue;
+      if (!a.aquatic && !a.wader && !a.shorebird) continue;
+      if (a.state === 'flee' || a.state === 'fly_away') continue;
+      const d = a.group.position.distanceTo(pos);
+      if (d > radius || d < 3.5) continue;
+      tmpDir.subVectors(pos, a.group.position).setY(0).normalize();
+      tmpTarget.copy(a.group.position).addScaledVector(tmpDir, Math.min(12, d - 3.0));
+      a.targetPos.set(tmpTarget.x, a.aquatic ? WATER_LEVEL - 0.04 : getTerrainHeight(tmpTarget.x, tmpTarget.z), tmpTarget.z);
+      a.state = a.wader ? 'wade_step' : 'move';
+      a.timer = 5.5;
+      a.wanderHeading = Math.atan2(tmpDir.x, tmpDir.z);
+      a.behaviorLabel = 'Drawn to Water Lure!';
+      lured += 1;
+    }
+    return lured;
+  }
+
+  return { animals, attractNearby, attractWaterWildlife, update, dispose };
 }
