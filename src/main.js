@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   BIOMES,
   createWorld,
@@ -250,6 +254,20 @@ const thumbCtx = thumbCanvas.getContext('2d');
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 950);
+
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(initialDpr);
+const renderPass = new RenderPass(scene, camera);
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.34,
+  0.52,
+  0.88
+);
+const outputPass = new OutputPass();
+composer.addPass(renderPass);
+composer.addPass(bloomPass);
+composer.addPass(outputPass);
 
 function createEnvMap() {
   const c = document.createElement('canvas');
@@ -729,9 +747,13 @@ function applyGraphicsQuality(mode) {
   const m = QUALITY_MODES.includes(mode) ? mode : 'high';
   saveState.graphicsQuality = m;
   const maxDpr = m === 'high' ? (isMobileDevice ? 1.25 : 1.5) : m === 'balanced' ? 1.0 : 0.78;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+  renderer.setPixelRatio(dpr);
+  composer.setPixelRatio(dpr);
+  bloomPass.strength = m === 'high' ? 0.34 : m === 'balanced' ? 0.22 : 0.0;
   renderer.shadowMap.enabled = m !== 'low';
   renderer.shadowMap.needsUpdate = true;
+  world?.setGraphicsQuality?.(m);
 }
 applyGraphicsQuality(saveState.graphicsQuality || 'high');
 
@@ -1066,6 +1088,7 @@ function switchBiome(biomeId) {
   world = createWorld(scene, biome.id);
   world.applyTimePreset(TIME_PRESETS[timeIndex]);
   world.applyWeather?.(WEATHER_MODES[weatherIndex].id);
+  world.setGraphicsQuality?.(saveState.graphicsQuality || 'high');
   wildlife = createWildlife(scene, world);
 
   car.setWorld(world);
@@ -2370,6 +2393,8 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  bloomPass.setSize(window.innerWidth, window.innerHeight);
   syncMobileClass();
   renderedOnce = false;
 });
@@ -3086,7 +3111,11 @@ function animate() {
     }
   }
 
-  renderer.render(scene, camera);
+  if (saveState.graphicsQuality !== 'low') {
+    composer.render();
+  } else {
+    renderer.render(scene, camera);
+  }
 
   if (showPerfOverlay && perfBadgeEl) {
     perfFrames++;
