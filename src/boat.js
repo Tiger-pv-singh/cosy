@@ -1,9 +1,14 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getTerrainHeight, getWalkableHeight, WATER_LEVEL } from './world.js';
+
+const boatLoader = new GLTFLoader();
 
 export function createBoat(scene, world) {
   let worldRef = world;
   const boatGroup = new THREE.Group();
+  const hullPivot = new THREE.Group();
+  boatGroup.add(hullPivot);
 
   // Field Skiff Hull & Trim
   const hullMat = new THREE.MeshStandardMaterial({ color: 0x2d5a4c, roughness: 0.48, metalness: 0.12 });
@@ -70,7 +75,49 @@ export function createBoat(scene, world) {
     new THREE.MeshStandardMaterial({ color: 0xffe6a3, emissive: 0xffc65c, emissiveIntensity: 1.5 })
   );
   bowLight.position.set(0, 0.56, 2.75);
-  boatGroup.add(bowLight);
+  hullPivot.add(bowLight);
+
+  // Move procedural fallback parts into hullPivot
+  for (const ch of [hullBase, bow, deck, motorHead, motorShaft, bowLight]) {
+    hullPivot.add(ch);
+  }
+  const childrenToMove = [];
+  for (const c of boatGroup.children) {
+    if (c !== hullPivot && c !== propGroup) childrenToMove.push(c);
+  }
+  for (const c of childrenToMove) hullPivot.add(c);
+
+  // Load Polyfork Motor Cruiser GLB for high-quality boat visuals
+  boatLoader.load(
+    './models/boat.glb',
+    (gltf) => {
+      const model = gltf.scene;
+      const box = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const targetLen = 5.4;
+      const scale = size.z > 0.1 ? targetLen / size.z : 0.6;
+      model.scale.setScalar(scale);
+      model.position.set(-center.x * scale, -box.min.y * scale - 0.18, -center.z * scale);
+      model.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      while (hullPivot.children.length > 0) {
+        const old = hullPivot.children[0];
+        hullPivot.remove(old);
+        old.geometry?.dispose?.();
+      }
+      hullPivot.add(model);
+      propGroup.position.set(0, -0.08, -2.55);
+    },
+    undefined,
+    () => {}
+  );
 
   scene.add(boatGroup);
 
@@ -167,7 +214,18 @@ export function createBoat(scene, world) {
   teleportToBiome(worldRef.biomeId);
 
   function isWaterNavigable(nx, nz) {
-    return getTerrainHeight(nx, nz) < WATER_LEVEL - 0.14;
+    if (getTerrainHeight(nx, nz) >= WATER_LEVEL - 0.14) return false;
+    // Prevent boat from clipping through the wooden creek bridge
+    if (worldRef.biomeId === 'valley' && nx >= -19.2 && nx <= -8.8 && nz >= 2.5 && nz <= 29.5) {
+      return false;
+    }
+    if (worldRef.wallBoxes) {
+      for (let i = 0; i < worldRef.wallBoxes.length; i++) {
+        const b = worldRef.wallBoxes[i];
+        if (nx > b.minX - 1.2 && nx < b.maxX + 1.2 && nz > b.minZ - 1.2 && nz < b.maxZ + 1.2) return false;
+      }
+    }
+    return true;
   }
 
   function findSafeExitSpot(px, pz) {

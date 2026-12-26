@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 
 const worldPropLoader = new GLTFLoader();
 
@@ -519,15 +518,15 @@ export function getWalkableHeight(x, z) {
     return Math.max(ground, THREE.MathUtils.lerp(ground, CABIN_FLOOR_Y, t));
   }
   if (x >= -17.9 && x <= -10.1) {
-    if (z >= 8.1 && z <= 23.9) {
+    if (z >= 4.8 && z <= 27.2) {
       return Math.max(ground, 0.56);
     }
-    if (z >= 5.5 && z < 8.1) {
-      const t = (z - 5.5) / 2.6;
+    if (z >= 2.6 && z < 4.8) {
+      const t = (z - 2.6) / 2.2;
       return Math.max(ground, THREE.MathUtils.lerp(ground, 0.56, t));
     }
-    if (z > 23.9 && z <= 26.5) {
-      const t = 1 - (z - 23.9) / 2.6;
+    if (z > 27.2 && z <= 29.4) {
+      const t = 1 - (z - 27.2) / 2.2;
       return Math.max(ground, THREE.MathUtils.lerp(ground, 0.56, t));
     }
   }
@@ -1188,8 +1187,8 @@ export function createWorld(scene, biomeId = 'valley') {
   // In Pinewood Valley, restrict water plane strictly to Mirror Pond & Creek basin so outer lowlands never flood
   const waterGeo =
     biomeId === 'valley'
-      ? new THREE.PlaneGeometry(220, 185, 72, 72)
-      : new THREE.PlaneGeometry(size * 0.95, size * 0.95, 56, 56);
+      ? new THREE.PlaneGeometry(220, 185, 112, 96)
+      : new THREE.PlaneGeometry(size * 0.95, size * 0.95, 72, 72);
   waterGeo.rotateX(-Math.PI / 2);
   const attachWaterDepth = (geo, offX, offZ) => {
     const p = geo.attributes.position;
@@ -1204,7 +1203,7 @@ export function createWorld(scene, biomeId = 'valley') {
       const arr = idx.array;
       for (let i = 0; i < arr.length; i += 3) {
         const a = arr[i], b = arr[i + 1], c = arr[i + 2];
-        if (depths[a] >= -0.16 || depths[b] >= -0.16 || depths[c] >= -0.16) {
+        if (depths[a] >= -0.75 || depths[b] >= -0.75 || depths[c] >= -0.75) {
           kept.push(a, b, c);
         }
       }
@@ -1216,15 +1215,15 @@ export function createWorld(scene, biomeId = 'valley') {
   attachWaterDepth(waterGeo, waterOffX, waterOffZ);
 
   const waterMat = new THREE.MeshStandardMaterial({
-    color: biomeId === 'darbat' ? 0x1e9b8f : biomeId === 'dahariz' ? 0x3b7a78 : 0x24626e,
+    color: biomeId === 'darbat' ? 0x1a8f84 : biomeId === 'dahariz' ? 0x347472 : 0x205b66,
     normalMap: waterNormalTex,
-    normalScale: new THREE.Vector2(0.42, 0.42),
-    roughness: 0.07,
-    metalness: 0.42,
+    normalScale: new THREE.Vector2(0.38, 0.38),
+    roughness: 0.14,
+    metalness: 0.18,
     transparent: true,
-    opacity: biomeId === 'darbat' ? 0.76 : 0.72,
+    opacity: biomeId === 'darbat' ? 0.64 : 0.58,
     depthWrite: false,
-    envMapIntensity: 1.2,
+    envMapIntensity: 0.75,
   });
   waterMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = grassUniforms.uTime;
@@ -1263,35 +1262,36 @@ export function createWorld(scene, biomeId = 'valley') {
       )
       .replace(
         '#include <dithering_fragment>',
-        `if (vDepth <= -0.04) discard;
-         float shoreFade = smoothstep(-0.02, 0.36, vDepth);
-         float shallowMix = 1.0 - smoothstep(0.0, 0.85, vDepth);
-         vec3 siltWater = vec3(0.24, 0.42, 0.38);
+        `if (vDepth <= -0.02) discard;
+         float shoreFade = smoothstep(0.01, 0.46, vDepth);
+         float depthFactor = smoothstep(0.05, 1.45, vDepth);
+         float shallowMix = 1.0 - smoothstep(0.0, 0.95, vDepth);
+         vec3 siltWater = vec3(0.28, 0.45, 0.39);
          vec3 Nw = normalize(vWaterNormal);
          vec3 Vw = normalize(cameraPosition - vWorldPos);
          float NdotV = clamp(dot(Nw, Vw), 0.0, 1.0);
-         float fresnel = 0.04 + 0.90 * pow(1.0 - NdotV, 4.2);
+         float fresnel = 0.03 + 0.58 * pow(1.0 - NdotV, 4.4);
          vec3 R = reflect(-Vw, Nw);
          R.y = max(R.y, 0.001);
          vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.55));
          vec2 cloudUV = R.xz / (R.y + 0.18) * 0.42 + vec2(uTime * 0.015, uTime * 0.008);
          float cloudPat = sin(cloudUV.x * 2.1 + sin(cloudUV.y * 1.7)) * cos(cloudUV.y * 1.9 - sin(cloudUV.x * 1.3));
          float cloudMask = smoothstep(0.28, 0.78, cloudPat * 0.5 + 0.5) * smoothstep(0.04, 0.25, R.y);
-         skyRefl = mix(skyRefl, mix(uSkyHorizon, vec3(1.0, 0.99, 0.96), 0.72), cloudMask * 0.42);
+         skyRefl = mix(skyRefl, mix(uSkyHorizon, vec3(1.0, 0.99, 0.96), 0.72), cloudMask * 0.34);
          float rAz = atan(R.z, R.x);
          float treeWave = 0.075 + 0.035 * sin(rAz * 18.0 + vWorldPos.x * 0.12) + 0.02 * cos(rAz * 31.0 - vWorldPos.z * 0.11);
-         float treeMask = (1.0 - smoothstep(treeWave * 0.65, treeWave + 0.045, R.y)) * smoothstep(-0.02, 0.25, vDepth);
+         float treeMask = (1.0 - smoothstep(treeWave * 0.65, treeWave + 0.045, R.y)) * smoothstep(0.02, 0.3, vDepth);
          vec3 treeReflCol = mix(vec3(0.08, 0.15, 0.11), uSkyHorizon * 0.42, 0.35);
-         vec3 envRefl = mix(skyRefl, treeReflCol, treeMask * 0.78);
+         vec3 envRefl = mix(skyRefl, treeReflCol, treeMask * 0.55);
          float sunDot = clamp(dot(R, normalize(uSunDir)), 0.0, 1.0);
-         float sunGlint = pow(sunDot, 220.0) * 1.45 + pow(sunDot, 28.0) * 0.28;
-         float foamBand = smoothstep(0.28, 0.05, vDepth) * smoothstep(-0.01, 0.06, vDepth);
+         float sunGlint = pow(sunDot, 220.0) * 1.35 + pow(sunDot, 28.0) * 0.22;
+         float foamBand = smoothstep(0.24, 0.04, vDepth) * smoothstep(0.0, 0.06, vDepth);
          float foamWave = 0.45 + 0.55 * sin(vWaterXZ.x * 1.2 + vWaterXZ.y * 1.1 - uTime * 2.2);
-         vec3 baseCol = mix(gl_FragColor.rgb, siltWater, shallowMix * 0.62);
-         vec3 reflectedWater = mix(baseCol, envRefl, fresnel * 0.88);
+         vec3 baseCol = mix(gl_FragColor.rgb, siltWater, shallowMix * 0.68);
+         vec3 reflectedWater = mix(baseCol, envRefl, fresnel * 0.72);
          vec3 foamCol = vec3(0.90, 0.94, 0.92);
-         gl_FragColor.rgb = mix(reflectedWater, foamCol, foamBand * foamWave * 0.42) + uSunColor * sunGlint * shoreFade;
-         gl_FragColor.a = clamp((gl_FragColor.a + fresnel * 0.14) * shoreFade, 0.0, 0.96);
+         gl_FragColor.rgb = mix(reflectedWater, foamCol, foamBand * foamWave * 0.36) + uSunColor * sunGlint * shoreFade;
+         gl_FragColor.a = clamp((0.26 + depthFactor * 0.52 + fresnel * 0.28) * shoreFade, 0.0, 0.88);
          #include <dithering_fragment>`
       );
   };
@@ -1299,54 +1299,14 @@ export function createWorld(scene, biomeId = 'valley') {
   water.position.set(waterOffX, WATER_LEVEL, waterOffZ);
   worldRoot.add(water);
 
-  // Planar Reflection surface (30Hz throttled, distance-gated, layer-0 only)
-  const reflectors = [];
-  let reflFrame = 0;
-  let activeQualityMode = 'high';
-  const throttleReflector = (refl) => {
-    const orig = refl.onBeforeRender;
-    refl.onBeforeRender = function (renderer, scene, camera, geometry, material, group) {
-      if ((reflFrame & 1) !== 0) return;
-      orig.call(this, renderer, scene, camera, geometry, material, group);
-    };
-  };
-  const mainReflectorGeo =
-    biomeId === 'valley'
-      ? new THREE.PlaneGeometry(220, 185)
-      : new THREE.PlaneGeometry(size * 0.95, size * 0.95);
-  const mainReflector = new Reflector(mainReflectorGeo, {
-    clipBias: 0.004,
-    textureWidth: 384,
-    textureHeight: 384,
-    color: 0x8bb6c2,
-  });
-  mainReflector.rotation.x = -Math.PI / 2;
-  mainReflector.position.set(waterOffX, WATER_LEVEL - 0.025, waterOffZ);
-  throttleReflector(mainReflector);
-  worldRoot.add(mainReflector);
-  reflectors.push(mainReflector);
-
   let valleyLakeWater = null;
-  let valleyLakeReflector = null;
   if (biomeId === 'valley') {
-    const lakeWaterGeo = new THREE.PlaneGeometry(92, 92, 36, 36);
+    const lakeWaterGeo = new THREE.PlaneGeometry(92, 92, 48, 48);
     lakeWaterGeo.rotateX(-Math.PI / 2);
     attachWaterDepth(lakeWaterGeo, 110, 92);
     valleyLakeWater = new THREE.Mesh(lakeWaterGeo, waterMat);
     valleyLakeWater.position.set(110, WATER_LEVEL, 92);
     worldRoot.add(valleyLakeWater);
-
-    valleyLakeReflector = new Reflector(new THREE.PlaneGeometry(92, 92), {
-      clipBias: 0.004,
-      textureWidth: 256,
-      textureHeight: 256,
-      color: 0x8bb6c2,
-    });
-    valleyLakeReflector.rotation.x = -Math.PI / 2;
-    valleyLakeReflector.position.set(110, WATER_LEVEL - 0.025, 92);
-    throttleReflector(valleyLakeReflector);
-    worldRoot.add(valleyLakeReflector);
-    reflectors.push(valleyLakeReflector);
   }
 
   // Volumetric Canopy Sunbeams (soft additive light shafts filtering down through trees)
@@ -2446,31 +2406,47 @@ export function createWorld(scene, biomeId = 'valley') {
       }
     }
 
-    // Wooden Bridge over Creek (widened 6.8m clear span + 15.8m length)
+    // Wooden Bridge over Creek (22.4m full bank-to-bank span + sloped approach ramps + timber pilings)
     const bridgeGroup = new THREE.Group();
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < 32; i++) {
       const plank = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.18, 0.66), floorMat);
-      plank.position.set(-14, 0.48, 8.44 + i * 0.72);
+      plank.position.set(-14, 0.48, 4.9 + i * 0.72);
       plank.castShadow = true;
       plank.receiveShadow = true;
       bridgeGroup.add(plank);
     }
+    // Sloped wooden approach ramps connecting directly into the dry road banks
+    const southRamp = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.18, 2.4), floorMat);
+    southRamp.position.set(-14, 0.25, 3.6);
+    southRamp.rotation.x = -0.21;
+    southRamp.receiveShadow = true;
+    const northRamp = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.18, 2.4), floorMat);
+    northRamp.position.set(-14, 0.25, 28.4);
+    northRamp.rotation.x = 0.21;
+    northRamp.receiveShadow = true;
+    bridgeGroup.add(southRamp, northRamp);
+
     for (const bx of [-17.4, -10.6]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 15.8), darkWoodMat);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 22.8), darkWoodMat);
       rail.position.set(bx, 1.28, 16.0);
       rail.castShadow = true;
       bridgeGroup.add(rail);
-      for (let p = 0; p < 6; p++) {
+      for (let p = 0; p < 8; p++) {
+        const pz = 4.9 + p * 3.16;
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.2, 0.22), darkWoodMat);
-        post.position.set(bx, 0.8, 8.5 + p * 3.0);
+        post.position.set(bx, 0.8, pz);
         post.castShadow = true;
         bridgeGroup.add(post);
+        // Timber pilings anchored into creek bed
+        const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 2.8, 8), darkWoodMat);
+        piling.position.set(bx, -0.9, pz);
+        bridgeGroup.add(piling);
       }
     }
     perches.push({ pos: new THREE.Vector3(-10.6, 1.38, 16.0), type: 'fence' });
     wallBoxes.push(
-      { minX: -17.55, maxX: -17.25, minZ: 8.1, maxZ: 23.9 },
-      { minX: -10.75, maxX: -10.45, minZ: 8.1, maxZ: 23.9 }
+      { minX: -17.55, maxX: -17.25, minZ: 4.6, maxZ: 27.4 },
+      { minX: -10.75, maxX: -10.45, minZ: 4.6, maxZ: 27.4 }
     );
     worldRoot.add(bridgeGroup);
 
@@ -3811,29 +3787,15 @@ export function createWorld(scene, biomeId = 'valley') {
   worldRoot.add(birdFlockGroup);
 
   function setGraphicsQuality(mode) {
-    activeQualityMode = mode || 'high';
-    const showRefl = activeQualityMode === 'high';
-    for (const r of reflectors) r.visible = showRefl;
-    waterMat.opacity = showRefl ? (biomeId === 'darbat' ? 0.76 : 0.72) : (biomeId === 'darbat' ? 0.9 : 0.88);
+    waterMat.opacity = biomeId === 'darbat' ? 0.64 : 0.58;
   }
 
   function update(dt, elapsed, focusPos) {
-    reflFrame++;
     grassUniforms.uTime.value = elapsed;
     waterNormalTex.offset.x = elapsed * 0.026;
     waterNormalTex.offset.y = elapsed * 0.018;
     water.position.y = WATER_LEVEL + Math.sin(elapsed * 1.4) * 0.02;
-    mainReflector.position.y = water.position.y - 0.025;
     if (valleyLakeWater) valleyLakeWater.position.y = water.position.y;
-    if (valleyLakeReflector) valleyLakeReflector.position.y = water.position.y - 0.025;
-    if (activeQualityMode === 'high' && focusPos) {
-      const dMain = Math.hypot(focusPos.x - waterOffX, focusPos.z - waterOffZ);
-      mainReflector.visible = dMain < 130 && focusPos.y < 36;
-      if (valleyLakeReflector) {
-        const dLake = Math.hypot(focusPos.x - 110, focusPos.z - 92);
-        valleyLakeReflector.visible = !mainReflector.visible && dLake < 95 && focusPos.y < 36;
-      }
-    }
     // Subtle passing cloud-shadow modulation on sunlight
     const cloudMod = 0.9 + 0.1 * Math.sin(elapsed * 0.14) * Math.cos(elapsed * 0.073);
     const baseSun = activeWeatherId === 'rain' ? activeTimePreset.sunIntensity * 0.72 : activeTimePreset.sunIntensity;
@@ -3959,7 +3921,6 @@ export function createWorld(scene, biomeId = 'valley') {
   }
 
   function dispose() {
-    for (const r of reflectors) r.dispose?.();
     scene.remove(worldRoot);
     const dispMat = (m) => {
       if (!m) return;

@@ -3036,7 +3036,7 @@ function animate() {
   } else if (pState.isBoating) {
     if (playerAvatar.group.parent !== boat.boatGroup) boat.boatGroup.add(playerAvatar.group);
     playerAvatar.group.scale.setScalar(0.86);
-    playerAvatar.group.position.set(0, 0.38, -0.58);
+    playerAvatar.group.position.set(0, 0.44, -0.95);
     playerAvatar.group.rotation.set(0, 0, 0);
     playerAvatar.group.visible = !pState.isAiming;
     playerAvatar.animate(dt, elapsed, { seated: true });
