@@ -12,7 +12,7 @@ export const WEATHER_MODES = [
   { id: 'rain', label: '🌧️ Khareef Rain' },
 ];
 export const POND_CENTER = new THREE.Vector2(38, -24);
-export const POND_RADIUS = 16.0;
+export const POND_RADIUS = 22.5;
 export const WATER_LEVEL = -0.45;
 
 export const CABIN_CENTER = { x: -44, z: 46 };
@@ -473,17 +473,17 @@ export function getTerrainHeight(x, z) {
 
   // Second Scenic Backwoods Lake (110, 92) inside the East-South Highway Loop
   const distLake = Math.hypot(x - 110, z - 92);
-  if (distLake < 28) {
-    const t = Math.max(0, 1 - distLake / 28);
+  if (distLake < 40) {
+    const t = Math.max(0, 1 - distLake / 40);
     const bank = Math.pow(t, 0.38);
-    h = THREE.MathUtils.lerp(h, -2.0, bank);
+    h = THREE.MathUtils.lerp(h, -2.15, bank);
   }
 
   const creekDist = getCreekDistance(x, z);
-  if (creekDist < 7.2) {
-    const t = 1 - creekDist / 7.2;
+  if (creekDist < 10.2) {
+    const t = 1 - creekDist / 10.2;
     const bank = Math.pow(t, 0.42);
-    h = THREE.MathUtils.lerp(h, -1.65, bank);
+    h = THREE.MathUtils.lerp(h, -1.85, bank);
   }
 
   const distBridge = Math.hypot(x - -14, z - 16);
@@ -518,7 +518,7 @@ export function getWalkableHeight(x, z) {
     const t = 1 - (x - -37.2) / 1.6;
     return Math.max(ground, THREE.MathUtils.lerp(ground, CABIN_FLOOR_Y, t));
   }
-  if (x >= -17.6 && x <= -10.4) {
+  if (x >= -17.9 && x <= -10.1) {
     if (z >= 8.1 && z <= 23.9) {
       return Math.max(ground, 0.56);
     }
@@ -531,7 +531,7 @@ export function getWalkableHeight(x, z) {
       return Math.max(ground, THREE.MathUtils.lerp(ground, 0.56, t));
     }
   }
-  if (x >= 21.5 && x <= 26.8 && z >= -23.5 && z <= -19.2) {
+  if (x >= 13.5 && x <= 18.8 && z >= -23.5 && z <= -19.2) {
     return Math.max(ground, WATER_LEVEL + 0.36);
   }
   if (Math.abs(x - 28) <= 2.3 && Math.abs(z + 208) <= 2.3) {
@@ -1188,7 +1188,7 @@ export function createWorld(scene, biomeId = 'valley') {
   // In Pinewood Valley, restrict water plane strictly to Mirror Pond & Creek basin so outer lowlands never flood
   const waterGeo =
     biomeId === 'valley'
-      ? new THREE.PlaneGeometry(180, 150, 64, 64)
+      ? new THREE.PlaneGeometry(220, 185, 72, 72)
       : new THREE.PlaneGeometry(size * 0.95, size * 0.95, 56, 56);
   waterGeo.rotateX(-Math.PI / 2);
   const attachWaterDepth = (geo, offX, offZ) => {
@@ -1312,7 +1312,7 @@ export function createWorld(scene, biomeId = 'valley') {
   };
   const mainReflectorGeo =
     biomeId === 'valley'
-      ? new THREE.PlaneGeometry(180, 150)
+      ? new THREE.PlaneGeometry(220, 185)
       : new THREE.PlaneGeometry(size * 0.95, size * 0.95);
   const mainReflector = new Reflector(mainReflectorGeo, {
     clipBias: 0.004,
@@ -1329,14 +1329,14 @@ export function createWorld(scene, biomeId = 'valley') {
   let valleyLakeWater = null;
   let valleyLakeReflector = null;
   if (biomeId === 'valley') {
-    const lakeWaterGeo = new THREE.PlaneGeometry(66, 66, 32, 32);
+    const lakeWaterGeo = new THREE.PlaneGeometry(92, 92, 36, 36);
     lakeWaterGeo.rotateX(-Math.PI / 2);
     attachWaterDepth(lakeWaterGeo, 110, 92);
     valleyLakeWater = new THREE.Mesh(lakeWaterGeo, waterMat);
     valleyLakeWater.position.set(110, WATER_LEVEL, 92);
     worldRoot.add(valleyLakeWater);
 
-    valleyLakeReflector = new Reflector(new THREE.PlaneGeometry(66, 66), {
+    valleyLakeReflector = new Reflector(new THREE.PlaneGeometry(92, 92), {
       clipBias: 0.004,
       textureWidth: 256,
       textureHeight: 256,
@@ -2446,16 +2446,16 @@ export function createWorld(scene, biomeId = 'valley') {
       }
     }
 
-    // Wooden Bridge over Creek (extended 15.8m span across banks)
+    // Wooden Bridge over Creek (widened 6.8m clear span + 15.8m length)
     const bridgeGroup = new THREE.Group();
     for (let i = 0; i < 22; i++) {
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.18, 0.66), floorMat);
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.18, 0.66), floorMat);
       plank.position.set(-14, 0.48, 8.44 + i * 0.72);
       plank.castShadow = true;
       plank.receiveShadow = true;
       bridgeGroup.add(plank);
     }
-    for (const bx of [-16.8, -11.2]) {
+    for (const bx of [-17.4, -10.6]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 15.8), darkWoodMat);
       rail.position.set(bx, 1.28, 16.0);
       rail.castShadow = true;
@@ -2465,20 +2465,19 @@ export function createWorld(scene, biomeId = 'valley') {
         post.position.set(bx, 0.8, 8.5 + p * 3.0);
         post.castShadow = true;
         bridgeGroup.add(post);
-        colliders.push({ x: bx, z: 8.5 + p * 3.0, r: 0.35 });
       }
     }
-    perches.push({ pos: new THREE.Vector3(-11.2, 1.38, 16.0), type: 'fence' });
+    perches.push({ pos: new THREE.Vector3(-10.6, 1.38, 16.0), type: 'fence' });
     wallBoxes.push(
-      { minX: -16.95, maxX: -16.65, minZ: 8.1, maxZ: 23.9 },
-      { minX: -11.35, maxX: -11.05, minZ: 8.1, maxZ: 23.9 }
+      { minX: -17.55, maxX: -17.25, minZ: 8.1, maxZ: 23.9 },
+      { minX: -10.75, maxX: -10.45, minZ: 8.1, maxZ: 23.9 }
     );
     worldRoot.add(bridgeGroup);
 
     const dockGroup = new THREE.Group();
     for (let i = 0; i < 7; i++) {
       const plank = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.14, 3.6), floorMat);
-      plank.position.set(22.0 + i * 0.72, WATER_LEVEL + 0.29, -21.3);
+      plank.position.set(14.0 + i * 0.72, WATER_LEVEL + 0.29, -21.3);
       plank.castShadow = true;
       plank.receiveShadow = true;
       dockGroup.add(plank);

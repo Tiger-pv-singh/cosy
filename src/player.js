@@ -3,11 +3,11 @@ import {
   CABIN_FLOOR_Y,
   getSurfaceType,
   getWalkableHeight,
-  isDeepWater,
+  WATER_LEVEL,
   WORLD_RADIUS,
 } from './world.js';
 
-export function createPlayer(camera, world, wildlife, car) {
+export function createPlayer(camera, world, wildlife, car, boat = null) {
   let worldRef = world;
   let wildlifeRef = wildlife;
   const playerPos = new THREE.Vector3(-43.2, CABIN_FLOOR_Y + 1.7, 46.0);
@@ -22,7 +22,9 @@ export function createPlayer(camera, world, wildlife, car) {
 
   let isAiming = false;
   let isDriving = false;
+  let isBoating = false;
   let carFirstPerson = false;
+  let wadeSplashTimer = 0;
   let viewMode = 'first'; // 'first' | 'third' | 'wide'
   let zoomLevel = 1;
   const baseFov = 68;
@@ -59,8 +61,10 @@ export function createPlayer(camera, world, wildlife, car) {
 
   const playerState = {
     isDriving: false,
+    isBoating: false,
     isSittingAnim: false,
     carState: null,
+    boatState: null,
     isSneaking: false,
     isSprinting: false,
     isAiming: false,
@@ -89,6 +93,35 @@ export function createPlayer(camera, world, wildlife, car) {
     } else if (isDriving) {
       yaw = car.carGroup.rotation.y + Math.PI * 0.5;
       pitch = -0.02;
+    } else if (isBoating && boat) {
+      yaw = boat.boatGroup.rotation.y;
+      pitch = -0.04;
+    }
+  }
+
+  function setBoating(boating) {
+    if (!boat) return;
+    isBoating = boating;
+    isAiming = false;
+    zoomLevel = 1;
+    if (boating) {
+      const h = boat.boatGroup.rotation.y;
+      const fx = Math.sin(h);
+      const fz = Math.cos(h);
+      chaseCamPos.set(
+        boat.boatGroup.position.x - fx * 6.8,
+        boat.boatGroup.position.y + 3.2,
+        boat.boatGroup.position.z - fz * 6.8
+      );
+      chaseLookAt.set(
+        boat.boatGroup.position.x + fx * 4.5,
+        boat.boatGroup.position.y + 0.9,
+        boat.boatGroup.position.z + fz * 4.5
+      );
+    } else {
+      const exitPos = boat.findSafeExitSpot(boat.boatGroup.position.x, boat.boatGroup.position.z);
+      playerPos.set(exitPos.x, exitPos.y, exitPos.z);
+      velY = 0;
     }
   }
 
@@ -144,6 +177,7 @@ export function createPlayer(camera, world, wildlife, car) {
   function onMouseMove(dx, dy) {
     if (sitState !== 'standing') return;
     if (isDriving && !isAiming) return;
+    if (isBoating && !isAiming) return;
     const sens = isAiming ? 0.0012 / Math.sqrt(zoomLevel) : 0.0021;
     yaw -= dx * sens;
     pitch = THREE.MathUtils.clamp(pitch - dy * sens, -1.28, 1.28);
@@ -181,7 +215,7 @@ export function createPlayer(camera, world, wildlife, car) {
 
   function isBlocked(nx, nz, ignoreCar = false) {
     if (Math.hypot(nx, nz) > WORLD_RADIUS - 10) return true;
-    if (isDeepWater(nx, nz)) return true;
+    if (getWalkableHeight(nx, nz) < WATER_LEVEL - 0.18) return true;
 
     const cols = worldRef.queryColliders ? worldRef.queryColliders(nx, nz, 2.5, tmpPlayerCols) : worldRef.colliders;
     for (let i = 0; i < cols.length; i++) {
@@ -206,11 +240,19 @@ export function createPlayer(camera, world, wildlife, car) {
   const tmpPlayerCols = [];
   const EXIT_CAR_ITEM = { id: 'exit_car', label: 'Exit Ranger 4x4' };
   const ENTER_CAR_ITEM = { id: 'enter_car', label: 'Drive Ranger 4x4' };
+  const EXIT_BOAT_ITEM = { id: 'exit_boat', label: 'Exit Field Boat' };
+  const ENTER_BOAT_ITEM = { id: 'enter_boat', label: 'Board Field Boat' };
 
   function getNearbyInteractable() {
     if (sitState !== 'standing') return null;
     if (isDriving) {
       return EXIT_CAR_ITEM;
+    }
+    if (isBoating) {
+      return EXIT_BOAT_ITEM;
+    }
+    if (boat && playerPos.distanceTo(boat.boatGroup.position) < 5.0) {
+      return ENTER_BOAT_ITEM;
     }
     if (playerPos.distanceTo(car.carGroup.position) < 4.2) {
       return ENTER_CAR_ITEM;
@@ -374,8 +416,10 @@ export function createPlayer(camera, world, wildlife, car) {
       stamina = Math.min(100, stamina + dt * 16);
 
       playerState.isDriving = true;
+      playerState.isBoating = false;
       playerState.isSittingAnim = false;
       playerState.carState = carState;
+      playerState.boatState = null;
       playerState.isSneaking = false;
       playerState.isSprinting = false;
       playerState.isAiming = isAiming;
@@ -390,6 +434,71 @@ export function createPlayer(camera, world, wildlife, car) {
 
     // Idle car settling
     car.update(dt, { throttle: 0, steer: 0, handbrake: false, isOccupied: false }, gear.turboTires);
+
+    if (isBoating && boat) {
+      const throttle = isAiming
+        ? 0
+        : (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
+          (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+      const steer = isAiming
+        ? 0
+        : (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) -
+          (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
+      const brake = keys.has('Space') || isAiming;
+      const bState = boat.update(dt, elapsed, { throttle, steer, brake, isOccupied: true });
+      const bp = boat.boatGroup.position;
+      playerPos.set(bp.x, bp.y + 1.35, bp.z);
+
+      if (isAiming) {
+        tmpLocalPt.set(0, 1.52, 0.35);
+        boat.boatGroup.localToWorld(tmpLocalPt);
+        camera.position.copy(tmpLocalPt);
+        camera.rotation.order = 'YXZ';
+        camera.rotation.set(pitch, yaw, 0);
+        const fMm = getFocalLengthMm(gear);
+        setFovSmooth(getAimFov(fMm), dt, 10);
+      } else if (carFirstPerson) {
+        tmpLocalPt.set(0, 1.62, 0.15);
+        boat.boatGroup.localToWorld(tmpLocalPt);
+        camera.position.copy(tmpLocalPt);
+        tmpTargetLook.set(0, 1.25, 14);
+        boat.boatGroup.localToWorld(tmpTargetLook);
+        camera.lookAt(tmpTargetLook);
+        setFovSmooth(72 + Math.min(bState.rawSpeed * 0.45, 8), dt, 6);
+      } else {
+        const fwdX = Math.sin(bState.heading);
+        const fwdZ = Math.cos(bState.heading);
+        tmpTargetCam.set(bp.x - fwdX * 6.8, bp.y + 3.2, bp.z - fwdZ * 6.8);
+        const groundAtCam = getWalkableHeight(tmpTargetCam.x, tmpTargetCam.z) + 1.0;
+        tmpTargetCam.y = Math.max(tmpTargetCam.y, groundAtCam);
+        chaseCamPos.lerp(tmpTargetCam, Math.min(1, dt * 6.5));
+        tmpTargetLook.set(bp.x + fwdX * 4.5, bp.y + 0.9, bp.z + fwdZ * 4.5);
+        chaseLookAt.lerp(tmpTargetLook, Math.min(1, dt * 8.5));
+        camera.position.copy(chaseCamPos);
+        camera.lookAt(chaseLookAt);
+        setFovSmooth(72 + Math.min(bState.rawSpeed * 0.45, 8), dt, 6);
+      }
+
+      camera.updateMatrixWorld();
+      stamina = Math.min(100, stamina + dt * 16);
+      playerState.isDriving = false;
+      playerState.isBoating = true;
+      playerState.isSittingAnim = false;
+      playerState.carState = null;
+      playerState.boatState = bState;
+      playerState.isSneaking = false;
+      playerState.isSprinting = false;
+      playerState.isAiming = isAiming;
+      playerState.isMovingOnFoot = false;
+      playerState.stamina = stamina;
+      playerState.surface = 'water';
+      playerState.nearby = getNearbyInteractable();
+      playerState.focalMm = getFocalLengthMm(gear);
+      playerState.targetAnimal = isAiming ? findCenteredAnimal(gear.afBonus || 0) : null;
+      return playerState;
+    }
+
+    boat?.update(dt, elapsed, { isOccupied: false });
 
     const isSneaking = keys.has('KeyC') || keys.has('ControlLeft');
     const shiftHeld = keys.has('ShiftLeft') || keys.has('ShiftRight');
@@ -435,6 +544,13 @@ export function createPlayer(camera, world, wildlife, car) {
       playerPos.y = groundY + eyeHeight;
       velY = 0;
       grounded = true;
+      if (isMoving && groundY < WATER_LEVEL + 0.08) {
+        wadeSplashTimer -= dt;
+        if (wadeSplashTimer <= 0) {
+          wadeSplashTimer = 0.26;
+          boat?.spawnSplash(playerPos.x, WATER_LEVEL, playerPos.z, 2, 1.3);
+        }
+      }
     } else {
       grounded = false;
     }
@@ -469,8 +585,10 @@ export function createPlayer(camera, world, wildlife, car) {
     camera.updateMatrixWorld();
 
     playerState.isDriving = false;
+    playerState.isBoating = false;
     playerState.isSittingAnim = false;
     playerState.carState = null;
+    playerState.boatState = null;
     playerState.isSneaking = isSneaking;
     playerState.isSprinting = isSprinting && isMoving;
     playerState.isAiming = isAiming;
@@ -585,6 +703,7 @@ export function createPlayer(camera, world, wildlife, car) {
 
   function teleportTo(pos, newYaw = 0) {
     isDriving = false;
+    isBoating = false;
     isAiming = false;
     zoomLevel = 1;
     sitState = 'standing';
@@ -613,6 +732,9 @@ export function createPlayer(camera, world, wildlife, car) {
     get isDriving() {
       return isDriving;
     },
+    get isBoating() {
+      return isBoating;
+    },
     get viewMode() {
       return viewMode;
     },
@@ -621,6 +743,7 @@ export function createPlayer(camera, world, wildlife, car) {
     teleportTo,
     setAiming,
     setDriving,
+    setBoating,
     toggleCarCam,
     cycleViewMode,
     adjustZoom,

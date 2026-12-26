@@ -21,6 +21,7 @@ import {
 } from './world.js';
 import { createWildlife, SPECIES_CATALOG } from './wildlife.js';
 import { createCar } from './car.js';
+import { createBoat } from './boat.js';
 import { createPlayer } from './player.js';
 import { createAudio } from './audio.js';
 import { createDrone } from './drone.js';
@@ -309,10 +310,11 @@ setLoadStep(72, 'Spawning 39 living wildlife species…');
 let wildlife = createWildlife(scene, world);
 setLoadStep(92, 'Preparing 4x4, roof drone & FieldOS 11…');
 const car = createCar(scene, world);
+const boat = createBoat(scene, world);
 const drone = createDrone(scene, car);
 const trailCams = createTrailCameras(scene);
 const camoHide = createCamoHide(scene);
-const player = createPlayer(camera, world, wildlife, car);
+const player = createPlayer(camera, world, wildlife, car, boat);
 const audio = createAudio();
 let multiplayer = null;
 
@@ -1094,6 +1096,7 @@ function switchBiome(biomeId) {
 
   car.setWorld(world);
   car.teleportTo(biome.carPos, biome.carHeading);
+  boat.setWorld(world);
   try { renderer.compile(scene, camera); } catch { /* ignore */ }
   drone.snapToDock();
   trailCams.clearAll();
@@ -1497,6 +1500,14 @@ function handleInteract() {
   } else if (currentNearby.id === 'exit_car') {
     if (isAiming) toggleAim(false);
     player.setDriving(false);
+    audio.playDoorThud();
+  } else if (currentNearby.id === 'enter_boat') {
+    if (isAiming) toggleAim(false);
+    player.setBoating(true);
+    audio.playDoorThud();
+  } else if (currentNearby.id === 'exit_boat') {
+    if (isAiming) toggleAim(false);
+    player.setBoating(false);
     audio.playDoorThud();
   }
 }
@@ -2373,7 +2384,7 @@ window.addEventListener('keydown', (e) => {
     car.setHeadlights(!car.headlightsOn);
     lightsStateEl.textContent = car.headlightsOn ? 'ON' : 'OFF';
   } else if (e.code === 'KeyV' && !drone.piloting) {
-    if (player.isDriving) {
+    if (player.isDriving || player.isBoating) {
       player.toggleCarCam();
     } else {
       const m = player.cycleViewMode();
@@ -2413,7 +2424,7 @@ let lastLookY = 0;
 function resetJoystick() {
   joyTouchId = null;
   if (touchJoystickKnob) touchJoystickKnob.style.transform = 'translate(0px, 0px)';
-  if (!player.isDriving) {
+  if (!player.isDriving && !player.isBoating) {
     player.keys.delete('KeyW');
     player.keys.delete('KeyS');
   }
@@ -2437,7 +2448,7 @@ function updateJoystickFromPoint(clientX, clientY) {
   }
   touchJoystickKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
   const dead = 10;
-  if (player.isDriving && !drone.piloting) {
+  if ((player.isDriving || player.isBoating) && !drone.piloting) {
     // When driving, left stick steers only; Gas/Brake pedals control KeyW/KeyS
     if (dx < -dead) player.keys.add('KeyA'); else player.keys.delete('KeyA');
     if (dx > dead) player.keys.add('KeyD'); else player.keys.delete('KeyD');
@@ -2854,6 +2865,15 @@ function animate() {
       lastLights = nextLights;
       lightsStateEl.textContent = nextLights;
     }
+  } else if (pState.isBoating) {
+    nextStance = drone.piloting ? 'Piloting Drone' : pState.isAiming ? 'Shooting from Boat' : 'Boating';
+    drivingHud.classList.toggle('hidden', pState.isAiming || drone.piloting);
+    controlsHint.classList.add('hidden');
+    walkDot.classList.add('hidden');
+    if (pState.boatState && pState.boatState.speedKmh !== lastSpeed) {
+      lastSpeed = pState.boatState.speedKmh;
+      carSpeedEl.textContent = String(lastSpeed);
+    }
   } else {
     drivingHud.classList.add('hidden');
     controlsHint.classList.toggle('hidden', pState.isSittingAnim || pState.isAiming);
@@ -2993,10 +3013,10 @@ function animate() {
     mobileControlsEl.classList.toggle('hidden', !isMobile || !hasStarted || !!activeModal);
   }
   if (isMobile) {
-    tbtnInteract?.classList.toggle('ready', !!currentNearby || player.isDriving);
+    tbtnInteract?.classList.toggle('ready', !!currentNearby || player.isDriving || player.isBoating);
     tbtnSnap?.classList.toggle('hidden', !isAiming && !drone.piloting);
     touchDroneRow?.classList.toggle('hidden', !drone.piloting);
-    touchDriveRow?.classList.toggle('hidden', !player.isDriving || drone.piloting);
+    touchDriveRow?.classList.toggle('hidden', (!player.isDriving && !player.isBoating) || drone.piloting);
     tbtnDrone?.classList.toggle('active', drone.piloting);
     tbtnCam?.classList.toggle('active', isAiming);
   }
@@ -3010,6 +3030,13 @@ function animate() {
     const seatX = vId === 'buggy' ? -0.38 : -0.44;
     playerAvatar.group.scale.setScalar(0.84);
     playerAvatar.group.position.set(seatX, seatY, seatZ);
+    playerAvatar.group.rotation.set(0, 0, 0);
+    playerAvatar.group.visible = !pState.isAiming;
+    playerAvatar.animate(dt, elapsed, { seated: true });
+  } else if (pState.isBoating) {
+    if (playerAvatar.group.parent !== boat.boatGroup) boat.boatGroup.add(playerAvatar.group);
+    playerAvatar.group.scale.setScalar(0.86);
+    playerAvatar.group.position.set(0, 0.38, -0.58);
     playerAvatar.group.rotation.set(0, 0, 0);
     playerAvatar.group.visible = !pState.isAiming;
     playerAvatar.animate(dt, elapsed, { seated: true });

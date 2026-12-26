@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { getSurfaceType, getWalkableHeight, isDeepWater, WORLD_RADIUS } from './world.js';
+import { getSurfaceType, getWalkableHeight, WATER_LEVEL, WORLD_RADIUS } from './world.js';
 
 const gltfLoader = new GLTFLoader();
 
@@ -429,20 +429,20 @@ export function createCar(scene, world) {
   const tmpCarCols = [];
 
   function isCarBlocked(nx, nz) {
-    if (Math.hypot(nx, nz) > WORLD_RADIUS - 12 || isDeepWater(nx, nz)) return true;
+    if (Math.hypot(nx, nz) > WORLD_RADIUS - 12 || getWalkableHeight(nx, nz) < WATER_LEVEL - 0.18) return true;
     // Keep SUV off the narrow pedestrian Pond Dock
-    if (worldRef.biomeId === 'valley' && nx >= 20.5 && nx <= 28.0 && nz >= -24.5 && nz <= -18.5) return true;
+    if (worldRef.biomeId === 'valley' && nx >= 13.0 && nx <= 19.2 && nz >= -24.5 && nz <= -18.5) return true;
 
     const cols = worldRef.queryColliders ? worldRef.queryColliders(nx, nz, 3.0, tmpCarCols) : worldRef.colliders;
     for (let i = 0; i < cols.length; i++) {
       const c = cols[i];
       const dx = nx - c.x;
       const dz = nz - c.z;
-      const r = c.r + 1.35;
+      const r = c.r + 1.25;
       if (dx * dx + dz * dz < r * r) return true;
     }
     for (const box of worldRef.wallBoxes) {
-      if (nx > box.minX - 1.4 && nx < box.maxX + 1.4 && nz > box.minZ - 1.4 && nz < box.maxZ + 1.4) {
+      if (nx > box.minX - 1.05 && nx < box.maxX + 1.05 && nz > box.minZ - 1.05 && nz < box.maxZ + 1.05) {
         return true;
       }
     }
