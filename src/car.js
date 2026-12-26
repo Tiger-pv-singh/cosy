@@ -521,14 +521,22 @@ export function createCar(scene, world) {
     }
 
     const avgY = (wheelHeights[0] + wheelHeights[1] + wheelHeights[2] + wheelHeights[3]) * 0.25;
-    const terrainPitch = Math.atan2(
-      (wheelHeights[2] + wheelHeights[3]) * 0.5 - (wheelHeights[0] + wheelHeights[1]) * 0.5,
-      2.64
+    const terrainPitch = THREE.MathUtils.clamp(
+      Math.atan2(
+        (wheelHeights[2] + wheelHeights[3]) * 0.5 - (wheelHeights[0] + wheelHeights[1]) * 0.5,
+        2.64
+      ),
+      -0.38,
+      0.38
     );
     // Positive roll tilts +X down, -X up; so roll = atan2(posX_Y - negX_Y, trackWidth)
-    const terrainRoll = Math.atan2(
-      (wheelHeights[1] + wheelHeights[3]) * 0.5 - (wheelHeights[0] + wheelHeights[2]) * 0.5,
-      2.08
+    const terrainRoll = THREE.MathUtils.clamp(
+      Math.atan2(
+        (wheelHeights[1] + wheelHeights[3]) * 0.5 - (wheelHeights[0] + wheelHeights[2]) * 0.5,
+        2.08
+      ),
+      -0.32,
+      0.32
     );
 
     const slopeAccel = Math.sin(terrainPitch) * 7.5;

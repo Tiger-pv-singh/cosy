@@ -517,8 +517,18 @@ export function getWalkableHeight(x, z) {
     const t = 1 - (x - -37.2) / 1.6;
     return Math.max(ground, THREE.MathUtils.lerp(ground, CABIN_FLOOR_Y, t));
   }
-  if (x >= -17.2 && x <= -10.8 && z >= 11.2 && z <= 20.8) {
-    return Math.max(ground, 0.55);
+  if (x >= -17.6 && x <= -10.4) {
+    if (z >= 11.2 && z <= 20.8) {
+      return Math.max(ground, 0.56);
+    }
+    if (z >= 8.7 && z < 11.2) {
+      const t = (z - 8.7) / 2.5;
+      return Math.max(ground, THREE.MathUtils.lerp(ground, 0.56, t));
+    }
+    if (z > 20.8 && z <= 23.3) {
+      const t = 1 - (z - 20.8) / 2.5;
+      return Math.max(ground, THREE.MathUtils.lerp(ground, 0.56, t));
+    }
   }
   if (x >= 21.5 && x <= 26.8 && z >= -23.5 && z <= -19.2) {
     return Math.max(ground, WATER_LEVEL + 0.36);
@@ -963,8 +973,18 @@ export function createWorld(scene, biomeId = 'valley') {
       const creekDist = getCreekDistance(x, z);
       let c;
 
-      if (y < WATER_LEVEL + 0.28) {
-        c = sandCol.clone().lerp(dirtCol, 0.28);
+      const wetMudCol = new THREE.Color(0x3a2f22);
+      const dampBankCol = new THREE.Color(0x7c6849);
+      const hAboveWater = y - WATER_LEVEL;
+
+      if (hAboveWater < 0.04) {
+        c = wetMudCol.clone().lerp(dampBankCol, THREE.MathUtils.clamp((hAboveWater + 0.55) / 0.59, 0, 0.45));
+      } else if (hAboveWater < 0.36) {
+        const tBank = (hAboveWater - 0.04) / 0.32;
+        c = dampBankCol.clone().lerp(sandCol, tBank * 0.65).lerp(mossCol, tBank * 0.35);
+      } else if (hAboveWater < 0.68) {
+        const tEdge = (hAboveWater - 0.36) / 0.32;
+        c = sandCol.clone().lerp(mossCol, 0.55).lerp(grassLush, tEdge);
       } else if (mainRoadDist < 5.2) {
         c = shoulderCol.clone().lerp(grassWarm, THREE.MathUtils.clamp((mainRoadDist - 3.2) / 2.0, 0, 0.7));
       } else if (roadDist < 3.4) {
@@ -1011,19 +1031,32 @@ export function createWorld(scene, biomeId = 'valley') {
     uSkyHorizon: { value: new THREE.Color(0xbce0f0) },
   };
 
-  // Subdivided Water Surface with Animated Ripple + Schlick Fresnel + Sun Glint Shader
+  // Subdivided Water Surface with Depth-Faded Eroded Shoreline, Foam & Fresnel Glint Shader
   // In Pinewood Valley, restrict water plane strictly to Mirror Pond & Creek basin so outer lowlands never flood
   const waterGeo =
     biomeId === 'valley'
-      ? new THREE.PlaneGeometry(180, 150, 32, 32)
-      : new THREE.PlaneGeometry(size * 0.95, size * 0.95, 32, 32);
+      ? new THREE.PlaneGeometry(180, 150, 64, 64)
+      : new THREE.PlaneGeometry(size * 0.95, size * 0.95, 56, 56);
   waterGeo.rotateX(-Math.PI / 2);
+  const attachWaterDepth = (geo, offX, offZ) => {
+    const p = geo.attributes.position;
+    const depths = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) {
+      depths[i] = WATER_LEVEL - getTerrainHeight(p.getX(i) + offX, p.getZ(i) + offZ);
+    }
+    geo.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
+  };
+  const waterOffX = biomeId === 'valley' ? -12 : 0;
+  const waterOffZ = biomeId === 'valley' ? 14 : 0;
+  attachWaterDepth(waterGeo, waterOffX, waterOffZ);
+
   const waterMat = new THREE.MeshStandardMaterial({
-    color: biomeId === 'darbat' ? 0x1e9b8f : biomeId === 'dahariz' ? 0x3b7a78 : 0x2b6e78,
-    roughness: 0.07,
-    metalness: 0.42,
+    color: biomeId === 'darbat' ? 0x1e9b8f : biomeId === 'dahariz' ? 0x3b7a78 : 0x24626e,
+    roughness: 0.08,
+    metalness: 0.38,
     transparent: true,
-    opacity: biomeId === 'darbat' ? 0.86 : 0.83,
+    opacity: biomeId === 'darbat' ? 0.9 : 0.88,
+    depthWrite: false,
     envMapIntensity: 1.15,
   });
   waterMat.onBeforeCompile = (shader) => {
@@ -1032,10 +1065,15 @@ export function createWorld(scene, biomeId = 'valley') {
     shader.uniforms.uSunColor = grassUniforms.uSunColor;
     shader.uniforms.uSkyHorizon = grassUniforms.uSkyHorizon;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uTime;\nattribute float aDepth;\nvarying float vDepth;\nvarying vec2 vWaterXZ;'
+      )
       .replace(
         '#include <beginnormal_vertex>',
         `#include <beginnormal_vertex>
+         vDepth = aDepth;
+         vWaterXZ = position.xz;
          float wx = position.x;
          float wz = position.z;
          float dx = cos(wx * 0.28 + uTime * 1.6) * 0.018 + cos((wx + wz) * 0.19 - uTime * 1.1) * 0.012;
@@ -1045,31 +1083,44 @@ export function createWorld(scene, biomeId = 'valley') {
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-         transformed.y += sin(position.x * 0.28 + uTime * 1.6) * 0.03 + cos(position.z * 0.31 + uTime * 1.4) * 0.025;`
+         float waveAmp = smoothstep(-0.05, 0.45, aDepth);
+         transformed.y += (sin(position.x * 0.28 + uTime * 1.6) * 0.028 + cos(position.z * 0.31 + uTime * 1.4) * 0.022) * waveAmp;`
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSunDir;\nuniform vec3 uSunColor;\nuniform vec3 uSkyHorizon;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uTime;\nuniform vec3 uSunDir;\nuniform vec3 uSunColor;\nuniform vec3 uSkyHorizon;\nvarying float vDepth;\nvarying vec2 vWaterXZ;'
+      )
       .replace(
         '#include <dithering_fragment>',
-        `vec3 wV = normalize(vViewPosition);
+        `if (vDepth <= -0.04) discard;
+         float shoreFade = smoothstep(-0.02, 0.36, vDepth);
+         float shallowMix = 1.0 - smoothstep(0.0, 0.85, vDepth);
+         vec3 siltWater = vec3(0.26, 0.44, 0.39);
+         vec3 wV = normalize(vViewPosition);
          vec3 wN = normalize(vNormal);
          float fresnel = pow(1.0 - clamp(dot(wN, wV), 0.0, 1.0), 4.0);
          vec3 wSunView = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
          vec3 wH = normalize(wSunView + wV);
          float wSpec = pow(clamp(dot(wN, wH), 0.0, 1.0), 96.0);
-         gl_FragColor.rgb = mix(gl_FragColor.rgb, uSkyHorizon, fresnel * 0.52) + uSunColor * wSpec * 0.72;
-         gl_FragColor.a = clamp(gl_FragColor.a + fresnel * 0.14, 0.0, 0.96);
+         float foamBand = smoothstep(0.28, 0.05, vDepth) * smoothstep(-0.01, 0.06, vDepth);
+         float foamWave = 0.45 + 0.55 * sin(vWaterXZ.x * 1.2 + vWaterXZ.y * 1.1 - uTime * 2.2);
+         vec3 baseCol = mix(gl_FragColor.rgb, siltWater, shallowMix * 0.62);
+         vec3 foamCol = vec3(0.90, 0.94, 0.92);
+         gl_FragColor.rgb = mix(mix(baseCol, uSkyHorizon, fresnel * 0.45), foamCol, foamBand * foamWave * 0.42) + uSunColor * wSpec * 0.68 * shoreFade;
+         gl_FragColor.a = clamp((gl_FragColor.a + fresnel * 0.12) * shoreFade, 0.0, 0.96);
          #include <dithering_fragment>`
       );
   };
   const water = new THREE.Mesh(waterGeo, waterMat);
-  water.position.set(biomeId === 'valley' ? -12 : 0, WATER_LEVEL, biomeId === 'valley' ? 14 : 0);
+  water.position.set(waterOffX, WATER_LEVEL, waterOffZ);
   worldRoot.add(water);
 
   let valleyLakeWater = null;
   if (biomeId === 'valley') {
-    const lakeWaterGeo = new THREE.PlaneGeometry(66, 66, 16, 16);
+    const lakeWaterGeo = new THREE.PlaneGeometry(66, 66, 32, 32);
     lakeWaterGeo.rotateX(-Math.PI / 2);
+    attachWaterDepth(lakeWaterGeo, 110, 92);
     valleyLakeWater = new THREE.Mesh(lakeWaterGeo, waterMat);
     valleyLakeWater.position.set(110, WATER_LEVEL, 92);
     worldRoot.add(valleyLakeWater);
