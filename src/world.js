@@ -84,9 +84,11 @@ export function setActiveBiomeId(id) {
 
 export const VALLEY_ROAD_POINTS = [
   new THREE.Vector2(-35, 46),
-  new THREE.Vector2(-24, 34),
+  new THREE.Vector2(-21, 35),
+  new THREE.Vector2(-14, 30),
   new THREE.Vector2(-14, 16),
-  new THREE.Vector2(4, 14),
+  new THREE.Vector2(-14, 2),
+  new THREE.Vector2(4, 5),
   new THREE.Vector2(20, 2),
   new THREE.Vector2(26, -18),
   new THREE.Vector2(14, -36),
@@ -1111,9 +1113,9 @@ export function createWorld(scene, biomeId = 'valley') {
         c = sandCol.clone().lerp(mossCol, 0.55).lerp(grassLush, tEdge);
       } else if (mainRoadDist < 5.2) {
         c = shoulderCol.clone().lerp(grassWarm, THREE.MathUtils.clamp((mainRoadDist - 3.2) / 2.0, 0, 0.7));
-      } else if (roadDist < 3.4) {
-        const blend = THREE.MathUtils.clamp((roadDist - 1.8) / 1.6, 0, 1);
-        c = dirtCol.clone().lerp(grassWarm, blend * 0.65);
+      } else if (roadDist < 3.6 && !(x > -18.5 && x < -9.5 && z > 3.5 && z < 28.5)) {
+        const blend = THREE.MathUtils.clamp((roadDist - 1.7) / 1.9, 0, 1);
+        c = dirtCol.clone().lerp(grassWarm, blend * 0.85);
       } else if (slope > 1.15 || y > 5.0) {
         const rockMix = THREE.MathUtils.clamp(Math.max((slope - 1.15) * 0.65, (y - 5.0) / 5.0), 0, 0.8);
         c = mossCol.clone().lerp(cliffCol, rockMix);
@@ -3230,9 +3232,8 @@ export function createWorld(scene, biomeId = 'valley') {
       polygonOffsetUnits: -4,
     });
 
-    buildRoadRibbon(MAIN_ROAD_POINTS, 9.2, 0.14, shoulderRibbonMat);
-    buildRoadRibbon(MAIN_ROAD_POINTS, 6.4, 0.20, asphaltRibbonMat);
-    buildRoadRibbon(VALLEY_ROAD_POINTS, 4.6, 0.17, dirtTrailMat, (x, z) => Math.hypot(x - -14, z - 16) < 4.5);
+    buildRoadRibbon(MAIN_ROAD_POINTS, 9.2, 0.08, shoulderRibbonMat);
+    buildRoadRibbon(MAIN_ROAD_POINTS, 6.4, 0.13, asphaltRibbonMat);
 
     // Main Road Centerline Dashes & Mileposts (InstancedMesh)
     const dashMatrices = [];
@@ -3253,7 +3254,7 @@ export function createWorld(scene, biomeId = 'valley') {
         const y0 = getTerrainHeight(px - sinY, pz - cosY);
         const y1 = getTerrainHeight(px + sinY, pz + cosY);
         const pitch = -Math.atan2(y1 - y0, 2.0);
-        tDummy.position.set(px, py + 0.23, pz);
+        tDummy.position.set(px, py + 0.16, pz);
         tDummy.rotation.order = 'YXZ';
         tDummy.rotation.set(pitch, yaw, 0);
         tDummy.scale.set(1, 1, 1);
