@@ -486,7 +486,7 @@ export function getTerrainHeight(x, z) {
   }
 
   const distBridge = Math.hypot(x - -14, z - 16);
-  if (distBridge < 8.5 && getRoadDistance(x, z) < 4.5 && distBridge > 3.8) {
+  if (distBridge < 12.0 && getRoadDistance(x, z) < 4.5 && Math.abs(z - 16) > 6.2) {
     h = Math.max(h, 0.28);
   }
 
@@ -518,15 +518,15 @@ export function getWalkableHeight(x, z) {
     return Math.max(ground, THREE.MathUtils.lerp(ground, CABIN_FLOOR_Y, t));
   }
   if (x >= -17.6 && x <= -10.4) {
-    if (z >= 11.2 && z <= 20.8) {
+    if (z >= 8.1 && z <= 23.9) {
       return Math.max(ground, 0.56);
     }
-    if (z >= 8.7 && z < 11.2) {
-      const t = (z - 8.7) / 2.5;
+    if (z >= 5.5 && z < 8.1) {
+      const t = (z - 5.5) / 2.6;
       return Math.max(ground, THREE.MathUtils.lerp(ground, 0.56, t));
     }
-    if (z > 20.8 && z <= 23.3) {
-      const t = 1 - (z - 20.8) / 2.5;
+    if (z > 23.9 && z <= 26.5) {
+      const t = 1 - (z - 23.9) / 2.6;
       return Math.max(ground, THREE.MathUtils.lerp(ground, 0.56, t));
     }
   }
@@ -1029,6 +1029,7 @@ export function createWorld(scene, biomeId = 'valley') {
     uSunDir: { value: new THREE.Vector3(0.5, 0.78, 0.38).normalize() },
     uSunColor: { value: new THREE.Color(0xfff5d6) },
     uSkyHorizon: { value: new THREE.Color(0xbce0f0) },
+    uSkyZenith: { value: new THREE.Color(0x4b93d6) },
   };
 
   // Subdivided Water Surface with Depth-Faded Eroded Shoreline, Foam & Fresnel Glint Shader
@@ -1064,10 +1065,11 @@ export function createWorld(scene, biomeId = 'valley') {
     shader.uniforms.uSunDir = grassUniforms.uSunDir;
     shader.uniforms.uSunColor = grassUniforms.uSunColor;
     shader.uniforms.uSkyHorizon = grassUniforms.uSkyHorizon;
+    shader.uniforms.uSkyZenith = grassUniforms.uSkyZenith;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform float uTime;\nattribute float aDepth;\nvarying float vDepth;\nvarying vec2 vWaterXZ;'
+        '#include <common>\nuniform float uTime;\nattribute float aDepth;\nvarying float vDepth;\nvarying vec2 vWaterXZ;\nvarying vec3 vWorldPos;\nvarying vec3 vWaterNormal;'
       )
       .replace(
         '#include <beginnormal_vertex>',
@@ -1076,39 +1078,54 @@ export function createWorld(scene, biomeId = 'valley') {
          vWaterXZ = position.xz;
          float wx = position.x;
          float wz = position.z;
-         float dx = cos(wx * 0.28 + uTime * 1.6) * 0.018 + cos((wx + wz) * 0.19 - uTime * 1.1) * 0.012;
-         float dz = sin(wz * 0.31 + uTime * 1.4) * 0.018 + cos((wx + wz) * 0.19 - uTime * 1.1) * 0.012;
-         objectNormal = normalize(vec3(-dx, 1.0, -dz));`
+         float dx = cos(wx * 0.28 + uTime * 1.6) * 0.022 + cos((wx + wz) * 0.19 - uTime * 1.1) * 0.014 + cos(wx * 0.75 - wz * 0.52 + uTime * 2.3) * 0.008;
+         float dz = sin(wz * 0.31 + uTime * 1.4) * 0.022 + cos((wx + wz) * 0.19 - uTime * 1.1) * 0.014 + sin(wz * 0.68 + wx * 0.44 - uTime * 2.1) * 0.008;
+         objectNormal = normalize(vec3(-dx, 1.0, -dz));
+         vWaterNormal = objectNormal;`
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
          float waveAmp = smoothstep(-0.05, 0.45, aDepth);
-         transformed.y += (sin(position.x * 0.28 + uTime * 1.6) * 0.028 + cos(position.z * 0.31 + uTime * 1.4) * 0.022) * waveAmp;`
+         transformed.y += (sin(position.x * 0.28 + uTime * 1.6) * 0.028 + cos(position.z * 0.31 + uTime * 1.4) * 0.022) * waveAmp;
+         vWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform float uTime;\nuniform vec3 uSunDir;\nuniform vec3 uSunColor;\nuniform vec3 uSkyHorizon;\nvarying float vDepth;\nvarying vec2 vWaterXZ;'
+        '#include <common>\nuniform float uTime;\nuniform vec3 uSunDir;\nuniform vec3 uSunColor;\nuniform vec3 uSkyHorizon;\nuniform vec3 uSkyZenith;\nvarying float vDepth;\nvarying vec2 vWaterXZ;\nvarying vec3 vWorldPos;\nvarying vec3 vWaterNormal;'
       )
       .replace(
         '#include <dithering_fragment>',
         `if (vDepth <= -0.04) discard;
          float shoreFade = smoothstep(-0.02, 0.36, vDepth);
          float shallowMix = 1.0 - smoothstep(0.0, 0.85, vDepth);
-         vec3 siltWater = vec3(0.26, 0.44, 0.39);
-         vec3 wV = normalize(vViewPosition);
-         vec3 wN = normalize(vNormal);
-         float fresnel = pow(1.0 - clamp(dot(wN, wV), 0.0, 1.0), 4.0);
-         vec3 wSunView = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
-         vec3 wH = normalize(wSunView + wV);
-         float wSpec = pow(clamp(dot(wN, wH), 0.0, 1.0), 96.0);
+         vec3 siltWater = vec3(0.24, 0.42, 0.38);
+         vec3 Nw = normalize(vWaterNormal);
+         vec3 Vw = normalize(cameraPosition - vWorldPos);
+         float NdotV = clamp(dot(Nw, Vw), 0.0, 1.0);
+         float fresnel = 0.04 + 0.90 * pow(1.0 - NdotV, 4.2);
+         vec3 R = reflect(-Vw, Nw);
+         R.y = max(R.y, 0.001);
+         vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.55));
+         vec2 cloudUV = R.xz / (R.y + 0.18) * 0.42 + vec2(uTime * 0.015, uTime * 0.008);
+         float cloudPat = sin(cloudUV.x * 2.1 + sin(cloudUV.y * 1.7)) * cos(cloudUV.y * 1.9 - sin(cloudUV.x * 1.3));
+         float cloudMask = smoothstep(0.28, 0.78, cloudPat * 0.5 + 0.5) * smoothstep(0.04, 0.25, R.y);
+         skyRefl = mix(skyRefl, mix(uSkyHorizon, vec3(1.0, 0.99, 0.96), 0.72), cloudMask * 0.42);
+         float rAz = atan(R.z, R.x);
+         float treeWave = 0.075 + 0.035 * sin(rAz * 18.0 + vWorldPos.x * 0.12) + 0.02 * cos(rAz * 31.0 - vWorldPos.z * 0.11);
+         float treeMask = (1.0 - smoothstep(treeWave * 0.65, treeWave + 0.045, R.y)) * smoothstep(-0.02, 0.25, vDepth);
+         vec3 treeReflCol = mix(vec3(0.08, 0.15, 0.11), uSkyHorizon * 0.42, 0.35);
+         vec3 envRefl = mix(skyRefl, treeReflCol, treeMask * 0.78);
+         float sunDot = clamp(dot(R, normalize(uSunDir)), 0.0, 1.0);
+         float sunGlint = pow(sunDot, 220.0) * 1.45 + pow(sunDot, 28.0) * 0.28;
          float foamBand = smoothstep(0.28, 0.05, vDepth) * smoothstep(-0.01, 0.06, vDepth);
          float foamWave = 0.45 + 0.55 * sin(vWaterXZ.x * 1.2 + vWaterXZ.y * 1.1 - uTime * 2.2);
          vec3 baseCol = mix(gl_FragColor.rgb, siltWater, shallowMix * 0.62);
+         vec3 reflectedWater = mix(baseCol, envRefl, fresnel * 0.88);
          vec3 foamCol = vec3(0.90, 0.94, 0.92);
-         gl_FragColor.rgb = mix(mix(baseCol, uSkyHorizon, fresnel * 0.45), foamCol, foamBand * foamWave * 0.42) + uSunColor * wSpec * 0.68 * shoreFade;
-         gl_FragColor.a = clamp((gl_FragColor.a + fresnel * 0.12) * shoreFade, 0.0, 0.96);
+         gl_FragColor.rgb = mix(reflectedWater, foamCol, foamBand * foamWave * 0.42) + uSunColor * sunGlint * shoreFade;
+         gl_FragColor.a = clamp((gl_FragColor.a + fresnel * 0.14) * shoreFade, 0.0, 0.96);
          #include <dithering_fragment>`
       );
   };
@@ -2204,32 +2221,32 @@ export function createWorld(scene, biomeId = 'valley') {
       }
     }
 
-    // Wooden Bridge over Creek
+    // Wooden Bridge over Creek (extended 15.8m span across banks)
     const bridgeGroup = new THREE.Group();
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 22; i++) {
       const plank = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.18, 0.66), floorMat);
-      plank.position.set(-14, 0.48, 11.4 + i * 0.72);
+      plank.position.set(-14, 0.48, 8.44 + i * 0.72);
       plank.castShadow = true;
       plank.receiveShadow = true;
       bridgeGroup.add(plank);
     }
     for (const bx of [-16.8, -11.2]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 9.8), darkWoodMat);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 15.8), darkWoodMat);
       rail.position.set(bx, 1.28, 16.0);
       rail.castShadow = true;
       bridgeGroup.add(rail);
-      for (let p = 0; p < 4; p++) {
+      for (let p = 0; p < 6; p++) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.2, 0.22), darkWoodMat);
-        post.position.set(bx, 0.8, 11.6 + p * 2.9);
+        post.position.set(bx, 0.8, 8.5 + p * 3.0);
         post.castShadow = true;
         bridgeGroup.add(post);
-        colliders.push({ x: bx, z: 11.6 + p * 2.9, r: 0.35 });
+        colliders.push({ x: bx, z: 8.5 + p * 3.0, r: 0.35 });
       }
     }
     perches.push({ pos: new THREE.Vector3(-11.2, 1.38, 16.0), type: 'fence' });
     wallBoxes.push(
-      { minX: -16.95, maxX: -16.65, minZ: 11.1, maxZ: 20.9 },
-      { minX: -11.35, maxX: -11.05, minZ: 11.1, maxZ: 20.9 }
+      { minX: -16.95, maxX: -16.65, minZ: 8.1, maxZ: 23.9 },
+      { minX: -11.35, maxX: -11.05, minZ: 8.1, maxZ: 23.9 }
     );
     worldRoot.add(bridgeGroup);
 
@@ -3478,6 +3495,7 @@ export function createWorld(scene, biomeId = 'valley') {
     grassUniforms.uSunDir.value.copy(preset.sunPos).normalize();
     grassUniforms.uSunColor.value.setHex(preset.sunColor);
     grassUniforms.uSkyHorizon.value.setHex(preset.skyHorizon);
+    grassUniforms.uSkyZenith.value.setHex(preset.skyTop);
     beamMat.uniforms.uOpacity.value =
       activeWeatherId === 'rain' || preset.id === 'dusk'
         ? 0.0
