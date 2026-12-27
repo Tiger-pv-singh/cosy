@@ -139,53 +139,53 @@ export const TIME_PRESETS = [
   {
     id: 'morning',
     label: 'Morning Mist',
-    skyTop: 0x7ea8c9,
-    skyHorizon: 0xdfeaf0,
-    fog: 0xd9e6ed,
-    fogDensity: 0.0046,
-    sunColor: 0xffe2be,
-    sunIntensity: 1.45,
-    hemiSky: 0xdcebf7,
-    hemiGround: 0x4c6b42,
-    hemiIntensity: 0.85,
+    skyTop: 0x4b7fa8,
+    skyHorizon: 0xd6e1e8,
+    fog: 0xcfdce3,
+    fogDensity: 0.0038,
+    sunColor: 0xffd7a8,
+    sunIntensity: 1.75,
+    hemiSky: 0xb9d8f0,
+    hemiGround: 0x3f5734,
+    hemiIntensity: 0.72,
     sunPos: new THREE.Vector3(-70, 26, 52),
-    fireflyOpacity: 0.25,
+    fireflyOpacity: 0.22,
     nightFactor: 0.15,
-    cloudColor: 0xfff5ea,
+    cloudColor: 0xfff0dc,
   },
   {
     id: 'sunny',
     label: 'Sunny Noon',
-    skyTop: 0x3b86c9,
-    skyHorizon: 0xb7dff0,
-    fog: 0xb3dae8,
-    fogDensity: 0.0024,
-    sunColor: 0xfff7e4,
-    sunIntensity: 1.9,
-    hemiSky: 0xc2ebff,
-    hemiGround: 0x52783e,
-    hemiIntensity: 0.85,
+    skyTop: 0x1f5f9e,
+    skyHorizon: 0xaed0e4,
+    fog: 0xa9cadc,
+    fogDensity: 0.0020,
+    sunColor: 0xfff0d4,
+    sunIntensity: 2.25,
+    hemiSky: 0x8fc3eb,
+    hemiGround: 0x3f5931,
+    hemiIntensity: 0.72,
     sunPos: new THREE.Vector3(52, 82, 42),
-    fireflyOpacity: 0.12,
+    fireflyOpacity: 0.08,
     nightFactor: 0.0,
     cloudColor: 0xffffff,
   },
   {
     id: 'golden',
     label: 'Golden Hour',
-    skyTop: 0x5e6991,
-    skyHorizon: 0xf7b072,
-    fog: 0xefb480,
-    fogDensity: 0.0034,
-    sunColor: 0xffab52,
-    sunIntensity: 2.0,
-    hemiSky: 0xffcda0,
-    hemiGround: 0x5d4b2d,
-    hemiIntensity: 0.75,
-    sunPos: new THREE.Vector3(-82, 20, -44),
-    fireflyOpacity: 0.58,
-    nightFactor: 0.35,
-    cloudColor: 0xffd2a8,
+    skyTop: 0x394b78,
+    skyHorizon: 0xf09c5a,
+    fog: 0xe69f68,
+    fogDensity: 0.0028,
+    sunColor: 0xff9f45,
+    sunIntensity: 2.35,
+    hemiSky: 0xffbc88,
+    hemiGround: 0x4a3922,
+    hemiIntensity: 0.65,
+    sunPos: new THREE.Vector3(-82, 18, -44),
+    fireflyOpacity: 0.6,
+    nightFactor: 0.38,
+    cloudColor: 0xffc796,
   },
   {
     id: 'dusk',
@@ -437,9 +437,11 @@ export function getTerrainHeight(x, z) {
   }
 
   const distCenter = Math.hypot(x, z);
-  if (distCenter > 245) {
-    const rim = (distCenter - 245) / 72;
-    h += rim * rim * 14.5;
+  if (distCenter > 255) {
+    const rim = Math.min(1.65, (distCenter - 255) / 115);
+    const ang = Math.atan2(z, x);
+    const ridgeNoise = 0.72 + 0.28 * (Math.sin(ang * 7.0 + 0.6) * 0.55 + Math.cos(ang * 13.0 - 0.9) * 0.45);
+    h += rim * rim * 14.0 * ridgeNoise;
   }
 
   // Smooth grading along the Main Road loop for comfortable high-speed driving
@@ -585,13 +587,15 @@ export function getSurfaceType(x, z) {
 
 function createSkyDome() {
   const skyUniforms = {
-    topColor: { value: new THREE.Color(0x3b86c9) },
-    bottomColor: { value: new THREE.Color(0xb7dff0) },
+    topColor: { value: new THREE.Color(0x1f5f9e) },
+    bottomColor: { value: new THREE.Color(0xaed0e4) },
     sunDir: { value: new THREE.Vector3(0.4, 0.5, 0.4).normalize() },
-    sunColor: { value: new THREE.Color(0xfff0c8) },
+    sunColor: { value: new THREE.Color(0xfff0d4) },
+    cloudColor: { value: new THREE.Color(0xffffff) },
     warmAmt: { value: 0.35 },
+    uTime: { value: 0 },
   };
-  const skyGeo = new THREE.SphereGeometry(680, 32, 20);
+  const skyGeo = new THREE.SphereGeometry(680, 48, 28);
   const skyMat = new THREE.ShaderMaterial({
     uniforms: skyUniforms,
     side: THREE.BackSide,
@@ -609,19 +613,66 @@ function createSkyDome() {
       uniform vec3 bottomColor;
       uniform vec3 sunDir;
       uniform vec3 sunColor;
+      uniform vec3 cloudColor;
       uniform float warmAmt;
+      uniform float uTime;
       varying vec3 vLocalDir;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise(p);
+          p = p * 2.04 + vec2(13.1, 7.7);
+          a *= 0.5;
+        }
+        return v;
+      }
+
       void main() {
         vec3 d = normalize(vLocalDir);
+        vec3 sDir = normalize(sunDir);
         float h = max(d.y, 0.0);
-        float t = pow(h, 0.52);
+        // Deep Rayleigh-style sky gradient
+        float t = pow(h, 0.48);
         vec3 col = mix(bottomColor, topColor, t);
-        // Subtle atmospheric horizon haze band
-        float horBand = pow(1.0 - h, 5.5);
-        col = mix(col, mix(bottomColor, sunColor, warmAmt * 0.45), horBand * 0.65);
-        // Painterly Mie-style solar glow around the sun
-        float sunAmt = max(dot(d, normalize(sunDir)), 0.0);
-        col += sunColor * (pow(sunAmt, 14.0) * (0.28 + warmAmt * 0.25) + pow(sunAmt, 96.0) * 0.45);
+        // Warm atmospheric horizon band
+        float horBand = pow(1.0 - h, 5.2);
+        col = mix(col, mix(bottomColor, sunColor, 0.16 + warmAmt * 0.48), horBand * 0.72);
+        // Mie scattering solar halo & crisp disc glow
+        float sunAmt = max(dot(d, sDir), 0.0);
+        col += sunColor * (pow(sunAmt, 10.0) * (0.20 + warmAmt * 0.30) + pow(sunAmt, 128.0) * 0.55);
+
+        // Volumetric drifting FBM cumulus & cirrus clouds
+        if (d.y > 0.015) {
+          vec2 uv = d.xz / (d.y + 0.16);
+          vec2 wind = vec2(uTime * 0.014, uTime * 0.006);
+          float c1 = fbm(uv * 0.95 + wind);
+          float c2 = fbm(uv * 2.1 - wind * 0.65 + vec2(4.2, 1.9));
+          float density = smoothstep(0.47, 0.78, c1 * 0.74 + c2 * 0.26);
+          float horizonFade = smoothstep(0.015, 0.18, d.y);
+          // Self-shadowing toward sun direction
+          float cSun = fbm((uv + sDir.xz * 0.12) * 0.95 + wind);
+          float lit = clamp(0.58 + (c1 - cSun) * 1.9 + pow(sunAmt, 4.0) * 0.35, 0.25, 1.15);
+          vec3 cloudShadow = mix(topColor * 0.72, bottomColor * 0.85, 0.55);
+          vec3 cloudLit = mix(cloudColor, sunColor, 0.22 + warmAmt * 0.38);
+          vec3 cloudFinal = mix(cloudShadow, cloudLit, lit);
+          col = mix(col, cloudFinal, density * horizonFade * 0.82);
+        }
+
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -924,33 +975,11 @@ export function createWorld(scene, biomeId = 'valley') {
   const stars = new THREE.Points(starGeo, starMat);
   worldRoot.add(stars);
 
-  // Soft Drifting Clouds
-  const cloudMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.95,
-    transparent: true,
-    opacity: 0.86,
-  });
-  const clouds = [];
-  for (let i = 0; i < 18; i++) {
-    const cg = new THREE.Group();
-    const puffs = 3 + Math.floor(rand() * 3);
-    for (let p = 0; p < puffs; p++) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(3.2 + rand() * 2.5, 12, 10), cloudMat);
-      m.position.set((p - 1) * 3.8 + (rand() - 0.5) * 2, (rand() - 0.5) * 1.2, (rand() - 0.5) * 2.5);
-      m.scale.set(1.4, 0.65, 1.1);
-      cg.add(m);
-    }
-    cg.position.set((rand() - 0.5) * 240, 44 + rand() * 18, (rand() - 0.5) * 240);
-    worldRoot.add(cg);
-    clouds.push({ group: cg, speed: 0.5 + rand() * 0.6 });
-  }
-
-  // Lights
-  const hemiLight = new THREE.HemisphereLight(0xc2ebff, 0x52783e, 0.85);
+  // Lights (deep cinematic sky fill + crisp warm sun key)
+  const hemiLight = new THREE.HemisphereLight(0x8fc3eb, 0x3f5931, 0.72);
   worldRoot.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xfff7e4, 1.9);
+  const sunLight = new THREE.DirectionalLight(0xfff0d4, 2.25);
   sunLight.position.set(52, 82, 42);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(768, 768);
@@ -1174,9 +1203,20 @@ export function createWorld(scene, biomeId = 'valley') {
       .replace(
         '#include <dithering_fragment>',
         `float vDist = length(cameraPosition - vTerrainWorldPos);
-         float lowFog = exp(-max(vTerrainWorldPos.y - (${WATER_LEVEL.toFixed(2)} - 0.4), 0.0) * 0.38);
+         // Macro meadow variation (eliminates uniform flat green carpet)
+         float macro = sin(vTerrainWorldPos.x * 0.032 + 0.7) * cos(vTerrainWorldPos.z * 0.029 - 0.4)
+                     + 0.5 * sin((vTerrainWorldPos.x - vTerrainWorldPos.z) * 0.068);
+         gl_FragColor.rgb *= mix(0.88, 1.12, clamp(macro * 0.42 + 0.5, 0.0, 1.0));
+         // Drifting world-space cloud shadows for cinematic ground depth
+         float cShad = sin(vTerrainWorldPos.x * 0.018 + uTime * 0.11) * cos(vTerrainWorldPos.z * 0.016 - uTime * 0.08);
+         gl_FragColor.rgb *= mix(0.76, 1.04, smoothstep(-0.35, 0.45, cShad));
+         // Wet eroded bank darkening near water level
+         float wetBand = 1.0 - smoothstep(${(WATER_LEVEL + 0.02).toFixed(2)}, ${(WATER_LEVEL + 0.65).toFixed(2)}, vTerrainWorldPos.y);
+         gl_FragColor.rgb *= mix(1.0, 0.62, wetBand * 0.75);
+         // Height-layered volumetric valley mist
+         float lowFog = exp(-max(vTerrainWorldPos.y - (${WATER_LEVEL.toFixed(2)} - 0.4), 0.0) * 0.36);
          float drift = 0.85 + 0.15 * sin(vTerrainWorldPos.x * 0.045 + uTime * 0.18) * cos(vTerrainWorldPos.z * 0.042 - uTime * 0.14);
-         float volFogAmt = clamp(smoothstep(14.0, 145.0, vDist) * lowFog * drift * uFogHeightAmt, 0.0, 0.62);
+         float volFogAmt = clamp(smoothstep(18.0, 155.0, vDist) * lowFog * drift * uFogHeightAmt, 0.0, 0.56);
          gl_FragColor.rgb = mix(gl_FragColor.rgb, uSkyHorizon, volFogAmt);
          #include <dithering_fragment>`
       );
@@ -2646,7 +2686,7 @@ export function createWorld(scene, biomeId = 'valley') {
           [0.08, 6.2, -0.05, 0.76, 0.92, 7.3],
         ];
         for (const [px, py, pz, r, sy, sd] of puffs) {
-          addPart(canopyParts, makeDisplacedIco(r, 0, sd, sy), px, py, pz);
+          addPart(canopyParts, makeDisplacedIco(r, 1, sd, sy), px, py, pz);
         }
       } else if (typeIdx === 1) {
         // 1: Broadleaf Meadow Oak (gnarled curved trunk + 3 forked limbs + 5 wide foliage puffs)
@@ -2663,7 +2703,7 @@ export function createWorld(scene, biomeId = 'valley') {
           [-0.22, 4.7, 0.35, 1.12, 0.85, 6.9],
         ];
         for (const [px, py, pz, r, sy, sd] of puffs) {
-          addPart(canopyParts, makeDisplacedIco(r, 0, sd, sy), px, py, pz);
+          addPart(canopyParts, makeDisplacedIco(r, 1, sd, sy), px, py, pz);
         }
       } else if (typeIdx === 2) {
         // 2: Silver Birch (slender leaning pale trunk + forked limbs + 4 airy foliage puffs)
@@ -2678,7 +2718,7 @@ export function createWorld(scene, biomeId = 'valley') {
           [0.08, 4.85, -0.12, 0.88, 0.92, 6.4],
         ];
         for (const [px, py, pz, r, sy, sd] of puffs) {
-          addPart(canopyParts, makeDisplacedIco(r, 0, sd, sy), px, py, pz);
+          addPart(canopyParts, makeDisplacedIco(r, 1, sd, sy), px, py, pz);
         }
       } else {
         // 3: Spreading Cedar (sturdy trunk + wide horizontal limbs + 5 layered flat puffs)
@@ -2695,7 +2735,7 @@ export function createWorld(scene, biomeId = 'valley') {
           [-0.12, 4.95, -0.08, 0.98, 0.65, 6.8],
         ];
         for (const [px, py, pz, r, sy, sd] of puffs) {
-          addPart(canopyParts, makeDisplacedIco(r, 0, sd, sy), px, py, pz);
+          addPart(canopyParts, makeDisplacedIco(r, 1, sd, sy), px, py, pz);
         }
       }
 
@@ -3449,18 +3489,67 @@ export function createWorld(scene, biomeId = 'valley') {
     const fireZ = 39;
     const fireY = getTerrainHeight(fireX, fireZ);
     const fireGroup = placePolyforkProp('pf_campfire.glb', fireX, fireZ, 0.3, 1.05, false);
-    const flameOuter = new THREE.Mesh(
-      new THREE.ConeGeometry(0.32, 0.85, 8),
-      new THREE.MeshBasicMaterial({ color: 0xff7b22, transparent: true, opacity: 0.88 })
-    );
-    flameOuter.position.y = 0.52;
-    fireGroup.add(flameOuter);
-    const flameInner = new THREE.Mesh(
-      new THREE.ConeGeometry(0.18, 0.52, 7),
-      new THREE.MeshBasicMaterial({ color: 0xffe26a, transparent: true, opacity: 0.95 })
-    );
-    flameInner.position.y = 0.42;
-    fireGroup.add(flameInner);
+    const flameUniforms = { uTime: grassUniforms.uTime };
+    const flameShaderMat = new THREE.ShaderMaterial({
+      uniforms: flameUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      vertexShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          float sway = sin(uTime * 10.5 + uv.y * 5.0) * 0.09 * uv.y;
+          p.x += sway;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          float dx = abs(vUv.x - 0.5) * 2.0;
+          float flick = 0.85 + 0.15 * sin(uTime * 17.0 + vUv.y * 8.0) * cos(uTime * 11.3 - vUv.x * 6.0);
+          float width = mix(0.88, 0.05, pow(vUv.y, 0.85)) * flick;
+          float shape = 1.0 - smoothstep(width * 0.35, width, dx);
+          shape *= smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+          vec3 core = vec3(1.0, 0.96, 0.65);
+          vec3 mid = vec3(1.0, 0.45, 0.08);
+          vec3 tip = vec3(0.85, 0.16, 0.04);
+          vec3 col = mix(mix(core, mid, smoothstep(0.08, 0.52, vUv.y)), tip, smoothstep(0.5, 0.95, vUv.y));
+          gl_FragColor = vec4(col * 1.35, shape * 0.92);
+        }
+      `,
+    });
+    const flameOuter = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.08), flameShaderMat);
+    flameOuter.position.y = 0.58;
+    const flameInner = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.02), flameShaderMat);
+    flameInner.position.y = 0.56;
+    flameInner.rotation.y = Math.PI * 0.5;
+    fireGroup.add(flameOuter, flameInner);
+
+    // Rising glowing ember sparks above campfire
+    const emberCount = 26;
+    const emberPos = new Float32Array(emberCount * 3);
+    for (let i = 0; i < emberCount; i++) {
+      emberPos[i * 3] = (rand() - 0.5) * 0.55;
+      emberPos[i * 3 + 1] = 0.3 + rand() * 2.2;
+      emberPos[i * 3 + 2] = (rand() - 0.5) * 0.55;
+    }
+    const emberGeo = new THREE.BufferGeometry();
+    emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+    const emberMat = new THREE.PointsMaterial({ color: 0xffaa44, size: 0.065, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+    emberMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = grassUniforms.uTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat ep = float(gl_VertexID);\ntransformed.y = 0.25 + mod(transformed.y + uTime * 0.85 + ep * 0.13, 2.4);\ntransformed.x += sin(uTime * 2.1 + ep) * 0.14;');
+    };
+    const emberSparks = new THREE.Points(emberGeo, emberMat);
+    fireGroup.add(emberSparks);
 
     const emberLight = new THREE.PointLight(0xff8e36, 2.2, 16, 1.6);
     emberLight.position.set(0, 0.95, 0);
@@ -3763,7 +3852,7 @@ export function createWorld(scene, biomeId = 'valley') {
     hemiLight.groundColor.setHex(preset.hemiGround);
     hemiLight.intensity = preset.hemiIntensity;
     ffMat.opacity = preset.fireflyOpacity;
-    cloudMat.color.setHex(preset.cloudColor);
+    sky.uniforms.cloudColor.value.setHex(preset.cloudColor);
     baseCabinLightIntensity = 1.6 + preset.nightFactor * 2.4;
     for (const nl of nightLights) {
       nl.intensity = baseCabinLightIntensity;
@@ -3824,6 +3913,7 @@ export function createWorld(scene, biomeId = 'valley') {
 
   function update(dt, elapsed, focusPos) {
     grassUniforms.uTime.value = elapsed;
+    sky.uniforms.uTime.value = elapsed;
     waterNormalTex.offset.x = elapsed * 0.026;
     waterNormalTex.offset.y = elapsed * 0.018;
     water.position.y = WATER_LEVEL + Math.sin(elapsed * 1.4) * 0.02;
@@ -3900,9 +3990,8 @@ export function createWorld(scene, biomeId = 'valley') {
       }
     }
 
-    for (const c of clouds) {
-      c.group.position.x += c.speed * 1.1 * dt;
-      if (c.group.position.x > 140) c.group.position.x = -140;
+    for (const c of []) {
+      void c;
     }
 
     for (let i = 0; i < leapingFish.length; i++) {

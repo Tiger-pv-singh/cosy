@@ -244,7 +244,7 @@ renderer.setPixelRatio(initialDpr);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.02;
 container.appendChild(renderer.domElement);
 
 // Offscreen Thumbnail Canvas (160x90 prevents GPU readback stalls & localStorage bloat)
