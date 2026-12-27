@@ -585,6 +585,24 @@ export function getSurfaceType(x, z) {
   return 'grass';
 }
 
+function makeSkyNoiseTexture() {
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const v = Math.floor(Math.random() * 255);
+    data[i * 4] = v;
+    data[i * 4 + 1] = v;
+    data[i * 4 + 2] = v;
+    data[i * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function createSkyDome() {
   const skyUniforms = {
     topColor: { value: new THREE.Color(0x1f5f9e) },
@@ -594,18 +612,21 @@ function createSkyDome() {
     cloudColor: { value: new THREE.Color(0xffffff) },
     warmAmt: { value: 0.35 },
     uTime: { value: 0 },
+    uNoiseTex: { value: makeSkyNoiseTexture() },
   };
-  const skyGeo = new THREE.SphereGeometry(680, 48, 28);
+  const skyGeo = new THREE.SphereGeometry(680, 24, 14);
   const skyMat = new THREE.ShaderMaterial({
     uniforms: skyUniforms,
     side: THREE.BackSide,
     depthWrite: false,
+    depthFunc: THREE.LessEqualDepth,
     fog: false,
     vertexShader: `
       varying vec3 vLocalDir;
       void main() {
         vLocalDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 pos = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position = pos.xyww;
       }
     `,
     fragmentShader: `
@@ -616,27 +637,18 @@ function createSkyDome() {
       uniform vec3 cloudColor;
       uniform float warmAmt;
       uniform float uTime;
+      uniform sampler2D uNoiseTex;
       varying vec3 vLocalDir;
 
-      float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-      }
       float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-          u.y
-        );
+        return texture2D(uNoiseTex, p * 0.14).r;
       }
       float fbm(vec2 p) {
         float v = 0.0;
         float a = 0.5;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 3; i++) {
           v += a * noise(p);
-          p = p * 2.04 + vec2(13.1, 7.7);
+          p = p * 2.08 + vec2(0.37, 0.19);
           a *= 0.5;
         }
         return v;
@@ -646,38 +658,36 @@ function createSkyDome() {
         vec3 d = normalize(vLocalDir);
         vec3 sDir = normalize(sunDir);
         float h = max(d.y, 0.0);
-        // Deep Rayleigh-style sky gradient
         float t = pow(h, 0.48);
         vec3 col = mix(bottomColor, topColor, t);
-        // Warm atmospheric horizon band
         float horBand = pow(1.0 - h, 5.2);
         col = mix(col, mix(bottomColor, sunColor, 0.16 + warmAmt * 0.48), horBand * 0.72);
-        // Mie scattering solar halo & crisp disc glow
         float sunAmt = max(dot(d, sDir), 0.0);
-        col += sunColor * (pow(sunAmt, 10.0) * (0.20 + warmAmt * 0.30) + pow(sunAmt, 128.0) * 0.55);
+        col += sunColor * (pow(sunAmt, 10.0) * (0.20 + warmAmt * 0.30) + pow(sunAmt, 96.0) * 0.55);
 
-        // Volumetric drifting FBM cumulus & cirrus clouds
         if (d.y > 0.015) {
-          vec2 uv = d.xz / (d.y + 0.16);
-          vec2 wind = vec2(uTime * 0.014, uTime * 0.006);
-          float c1 = fbm(uv * 0.95 + wind);
-          float c2 = fbm(uv * 2.1 - wind * 0.65 + vec2(4.2, 1.9));
-          float density = smoothstep(0.47, 0.78, c1 * 0.74 + c2 * 0.26);
-          float horizonFade = smoothstep(0.015, 0.18, d.y);
-          // Self-shadowing toward sun direction
-          float cSun = fbm((uv + sDir.xz * 0.12) * 0.95 + wind);
-          float lit = clamp(0.58 + (c1 - cSun) * 1.9 + pow(sunAmt, 4.0) * 0.35, 0.25, 1.15);
-          vec3 cloudShadow = mix(topColor * 0.72, bottomColor * 0.85, 0.55);
-          vec3 cloudLit = mix(cloudColor, sunColor, 0.22 + warmAmt * 0.38);
-          vec3 cloudFinal = mix(cloudShadow, cloudLit, lit);
-          col = mix(col, cloudFinal, density * horizonFade * 0.82);
+          vec2 uv = d.xz / (d.y + 0.18);
+          vec2 wind = vec2(uTime * 0.012, uTime * 0.005);
+          float c1 = fbm(uv * 0.85 + wind);
+          float c2 = noise(uv * 2.4 - wind * 0.7);
+          float density = smoothstep(0.46, 0.76, c1 * 0.78 + c2 * 0.22);
+          if (density > 0.01) {
+            float horizonFade = smoothstep(0.015, 0.18, d.y);
+            float cSun = noise((uv + sDir.xz * 0.12) * 0.85 + wind);
+            float lit = clamp(0.62 + (c1 - cSun) * 1.6 + pow(sunAmt, 4.0) * 0.32, 0.28, 1.12);
+            vec3 cloudShadow = mix(topColor * 0.72, bottomColor * 0.85, 0.55);
+            vec3 cloudLit = mix(cloudColor, sunColor, 0.22 + warmAmt * 0.38);
+            col = mix(col, mix(cloudShadow, cloudLit, lit), density * horizonFade * 0.82);
+          }
         }
 
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
-  return { mesh: new THREE.Mesh(skyGeo, skyMat), uniforms: skyUniforms };
+  const mesh = new THREE.Mesh(skyGeo, skyMat);
+  mesh.renderOrder = 1000;
+  return { mesh, uniforms: skyUniforms };
 }
 
 function makeGroundDetailTexture() {
@@ -1229,8 +1239,8 @@ export function createWorld(scene, biomeId = 'valley') {
   // In Pinewood Valley, restrict water plane strictly to Mirror Pond & Creek basin so outer lowlands never flood
   const waterGeo =
     biomeId === 'valley'
-      ? new THREE.PlaneGeometry(220, 185, 112, 96)
-      : new THREE.PlaneGeometry(size * 0.95, size * 0.95, 72, 72);
+      ? new THREE.PlaneGeometry(220, 185, 64, 56)
+      : new THREE.PlaneGeometry(size * 0.95, size * 0.95, 48, 48);
   waterGeo.rotateX(-Math.PI / 2);
   const attachWaterDepth = (geo, offX, offZ) => {
     const p = geo.attributes.position;
@@ -1304,8 +1314,7 @@ export function createWorld(scene, biomeId = 'valley') {
       )
       .replace(
         '#include <dithering_fragment>',
-        `if (vDepth <= -0.02) discard;
-         float shoreFade = smoothstep(0.01, 0.46, vDepth);
+        `float shoreFade = smoothstep(0.01, 0.46, vDepth);
          float depthFactor = smoothstep(0.05, 1.45, vDepth);
          float shallowMix = 1.0 - smoothstep(0.0, 0.95, vDepth);
          vec3 siltWater = vec3(0.28, 0.45, 0.39);
@@ -1317,16 +1326,15 @@ export function createWorld(scene, biomeId = 'valley') {
          R.y = max(R.y, 0.001);
          vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.55));
          vec2 cloudUV = R.xz / (R.y + 0.18) * 0.42 + vec2(uTime * 0.015, uTime * 0.008);
-         float cloudPat = sin(cloudUV.x * 2.1 + sin(cloudUV.y * 1.7)) * cos(cloudUV.y * 1.9 - sin(cloudUV.x * 1.3));
+         float cloudPat = sin(cloudUV.x * 2.1) * cos(cloudUV.y * 1.9);
          float cloudMask = smoothstep(0.28, 0.78, cloudPat * 0.5 + 0.5) * smoothstep(0.04, 0.25, R.y);
          skyRefl = mix(skyRefl, mix(uSkyHorizon, vec3(1.0, 0.99, 0.96), 0.72), cloudMask * 0.34);
-         float rAz = atan(R.z, R.x);
-         float treeWave = 0.075 + 0.035 * sin(rAz * 18.0 + vWorldPos.x * 0.12) + 0.02 * cos(rAz * 31.0 - vWorldPos.z * 0.11);
+         float treeWave = 0.075 + 0.03 * sin(R.x * 9.0 + vWorldPos.x * 0.12) * cos(R.z * 9.0 - vWorldPos.z * 0.11);
          float treeMask = (1.0 - smoothstep(treeWave * 0.65, treeWave + 0.045, R.y)) * smoothstep(0.02, 0.3, vDepth);
          vec3 treeReflCol = mix(vec3(0.08, 0.15, 0.11), uSkyHorizon * 0.42, 0.35);
          vec3 envRefl = mix(skyRefl, treeReflCol, treeMask * 0.55);
          float sunDot = clamp(dot(R, normalize(uSunDir)), 0.0, 1.0);
-         float sunGlint = pow(sunDot, 220.0) * 1.35 + pow(sunDot, 28.0) * 0.22;
+         float sunGlint = pow(sunDot, 128.0) * 1.25 + pow(sunDot, 24.0) * 0.20;
          float foamBand = smoothstep(0.24, 0.04, vDepth) * smoothstep(0.0, 0.06, vDepth);
          float foamWave = 0.45 + 0.55 * sin(vWaterXZ.x * 1.2 + vWaterXZ.y * 1.1 - uTime * 2.2);
          vec3 baseCol = mix(gl_FragColor.rgb, siltWater, shallowMix * 0.68);
@@ -1343,7 +1351,7 @@ export function createWorld(scene, biomeId = 'valley') {
 
   let valleyLakeWater = null;
   if (biomeId === 'valley') {
-    const lakeWaterGeo = new THREE.PlaneGeometry(92, 92, 48, 48);
+    const lakeWaterGeo = new THREE.PlaneGeometry(92, 92, 24, 24);
     lakeWaterGeo.rotateX(-Math.PI / 2);
     attachWaterDepth(lakeWaterGeo, 110, 92);
     valleyLakeWater = new THREE.Mesh(lakeWaterGeo, waterMat);
@@ -2644,8 +2652,7 @@ export function createWorld(scene, biomeId = 'valley') {
           .replace('#include <common>', '#include <common>\nuniform vec3 uSunColor;\nvarying float vFolAo;\nvarying vec3 vViewSunDir;\nvarying float vFolFade;')
           .replace(
             '#include <dithering_fragment>',
-            `if (vFolFade < 0.05) discard;
-             gl_FragColor.rgb *= vFolAo;
+            `${cullMaxDist > 0 ? 'if (vFolFade < 0.05) discard;\n             ' : ''}gl_FragColor.rgb *= vFolAo;
              float sss = pow(clamp(dot(normalize(vViewPosition), -vViewSunDir), 0.0, 1.0), 2.5);
              gl_FragColor.rgb += diffuseColor.rgb * uSunColor * (sss * 0.36 + 0.03);
              #include <dithering_fragment>`
@@ -2875,8 +2882,8 @@ export function createWorld(scene, biomeId = 'valley') {
       addQuadInst(bucket.canopyGeo, bucket.canopyMat, bucket.matrices, bucket.colors, true, false);
     }
 
-    // Instanced Partially Buried Displaced Boulders
-    const boulderGeo = makeDisplacedIco(0.85, 2, 9.1, 0.72);
+    // Instanced Partially Buried Displaced Boulders (detail 1 = 4x fewer tris, crisp under normalMap)
+    const boulderGeo = makeDisplacedIco(0.85, 1, 9.1, 0.72);
     const boulderInstMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       normalMap: terrainNormalTex,
@@ -3069,9 +3076,9 @@ export function createWorld(scene, biomeId = 'valley') {
     }
     addQuadInst(tuftGeo, bladeMat, grassMats, grassCols, false, false);
 
-    // Instanced Forest-Floor Leaf Litter & Pine Needles (4-quadrant frustum-culled)
-    const litterGeo = new THREE.IcosahedronGeometry(0.24, 0);
-    litterGeo.scale(1.3, 0.08, 0.95);
+    // Instanced Forest-Floor Leaf Litter & Pine Needles (flat quad = 10x fewer tris)
+    const litterGeo = new THREE.PlaneGeometry(0.42, 0.34);
+    litterGeo.rotateX(-Math.PI * 0.5);
     const litterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 });
     const litterMats = [];
     const litterCols = [];
@@ -3990,10 +3997,6 @@ export function createWorld(scene, biomeId = 'valley') {
       }
     }
 
-    for (const c of []) {
-      void c;
-    }
-
     for (let i = 0; i < leapingFish.length; i++) {
       const lf = leapingFish[i];
       const cyc = ((elapsed + lf.phase) % lf.cycleLen) / lf.cycleLen;
@@ -4036,7 +4039,7 @@ export function createWorld(scene, biomeId = 'valley') {
       const c = colliders[i];
       const cx = Math.floor(c.x / COLLIDER_CELL);
       const cz = Math.floor(c.z / COLLIDER_CELL);
-      const key = `${cx},${cz}`;
+      const key = ((cx + 512) << 12) | (cz + 512);
       let bucket = colliderGrid.get(key);
       if (!bucket) {
         bucket = [];
@@ -4055,7 +4058,7 @@ export function createWorld(scene, biomeId = 'valley') {
     const maxCz = Math.floor((z + radius) / COLLIDER_CELL);
     for (let cx = minCx; cx <= maxCx; cx++) {
       for (let cz = minCz; cz <= maxCz; cz++) {
-        const bucket = colliderGrid.get(`${cx},${cz}`);
+        const bucket = colliderGrid.get(((cx + 512) << 12) | (cz + 512));
         if (!bucket) continue;
         for (let i = 0; i < bucket.length; i++) out.push(bucket[i]);
       }

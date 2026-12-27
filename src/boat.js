@@ -241,6 +241,8 @@ export function createBoat(scene, world) {
     return { x: px, y: Math.max(getWalkableHeight(px, pz), WATER_LEVEL) + 1.7, z: pz };
   }
 
+  const PADDLE_REST_POS = new THREE.Vector3(0.36, 0.40, 0.05);
+
   function update(dt, elapsed, input) {
     const { throttle = 0, steer = 0, brake = false, sprint = false, isOccupied = false } = input || {};
 
@@ -290,7 +292,7 @@ export function createBoat(scene, world) {
           Math.sin(paddlePhase) * 0.36
         );
       } else {
-        paddleGroup.position.lerp(new THREE.Vector3(0.36, 0.40, 0.05), Math.min(1, dt * 6));
+        paddleGroup.position.lerp(PADDLE_REST_POS, Math.min(1, dt * 6));
         paddleGroup.rotation.x = THREE.MathUtils.lerp(paddleGroup.rotation.x, 0, Math.min(1, dt * 6));
         paddleGroup.rotation.y = THREE.MathUtils.lerp(paddleGroup.rotation.y, Math.PI * 0.5, Math.min(1, dt * 6));
         paddleGroup.rotation.z = THREE.MathUtils.lerp(paddleGroup.rotation.z, 0.08, Math.min(1, dt * 6));

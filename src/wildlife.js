@@ -1717,7 +1717,7 @@ export function createWildlife(scene, world) {
   const xMin = isDahariz ? -145 : isDarbat ? -125 : -290;
   const xMax = isDahariz ? 145 : isDarbat ? 125 : 290;
 
-  const isWetLand = (cx, cz) => isDeepWater(cx, cz) || getTerrainHeight(cx, cz) < WATER_LEVEL + 0.16;
+  const isWetLand = (cx, cz) => getTerrainHeight(cx, cz) < WATER_LEVEL + 0.16;
 
   function findDryClearPos(sx, sz) {
     const isClear = (cx, cz) => {
@@ -1875,7 +1875,7 @@ export function createWildlife(scene, world) {
       built = buildOsprey(!!extra.soaring);
     } else if (speciesId === 'kingfisher') built = buildSongbird(0x3a6e9c, 0xf2ede4, true);
     else if (speciesId === 'cardinal') built = buildSongbird(0xd93030, 0xc42929, true);
-    else if (speciesId === 'bluebird') built = buildGlbAnimal('songbird.glb', 0.26, 0.22, 2.0);
+    else if (speciesId === 'bluebird') built = buildSongbird(0x2f74c9, 0xe89b5e);
     else if (speciesId === 'owl') built = buildOwl();
     else if (speciesId === 'hawk') built = buildHawk(!!extra.soaring);
     else if (speciesId === 'eagle') built = buildEagle(!!extra.soaring);
@@ -3325,7 +3325,8 @@ export function createWildlife(scene, world) {
           leg.rotation.x = THREE.MathUtils.lerp(leg.rotation.x, 0, Math.min(1, dt * 10));
         }
         const toPYaw = Math.atan2(playerPos.x - a.group.position.x, playerPos.z - a.group.position.z);
-        a.group.rotation.y = lerpAngle(a.group.rotation.y, toPYaw, Math.min(1, dt * 6.5));
+        const relA = (((toPYaw - a.group.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+        a.group.rotation.y += relA * Math.min(1, dt * 6.5);
         if (a.headGroup) {
           a.headGroup.rotation.x = THREE.MathUtils.lerp(a.headGroup.rotation.x, -0.14, Math.min(1, dt * 8));
         }
@@ -3390,7 +3391,7 @@ export function createWildlife(scene, world) {
           } else {
             a.headGroup.rotation.y = THREE.MathUtils.lerp(a.headGroup.rotation.y, 0, Math.min(1, dt * 3));
             a.headGroup.rotation.x = 0.48 + Math.sin(elapsed * 1.8 + a.phase) * 0.08;
-            const nearWaterBank = getTerrainHeight(a.group.position.x, a.group.position.z) < WATER_LEVEL + 0.85;
+            const nearWaterBank = a.group.position.y < WATER_LEVEL + 0.85;
             a.behaviorLabel =
               (timeId === 'morning' || timeId === 'golden') && nearWaterBank
                 ? 'Drinking at Creek Bank'
@@ -3417,6 +3418,7 @@ export function createWildlife(scene, world) {
           a.behaviorLabel = 'Foraging in Pines';
         } else if (a.speciesId === 'raccoon' || a.speciesId === 'badger') {
           a.headGroup.rotation.y = Math.sin(elapsed * 2.5 + a.phase) * 0.4;
+          a.behaviorLabel = a.speciesId === 'badger' ? 'Digging Near Rocks' : 'Foraging by Trail';
         } else if (a.speciesId === 'heron' || a.speciesId === 'greyheron' || a.speciesId === 'egret' || a.speciesId === 'kingfisher' || a.speciesId === 'omanikingfisher') {
           const strikeWave = Math.sin(elapsed * 1.35 + a.phase);
           if (strikeWave > 0.86) {
@@ -3426,7 +3428,6 @@ export function createWildlife(scene, world) {
             if (a.headGroup) a.headGroup.rotation.x = THREE.MathUtils.lerp(a.headGroup.rotation.x, 0.08, Math.min(1, dt * 5));
             a.behaviorLabel = a.defaultBehavior;
           }
-          a.behaviorLabel = a.speciesId === 'badger' ? 'Digging Near Rocks' : 'Foraging by Trail';
         } else if (a.speciesId === 'rabbit') {
           a.headGroup.rotation.y = Math.sin(elapsed * 3 + a.phase) * 0.3;
           a.behaviorLabel = 'Nibbling Clover';

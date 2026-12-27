@@ -769,7 +769,9 @@ export function createCar(scene, world) {
           }
         });
         while (targetGroup.children.length > 0) {
-          targetGroup.remove(targetGroup.children[0]);
+          const old = targetGroup.children[0];
+          targetGroup.remove(old);
+          old.traverse?.((ch) => { if (ch.geometry) ch.geometry.dispose(); });
         }
         targetGroup.add(model);
       },

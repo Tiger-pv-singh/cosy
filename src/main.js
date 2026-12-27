@@ -25,7 +25,7 @@ import { createBoat } from './boat.js';
 import { createPlayer } from './player.js';
 import { createAudio } from './audio.js';
 import { createDrone } from './drone.js';
-import { createTrailCameras, MAX_TRAIL_CAMS } from './trailcam.js';
+import { createTrailCameras } from './trailcam.js';
 import { createCamoHide } from './hide.js';
 import { evaluateMissions } from './missions.js';
 import { buildSpeciesCard, computeGearStats, renderLaptopContent } from './laptop.js';
@@ -695,7 +695,7 @@ function loadSave() {
         records: parsed.records && typeof parsed.records === 'object' ? parsed.records : {},
         appearance: parsed.appearance && typeof parsed.appearance === 'object' ? { ...DEFAULT_APPEARANCE, ...parsed.appearance } : { ...DEFAULT_APPEARANCE },
         discoveredLandmarks: Array.isArray(parsed.discoveredLandmarks) ? parsed.discoveredLandmarks.filter((k) => typeof k === 'string') : [],
-        graphicsQuality: typeof parsed.graphicsQuality === 'string' ? parsed.graphicsQuality : 'high',
+        graphicsQuality: typeof parsed.graphicsQuality === 'string' ? parsed.graphicsQuality : (isMobileDevice ? 'balanced' : 'high'),
         album: sanitizeAlbum(parsed.album),
       };
     }
@@ -716,7 +716,7 @@ function loadSave() {
     completedMissions: [],
     trailCamLog: [],
     discoveredLandmarks: [],
-    graphicsQuality: 'high',
+    graphicsQuality: isMobileDevice ? 'balanced' : 'high',
     album: {},
   };
 }
@@ -746,6 +746,7 @@ const tmpTeleportVec = new THREE.Vector3();
 
 // Graphics Quality helper (High / Balanced / Low)
 const QUALITY_MODES = ['high', 'balanced', 'low'];
+let shadowFrameCounter = 0;
 function applyGraphicsQuality(mode) {
   const m = QUALITY_MODES.includes(mode) ? mode : 'high';
   saveState.graphicsQuality = m;
@@ -755,7 +756,9 @@ function applyGraphicsQuality(mode) {
   composer.setPixelRatio(dpr);
   bloomPass.strength = m === 'high' ? 0.34 : 0.0;
   renderer.shadowMap.enabled = m !== 'low';
+  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
+  document.body.classList.toggle('perf-low', m !== 'high');
   world?.setGraphicsQuality?.(m);
 }
 applyGraphicsQuality(saveState.graphicsQuality || 'high');
@@ -2137,7 +2140,7 @@ btnResetSave.addEventListener('click', () => {
     completedMissions: [],
     trailCamLog: [],
     discoveredLandmarks: [],
-    graphicsQuality: 'high',
+    graphicsQuality: isMobileDevice ? 'balanced' : 'high',
     album: {},
   };
   car.setVehicle('ranger');
@@ -2765,7 +2768,7 @@ function animate() {
   const elapsed = clock.elapsedTime;
 
   const isPaused = !hasStarted || !pauseOverlay.classList.contains('hidden');
-  const isModalBlocking = activeModal === 'laptop' || activeModal === 'rest' || activeModal === 'pocket';
+  const isModalBlocking = activeModal === 'laptop' || activeModal === 'rest' || activeModal === 'pocket' || activeModal === 'phone' || activeModal === 'coop';
 
   // Keep live 3D mirror preview animating smoothly while mirror modal is open
   if (activeModal === 'mirror' && mirrorRenderer && mirrorScene && mirrorCamera && mirrorAvatar) {
@@ -3160,6 +3163,9 @@ function animate() {
     }
   }
 
+  if (renderer.shadowMap.enabled && (++shadowFrameCounter % 5) === 0) {
+    renderer.shadowMap.needsUpdate = true;
+  }
   if (saveState.graphicsQuality === 'high') {
     composer.render();
   } else {
