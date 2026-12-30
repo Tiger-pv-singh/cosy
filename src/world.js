@@ -3898,9 +3898,12 @@ export function createWorld(scene, biomeId = 'valley') {
   // Leaping River Trout & Water Ripples (adds living motion to Mirror Pond & Creek)
   const leapingFish = [];
   if (biomeId === 'valley' || biomeId === 'darbat') {
-    const fishBodyGeo = new THREE.ConeGeometry(0.08, 0.44, 6);
-    fishBodyGeo.rotateX(Math.PI * 0.5);
-    const fishMat = new THREE.MeshStandardMaterial({ color: 0x769aa8, roughness: 0.28, metalness: 0.45 });
+    const fishBodyGeo = new THREE.SphereGeometry(0.08, 10, 8);
+    fishBodyGeo.scale(0.55, 0.85, 2.4);
+    const fishTailGeo = new THREE.ConeGeometry(0.07, 0.14, 4);
+    fishTailGeo.rotateX(Math.PI * 0.5);
+    fishTailGeo.scale(0.24, 1.0, 1.1);
+    const fishMat = new THREE.MeshStandardMaterial({ color: 0x769aa8, roughness: 0.24, metalness: 0.55 });
     const fishRippleGeo = new THREE.RingGeometry(0.14, 0.22, 14);
     fishRippleGeo.rotateX(-Math.PI / 2);
     const spots = biomeId === 'darbat'
@@ -3908,7 +3911,14 @@ export function createWorld(scene, biomeId = 'valley') {
       : [[POND_CENTER.x - 6, POND_CENTER.y + 4], [POND_CENTER.x + 8, POND_CENTER.y - 5], [-8, 6], [108, 90], [2, 12]];
     for (let i = 0; i < spots.length; i++) {
       const [fx, fz] = spots[i];
-      const fg = new THREE.Mesh(fishBodyGeo, fishMat);
+      const fg = new THREE.Group();
+      const body = new THREE.Mesh(fishBodyGeo, fishMat);
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0, -0.18);
+      const tail = new THREE.Mesh(fishTailGeo, fishMat);
+      tail.position.set(0, 0, -0.06);
+      tailPivot.add(tail);
+      fg.add(body, tailPivot);
       fg.visible = false;
       worldRoot.add(fg);
       const rm = new THREE.MeshBasicMaterial({ color: 0xe6f7fc, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
@@ -3916,7 +3926,7 @@ export function createWorld(scene, biomeId = 'valley') {
       rp.position.set(fx, WATER_LEVEL + 0.03, fz);
       rp.visible = false;
       worldRoot.add(rp);
-      leapingFish.push({ mesh: fg, ripple: rp, rippleMat: rm, x: fx, z: fz, phase: i * 1.37, cycleLen: 5.5 + i * 0.8 });
+      leapingFish.push({ mesh: fg, tailPivot, ripple: rp, rippleMat: rm, x: fx, z: fz, phase: i * 1.37, cycleLen: 5.5 + i * 0.8 });
     }
   }
 
@@ -4014,6 +4024,7 @@ export function createWorld(scene, biomeId = 'valley') {
         lf.mesh.visible = true;
         lf.mesh.position.set(lf.x + (u - 0.5) * 1.4, WATER_LEVEL - 0.1 + Math.sin(u * Math.PI) * 0.95, lf.z);
         lf.mesh.rotation.set(-Math.cos(u * Math.PI) * 0.85, Math.PI * 0.5, 0);
+        lf.tailPivot.rotation.y = Math.sin(elapsed * 26.0 + lf.phase) * 0.48;
         lf.ripple.visible = false;
       } else if (cyc < 0.42) {
         lf.mesh.visible = false;

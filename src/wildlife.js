@@ -3368,6 +3368,8 @@ export function createWildlife(scene, world) {
       }
 
       if (a.state === 'idle') {
+        const breath = 1.0 + Math.sin(elapsed * 1.9 + a.phase) * 0.024;
+        a.group.scale.y = breath;
         for (const leg of a.legs) {
           leg.rotation.x = THREE.MathUtils.lerp(leg.rotation.x, 0, Math.min(1, dt * 8));
         }

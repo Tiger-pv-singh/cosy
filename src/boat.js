@@ -105,15 +105,28 @@ export function createBoat(scene, world) {
   }
   boatGroup.add(paddleGroup);
 
-  // 3D Canoe Fishing Rod & Floating Bobber (R key in Canoe)
+  // 3D Canoe Fishing Rod, Dynamic Line, Floating Bobber & Caught Fish Showcase (R key in Canoe)
   const rodGroup = new THREE.Group();
   rodGroup.position.set(0.28, 0.38, 0.18);
   rodGroup.rotation.set(0.55, 0.12, -0.08);
   const rodMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.022, 1.85, 6), walnutMat);
   rodMesh.position.set(0, 0.92, 0);
-  rodGroup.add(rodMesh);
+  const rodTipMarker = new THREE.Object3D();
+  rodTipMarker.position.set(0, 1.85, 0);
+  rodGroup.add(rodMesh, rodTipMarker);
   rodGroup.visible = false;
   boatGroup.add(rodGroup);
+
+  const linePosArr = new Float32Array(18);
+  const lineGeo = new THREE.BufferGeometry();
+  lineGeo.setAttribute('position', new THREE.BufferAttribute(linePosArr, 3));
+  const fishLine = new THREE.Line(
+    lineGeo,
+    new THREE.LineBasicMaterial({ color: 0xeef5f7, transparent: true, opacity: 0.72 })
+  );
+  fishLine.frustumCulled = false;
+  fishLine.visible = false;
+  scene.add(fishLine);
 
   const bobber = new THREE.Mesh(
     new THREE.SphereGeometry(0.075, 8, 8),
@@ -122,14 +135,50 @@ export function createBoat(scene, world) {
   bobber.visible = false;
   scene.add(bobber);
 
+  // Detailed 3D Caught Fish Model (pulled out of the water & held up in showcase!)
+  const caughtFishGroup = new THREE.Group();
+  const fishBodyMat = new THREE.MeshStandardMaterial({ color: 0x7baab8, roughness: 0.24, metalness: 0.55 });
+  const fishFinMat = new THREE.MeshStandardMaterial({ color: 0xd9a77e, roughness: 0.5, side: THREE.DoubleSide });
+  const fishStripeMat = new THREE.MeshStandardMaterial({ color: 0xe07b8f, roughness: 0.35 });
+  const fishEyeMat = new THREE.MeshBasicMaterial({ color: 0x111518 });
+  const fBodyGeo = new THREE.SphereGeometry(0.11, 14, 10);
+  fBodyGeo.scale(0.55, 0.85, 2.55);
+  const fBody = new THREE.Mesh(fBodyGeo, fishBodyMat);
+  const fStripe = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.032, 0.38), fishStripeMat);
+  const fDorsal = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 4), fishFinMat);
+  fDorsal.scale.set(0.25, 1.0, 1.5);
+  fDorsal.position.set(0, 0.11, -0.02);
+  fDorsal.rotation.x = -0.35;
+  const fTailPivot = new THREE.Group();
+  fTailPivot.position.set(0, 0, -0.26);
+  const fTail = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.18, 4), fishFinMat);
+  fTail.rotation.x = Math.PI * 0.5;
+  fTail.scale.set(0.22, 1.0, 1.15);
+  fTail.position.set(0, 0, -0.09);
+  fTailPivot.add(fTail);
+  for (const sx of [-1, 1]) {
+    const fEye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), fishEyeMat);
+    fEye.position.set(sx * 0.048, 0.028, 0.19);
+    caughtFishGroup.add(fEye);
+  }
+  caughtFishGroup.add(fBody, fStripe, fDorsal, fTailPivot);
+  caughtFishGroup.scale.setScalar(1.35);
+  caughtFishGroup.visible = false;
+  scene.add(caughtFishGroup);
+
+  const tmpRodTipWorld = new THREE.Vector3();
+  const tmpShowcaseWorld = new THREE.Vector3();
+  const tmpFishPos = new THREE.Vector3();
+
   const FISH_SPECIES = [
-    { name: 'Rainbow Trout', reward: 55, xp: 25 },
-    { name: 'Brook Trout', reward: 70, xp: 30 },
-    { name: 'Golden Trout', reward: 95, xp: 40 },
-    { name: 'Silver Salmon', reward: 120, xp: 50 },
+    { name: 'Rainbow Trout', reward: 55, xp: 25, body: 0x7baab8, stripe: 0xe07b8f },
+    { name: 'Brook Trout', reward: 70, xp: 30, body: 0x5c7c58, stripe: 0xd9a04c },
+    { name: 'Golden Trout', reward: 95, xp: 40, body: 0xd8a846, stripe: 0xe6653c },
+    { name: 'Silver Salmon', reward: 120, xp: 50, body: 0x9cb8c9, stripe: 0x628fa8 },
   ];
-  let fishState = 'idle'; // 'idle' | 'waiting' | 'bite'
+  let fishState = 'idle'; // 'idle' | 'waiting' | 'bite' | 'pulling' | 'showcase'
   let fishTimer = 0;
+  let fishAnimT = 0;
   let bobberX = 0;
   let bobberZ = 0;
 
@@ -142,6 +191,8 @@ export function createBoat(scene, world) {
       bobber.position.set(bobberX, WATER_LEVEL + 0.02, bobberZ);
       bobber.visible = true;
       rodGroup.visible = true;
+      fishLine.visible = true;
+      caughtFishGroup.visible = false;
       fishState = 'waiting';
       fishTimer = 2.6 + Math.random() * 2.4;
       spawnSplash(bobberX, WATER_LEVEL, bobberZ, 5, 1.8);
@@ -149,15 +200,20 @@ export function createBoat(scene, world) {
     }
     if (fishState === 'bite') {
       const catchInfo = FISH_SPECIES[Math.floor(Math.random() * FISH_SPECIES.length)];
-      spawnSplash(bobberX, WATER_LEVEL, bobberZ, 8, 2.6);
-      fishState = 'idle';
+      fishBodyMat.color.setHex(catchInfo.body);
+      fishStripeMat.color.setHex(catchInfo.stripe);
+      spawnSplash(bobberX, WATER_LEVEL, bobberZ, 10, 2.8);
       bobber.visible = false;
-      rodGroup.visible = false;
+      caughtFishGroup.visible = true;
+      fishState = 'pulling';
+      fishAnimT = 0;
       return { action: 'caught', fish: catchInfo };
     }
     fishState = 'idle';
     bobber.visible = false;
     rodGroup.visible = false;
+    fishLine.visible = false;
+    caughtFishGroup.visible = false;
     return { action: 'retract' };
   }
 
@@ -420,7 +476,13 @@ export function createBoat(scene, world) {
 
     if (fishState !== 'idle') {
       fishTimer -= dt;
+      rodTipMarker.getWorldPosition(tmpRodTipWorld);
+      let lineEndX = bobber.position.x;
+      let lineEndY = bobber.position.y;
+      let lineEndZ = bobber.position.z;
+
       if (fishState === 'waiting') {
+        rodGroup.rotation.x = THREE.MathUtils.lerp(rodGroup.rotation.x, 0.55, Math.min(1, dt * 6));
         bobber.position.y = WATER_LEVEL + 0.02 + Math.sin(elapsed * 3.2) * 0.03;
         if (fishTimer <= 0) {
           fishState = 'bite';
@@ -431,13 +493,64 @@ export function createBoat(scene, world) {
           boatState.justBit = false;
         }
       } else if (fishState === 'bite') {
+        rodGroup.rotation.x = THREE.MathUtils.lerp(rodGroup.rotation.x, 0.92 + Math.sin(elapsed * 22.0) * 0.09, Math.min(1, dt * 10));
         bobber.position.y = WATER_LEVEL - 0.08 + Math.sin(elapsed * 18.0) * 0.08;
         boatState.justBit = false;
         if (fishTimer <= 0) {
           fishState = 'idle';
           bobber.visible = false;
           rodGroup.visible = false;
+          fishLine.visible = false;
         }
+      } else if (fishState === 'pulling') {
+        boatState.justBit = false;
+        fishAnimT += dt / 0.72;
+        const u = Math.min(1, fishAnimT);
+        rodGroup.rotation.x = THREE.MathUtils.lerp(0.88, 0.25, u);
+        tmpShowcaseWorld.set(0, 1.05, 1.35);
+        boatGroup.localToWorld(tmpShowcaseWorld);
+        tmpFishPos.set(
+          THREE.MathUtils.lerp(bobberX, tmpShowcaseWorld.x, u),
+          THREE.MathUtils.lerp(WATER_LEVEL, tmpShowcaseWorld.y, u) + Math.sin(u * Math.PI) * 1.4,
+          THREE.MathUtils.lerp(bobberZ, tmpShowcaseWorld.z, u)
+        );
+        caughtFishGroup.position.copy(tmpFishPos);
+        caughtFishGroup.rotation.set(-Math.cos(u * Math.PI) * 0.65, heading + Math.PI * 0.5, 0);
+        fTailPivot.rotation.y = Math.sin(elapsed * 32.0) * 0.55;
+        lineEndX = tmpFishPos.x; lineEndY = tmpFishPos.y; lineEndZ = tmpFishPos.z;
+        if (u < 0.7 && Math.random() < dt * 12) spawnSplash(tmpFishPos.x, Math.max(WATER_LEVEL, tmpFishPos.y - 0.15), tmpFishPos.z, 1, 1.1);
+        if (u >= 1) {
+          fishState = 'showcase';
+          fishAnimT = 0;
+        }
+      } else if (fishState === 'showcase') {
+        boatState.justBit = false;
+        fishAnimT += dt;
+        rodGroup.rotation.x = THREE.MathUtils.lerp(rodGroup.rotation.x, 0.28, Math.min(1, dt * 6));
+        tmpShowcaseWorld.set(0, 1.05 + Math.sin(elapsed * 3.0) * 0.04, 1.35);
+        boatGroup.localToWorld(tmpShowcaseWorld);
+        caughtFishGroup.position.copy(tmpShowcaseWorld);
+        caughtFishGroup.rotation.set(0.12, heading + Math.PI * 0.5 + Math.sin(elapsed * 2.2) * 0.45, Math.sin(elapsed * 9.0) * 0.08);
+        fTailPivot.rotation.y = Math.sin(elapsed * 24.0) * 0.42;
+        lineEndX = tmpShowcaseWorld.x; lineEndY = tmpShowcaseWorld.y; lineEndZ = tmpShowcaseWorld.z;
+        if (fishAnimT >= 2.8) {
+          fishState = 'idle';
+          caughtFishGroup.visible = false;
+          rodGroup.visible = false;
+          fishLine.visible = false;
+        }
+      }
+
+      // Update curved 3D fishing line (6 points with subtle gravity sag)
+      if (fishLine.visible) {
+        const sag = fishState === 'waiting' ? 0.35 : 0.06;
+        for (let k = 0; k < 6; k++) {
+          const s = k / 5;
+          linePosArr[k * 3] = THREE.MathUtils.lerp(tmpRodTipWorld.x, lineEndX, s);
+          linePosArr[k * 3 + 1] = THREE.MathUtils.lerp(tmpRodTipWorld.y, lineEndY, s) - Math.sin(s * Math.PI) * sag;
+          linePosArr[k * 3 + 2] = THREE.MathUtils.lerp(tmpRodTipWorld.z, lineEndZ, s);
+        }
+        lineGeo.attributes.position.needsUpdate = true;
       }
     } else {
       boatState.justBit = false;
