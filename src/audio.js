@@ -10,10 +10,12 @@ export function createAudio() {
   let engineGain = null;
   let waterfallGain = null;
   let fireGain = null;
+  let creekGain = null;
   let stepNoiseBuffer = null;
   let shutterNoiseBuffer = null;
   let callTimer = 4.5;
   let frogTimer = 2.0;
+  let howlTimer = 9.0;
 
   function ensureCtx() {
     try {
@@ -126,6 +128,81 @@ export function createAudio() {
     fireFilter.connect(fireGain);
     fireGain.connect(outNode);
     fireSrc.start();
+
+    // Gentle Creek & River Flow layer (scales smoothly near water)
+    const creekSrc = ctx.createBufferSource();
+    creekSrc.buffer = buffer;
+    creekSrc.loop = true;
+    const creekFilter = ctx.createBiquadFilter();
+    creekFilter.type = 'bandpass';
+    creekFilter.frequency.value = 680;
+    creekFilter.Q.value = 0.7;
+    creekGain = ctx.createGain();
+    creekGain.gain.value = 0;
+    creekSrc.connect(creekFilter);
+    creekFilter.connect(creekGain);
+    creekGain.connect(outNode);
+    creekSrc.start();
+  }
+
+  function playPaddleSplash(intensity = 0.5) {
+    if (!ctx || ctx.state !== 'running' || !stepNoiseBuffer) return;
+    const src = ctx.createBufferSource();
+    src.buffer = stepNoiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 520 + Math.random() * 240;
+    filter.Q.value = 0.9;
+    const g = ctx.createGain();
+    const vol = Math.min(0.16, 0.04 + intensity * 0.11);
+    g.gain.setValueAtTime(vol, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(masterGain || ctx.destination);
+    src.start();
+  }
+
+  function playFishSplash() {
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.08);
+    osc.frequency.exponentialRampToValueAtTime(180, now + 0.16);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.14, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    osc.connect(g);
+    g.connect(masterGain || ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.22);
+    playPaddleSplash(0.85);
+  }
+
+  function playWolfHowl() {
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const dest = createPanner((Math.random() - 0.5) * 1.4);
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(290, now);
+    osc.frequency.exponentialRampToValueAtTime(420, now + 0.65);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 2.2);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 620;
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.042, now + 0.5);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 2.3);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(dest);
+    osc.start(now);
+    osc.stop(now + 2.4);
   }
 
   function createPanner(panVal = 0) {
@@ -364,6 +441,17 @@ export function createAudio() {
         frogTimer = biomeId === 'darbat' ? 2.2 + Math.random() * 2.5 : 3.5 + Math.random() * 4.0;
       }
     }
+    if (timeId === 'dusk') {
+      howlTimer -= dt;
+      if (howlTimer <= 0) {
+        playWolfHowl();
+        howlTimer = 18 + Math.random() * 14;
+      }
+    }
+    if (creekGain && ctx) {
+      const targetCreek = surface === 'water' || surface === 'sand' ? 0.11 : 0.018;
+      creekGain.gain.setTargetAtTime(targetCreek, ctx.currentTime, 0.35);
+    }
 
     if (waterfallGain && ctx) {
       let targetWf = 0;
@@ -423,6 +511,9 @@ export function createAudio() {
     playShutter,
     playDoorThud,
     playWhistle,
+    playPaddleSplash,
+    playFishSplash,
+    playWolfHowl,
     silenceEngine,
     playDiscoveryChime: () => playChime([523.25, 659.25, 783.99, 1046.5]),
     playPurchaseChime: () => playChime([587.33, 739.99, 880, 1174.66]),

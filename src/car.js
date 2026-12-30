@@ -786,6 +786,42 @@ export function createCar(scene, world) {
   attachScultaBody('buggy.glb', buggyBodyGroup, buggyMat);
   attachScultaBody('van.glb', vanBodyGroup, vanStripeMat);
 
+  // Expedition Mods (Snorkel Intake, Roof LED Light Bar, Jerrycans & Recovery Boards)
+  const expModsGroup = new THREE.Group();
+  const trimBlackMat = new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 0.55, metalness: 0.35 });
+  const jerryRedMat = new THREE.MeshStandardMaterial({ color: 0xb8352a, roughness: 0.45 });
+  const recoveryOrangeMat = new THREE.MeshStandardMaterial({ color: 0xd96b22, roughness: 0.65 });
+  const lightBarLensMat = new THREE.MeshStandardMaterial({ color: 0xfff3d4, emissive: 0xffde8a, emissiveIntensity: 0.2 });
+
+  // Snorkel intake (right A-pillar)
+  const snorkelVert = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.92, 8), trimBlackMat);
+  snorkelVert.position.set(-1.02, 1.38, 0.68);
+  snorkelVert.rotation.x = -0.22;
+  const snorkelHead = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.18), trimBlackMat);
+  snorkelHead.position.set(-1.02, 1.82, 0.55);
+  expModsGroup.add(snorkelVert, snorkelHead);
+
+  // Roof LED Light Bar (syncs with headlights L key)
+  const barHousing = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.09, 0.14), trimBlackMat);
+  barHousing.position.set(0, 1.98, 0.62);
+  const barLens = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.055, 0.04), lightBarLensMat);
+  barLens.position.set(0, 1.98, 0.69);
+  expModsGroup.add(barHousing, barLens);
+
+  // Spare Jerrycans & Recovery Boards on Roof Rack
+  const jerryCan = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.18), jerryRedMat);
+  jerryCan.position.set(0.54, 2.02, -0.58);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 1.05), recoveryOrangeMat);
+  board.position.set(-0.52, 1.96, -0.45);
+  expModsGroup.add(jerryCan, board);
+  suvBodyGroup.add(expModsGroup);
+
+  const origSetHeadlights = setHeadlights;
+  function setHeadlightsWithBar(on) {
+    origSetHeadlights(on);
+    lightBarLensMat.emissiveIntensity = on ? 2.1 : 0.2;
+  }
+
   return {
     carGroup,
     update,
@@ -793,7 +829,7 @@ export function createCar(scene, world) {
     setVehicle,
     setVehicleColor,
     teleportTo,
-    setHeadlights,
+    setHeadlights: setHeadlightsWithBar,
     getExitPosition,
     get headlightsOn() {
       return headlightsOn;

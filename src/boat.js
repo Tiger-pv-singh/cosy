@@ -105,6 +105,62 @@ export function createBoat(scene, world) {
   }
   boatGroup.add(paddleGroup);
 
+  // 3D Canoe Fishing Rod & Floating Bobber (R key in Canoe)
+  const rodGroup = new THREE.Group();
+  rodGroup.position.set(0.28, 0.38, 0.18);
+  rodGroup.rotation.set(0.55, 0.12, -0.08);
+  const rodMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.022, 1.85, 6), walnutMat);
+  rodMesh.position.set(0, 0.92, 0);
+  rodGroup.add(rodMesh);
+  rodGroup.visible = false;
+  boatGroup.add(rodGroup);
+
+  const bobber = new THREE.Mesh(
+    new THREE.SphereGeometry(0.075, 8, 8),
+    new THREE.MeshStandardMaterial({ color: 0xe63b2e, emissive: 0xaa1f18, emissiveIntensity: 0.35 })
+  );
+  bobber.visible = false;
+  scene.add(bobber);
+
+  const FISH_SPECIES = [
+    { name: 'Rainbow Trout', reward: 55, xp: 25 },
+    { name: 'Brook Trout', reward: 70, xp: 30 },
+    { name: 'Golden Trout', reward: 95, xp: 40 },
+    { name: 'Silver Salmon', reward: 120, xp: 50 },
+  ];
+  let fishState = 'idle'; // 'idle' | 'waiting' | 'bite'
+  let fishTimer = 0;
+  let bobberX = 0;
+  let bobberZ = 0;
+
+  function toggleFishing() {
+    if (fishState === 'idle') {
+      const fwdX = Math.sin(heading);
+      const fwdZ = Math.cos(heading);
+      bobberX = boatGroup.position.x + fwdX * 5.2;
+      bobberZ = boatGroup.position.z + fwdZ * 5.2;
+      bobber.position.set(bobberX, WATER_LEVEL + 0.02, bobberZ);
+      bobber.visible = true;
+      rodGroup.visible = true;
+      fishState = 'waiting';
+      fishTimer = 2.6 + Math.random() * 2.4;
+      spawnSplash(bobberX, WATER_LEVEL, bobberZ, 5, 1.8);
+      return { action: 'cast' };
+    }
+    if (fishState === 'bite') {
+      const catchInfo = FISH_SPECIES[Math.floor(Math.random() * FISH_SPECIES.length)];
+      spawnSplash(bobberX, WATER_LEVEL, bobberZ, 8, 2.6);
+      fishState = 'idle';
+      bobber.visible = false;
+      rodGroup.visible = false;
+      return { action: 'caught', fish: catchInfo };
+    }
+    fishState = 'idle';
+    bobber.visible = false;
+    rodGroup.visible = false;
+    return { action: 'retract' };
+  }
+
   scene.add(boatGroup);
 
   // Realistic Splash Droplets & Wake Rings Pool
@@ -362,10 +418,36 @@ export function createBoat(scene, world) {
       }
     }
 
+    if (fishState !== 'idle') {
+      fishTimer -= dt;
+      if (fishState === 'waiting') {
+        bobber.position.y = WATER_LEVEL + 0.02 + Math.sin(elapsed * 3.2) * 0.03;
+        if (fishTimer <= 0) {
+          fishState = 'bite';
+          fishTimer = 3.2;
+          spawnSplash(bobberX, WATER_LEVEL, bobberZ, 6, 2.2);
+          boatState.justBit = true;
+        } else {
+          boatState.justBit = false;
+        }
+      } else if (fishState === 'bite') {
+        bobber.position.y = WATER_LEVEL - 0.08 + Math.sin(elapsed * 18.0) * 0.08;
+        boatState.justBit = false;
+        if (fishTimer <= 0) {
+          fishState = 'idle';
+          bobber.visible = false;
+          rodGroup.visible = false;
+        }
+      }
+    } else {
+      boatState.justBit = false;
+    }
+
     boatState.heading = heading;
     boatState.rawSpeed = forwardSpeed;
     boatState.speedKmh = Math.round(Math.abs(forwardSpeed) * 3.6);
     boatState.lanternOn = lanternOn;
+    boatState.fishState = fishState;
     return boatState;
   }
 
@@ -375,6 +457,7 @@ export function createBoat(scene, world) {
       return lanternOn;
     },
     setLantern,
+    toggleFishing,
     setWorld(nextWorld) {
       worldRef = nextWorld;
       teleportToBiome(nextWorld.biomeId);

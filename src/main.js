@@ -2401,6 +2401,22 @@ window.addEventListener('keydown', (e) => {
       boat.setLantern(!boat.lanternOn);
       lightsStateEl.textContent = boat.lanternOn ? 'ON' : 'OFF';
     }
+  } else if (e.code === 'KeyR' && player.isBoating && !drone.piloting) {
+    const res = boat.toggleFishing?.();
+    if (res?.action === 'cast') {
+      audio.playFishSplash?.();
+      showTrailCamToast('🎣 Cast fishing line! Wait for a bite, then press R to reel in.');
+    } else if (res?.action === 'caught' && res.fish) {
+      audio.playDiscoveryChime?.();
+      audio.playFishSplash?.();
+      saveState.credits += res.fish.reward;
+      saveState.xp = (saveState.xp || 0) + res.fish.xp;
+      persistSave();
+      updateHudStats();
+      showTrailCamToast(`🐟 Caught ${res.fish.name}! +$${res.fish.reward} (+${res.fish.xp} XP)`);
+    } else if (res?.action === 'retract') {
+      showTrailCamToast('🎣 Reeled in line.');
+    }
   } else if (e.code === 'KeyV' && !drone.piloting) {
     if (player.isDriving || player.isBoating) {
       player.toggleCarCam();
@@ -2896,6 +2912,13 @@ function animate() {
     if (nextLights !== lastLights) {
       lastLights = nextLights;
       lightsStateEl.textContent = nextLights;
+    }
+    if (pState.boatState?.justBit) {
+      audio.playFishSplash?.();
+      showTrailCamToast('🐟 TROUT BITE! Press R NOW to reel it in!');
+    }
+    if (pState.boatState && Math.abs(pState.boatState.rawSpeed) > 2.2 && Math.random() < dt * 2.2) {
+      audio.playPaddleSplash?.(Math.min(1, Math.abs(pState.boatState.rawSpeed) / 10));
     }
   } else {
     drivingHud.classList.add('hidden');

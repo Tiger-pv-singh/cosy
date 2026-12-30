@@ -3819,6 +3819,11 @@ export function createWorld(scene, biomeId = 'valley') {
 
   let baseCabinLightIntensity = 1.6;
   const currentSunDir = new THREE.Vector3(52, 82, 42);
+  let targetFogDensity = 0.0020;
+  let targetSunIntensity = 2.25;
+  let targetHemiIntensity = 0.72;
+  let targetFogHeightAmt = 0.24;
+  let targetCloudDarken = 1.0;
 
   function applyTimePreset(preset) {
     activeTimePreset = preset;
@@ -3827,21 +3832,22 @@ export function createWorld(scene, biomeId = 'valley') {
     sky.uniforms.sunDir.value.copy(preset.sunPos).normalize();
     sky.uniforms.sunColor.value.setHex(preset.sunColor);
     sky.uniforms.warmAmt.value = preset.id === 'golden' ? 0.95 : preset.id === 'dusk' ? 0.55 : preset.id === 'morning' ? 0.6 : 0.25;
-    // Smooth exponential aerial perspective fog (FogExp2 matched to horizon)
-    let fogDensity = preset.fogDensity || 0.0028;
-    if (activeWeatherId === 'mist') fogDensity = 0.0115;
-    else if (activeWeatherId === 'rain') fogDensity = 0.0085;
-    scene.fog = new THREE.FogExp2(preset.fog, fogDensity);
+    // Smooth exponential aerial perspective fog (transitions smoothly inside update())
+    targetFogDensity = preset.fogDensity || 0.0028;
+    if (activeWeatherId === 'mist') targetFogDensity = 0.0115;
+    else if (activeWeatherId === 'rain') targetFogDensity = 0.0085;
+    if (!scene.fog) scene.fog = new THREE.FogExp2(preset.fog, targetFogDensity);
+    else scene.fog.color.setHex(preset.fog);
     sunLight.color.setHex(preset.sunColor);
-    sunLight.intensity = activeWeatherId === 'rain' ? preset.sunIntensity * 0.72 : preset.sunIntensity;
+    targetSunIntensity = activeWeatherId === 'rain' ? preset.sunIntensity * 0.68 : preset.sunIntensity;
+    targetCloudDarken = activeWeatherId === 'rain' ? 0.66 : activeWeatherId === 'mist' ? 0.85 : 1.0;
     currentSunDir.copy(preset.sunPos);
     grassUniforms.uSunDir.value.copy(preset.sunPos).normalize();
     grassUniforms.uSunColor.value.setHex(preset.sunColor);
     grassUniforms.uSkyHorizon.value.setHex(preset.skyHorizon);
     grassUniforms.uSkyZenith.value.setHex(preset.skyTop);
-    grassUniforms.uFogHeightAmt.value =
+    targetFogHeightAmt =
       activeWeatherId === 'mist' ? 0.62 : activeWeatherId === 'rain' ? 0.46 : preset.id === 'morning' || preset.id === 'golden' ? 0.38 : 0.24;
-    grassUniforms.uSkyZenith.value.setHex(preset.skyTop);
     beamMat.uniforms.uOpacity.value =
       activeWeatherId === 'rain' || preset.id === 'dusk'
         ? 0.0
@@ -3925,11 +3931,14 @@ export function createWorld(scene, biomeId = 'valley') {
     waterNormalTex.offset.y = elapsed * 0.018;
     water.position.y = WATER_LEVEL + Math.sin(elapsed * 1.4) * 0.02;
     if (valleyLakeWater) valleyLakeWater.position.y = water.position.y;
-    // Subtle passing cloud-shadow modulation on sunlight & ambient sky bounce
-    const cloudMod = 0.88 + 0.12 * Math.sin(elapsed * 0.14) * Math.cos(elapsed * 0.073);
-    const baseSun = activeWeatherId === 'rain' ? activeTimePreset.sunIntensity * 0.72 : activeTimePreset.sunIntensity;
-    sunLight.intensity = baseSun * cloudMod;
-    hemiLight.intensity = activeTimePreset.hemiIntensity * (0.94 + 0.06 * cloudMod);
+    // Dynamic weather transition smoothing + passing cloud-shadow modulation
+    const tr = Math.min(1, dt * 1.4);
+    if (scene.fog) scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, targetFogDensity, tr);
+    grassUniforms.uFogHeightAmt.value = THREE.MathUtils.lerp(grassUniforms.uFogHeightAmt.value, targetFogHeightAmt, tr);
+    const cloudMod = (0.88 + 0.12 * Math.sin(elapsed * 0.14) * Math.cos(elapsed * 0.073)) * targetCloudDarken;
+    sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, targetSunIntensity * cloudMod, tr);
+    targetHemiIntensity = activeTimePreset.hemiIntensity;
+    hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, targetHemiIntensity * (0.94 + 0.06 * cloudMod), tr);
     // Advance overhead V-formation bird flock
     birdFlockGroup.position.x += dt * 7.8;
     birdFlockGroup.position.z += Math.sin(elapsed * 0.12) * dt * 1.2;

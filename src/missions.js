@@ -198,6 +198,46 @@ export const MISSIONS = [
     desc: 'Log all 39 species across Pinewood Valley, Khor Al Dahariz & Wadi Darbat!',
     check: (_, state) => Object.keys(state.album || {}).length >= 39,
   },
+  // Daily Rotating Photo Bounties & Contests
+  {
+    id: 'bounty_heron_trout',
+    title: 'Daily Bounty: Water Hunter',
+    client: 'River & Stream Contest',
+    reward: 250,
+    xp: 200,
+    desc: 'Photograph a Heron, Egret, Osprey, or Kingfisher near water.',
+    check: (shot) =>
+      shot && ['heron', 'greyheron', 'egret', 'reefheron', 'kingfisher', 'omanikingfisher', 'osprey'].includes(shot.animal.speciesId),
+  },
+  {
+    id: 'bounty_golden_wildlife',
+    title: 'Daily Bounty: Golden Glow',
+    client: 'Outdoor Photo Awards',
+    reward: 220,
+    xp: 180,
+    desc: 'Capture any 2★+ wildlife shot during Golden Hour or Morning Mist.',
+    check: (shot, _, timeId) => shot && shot.stars >= 2 && (timeId === 'golden' || timeId === 'morning'),
+  },
+  {
+    id: 'bounty_predator_close',
+    title: 'Daily Bounty: Apex Predator',
+    client: 'Wild Frontier Mag',
+    reward: 300,
+    xp: 240,
+    desc: 'Snap a Wolf, Bear, Lynx, Leopard, or Caracal.',
+    check: (shot) =>
+      shot && ['wolf', 'bear', 'lynx', 'leopard', 'caracal'].includes(shot.animal.speciesId),
+  },
+  {
+    id: 'bounty_waterfowl',
+    title: 'Daily Bounty: Calm Waters',
+    client: 'Lake & Canoe Digest',
+    reward: 180,
+    xp: 150,
+    desc: 'Photograph a Duck, Swan, Otter, Turtle, or Frog.',
+    check: (shot) =>
+      shot && ['duck', 'swan', 'otter', 'turtle', 'frog', 'shoveler'].includes(shot.animal.speciesId),
+  },
 ];
 
 export function evaluateMissions(saveState, shot, timeId) {
